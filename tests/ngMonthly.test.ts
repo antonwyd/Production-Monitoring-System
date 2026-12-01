@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { writeFileSync } from "node:fs";
 import ExcelJS from "exceljs";
-import { buildNgMonthlyFrom, jatuhProcOf, partKey, pressOf, sectionTotals } from "../src/lib/ngMonthly";
+import { buildNgMonthlyFrom, ironSection, jatuhProcOf, partKey, pressOf, sectionTotals } from "../src/lib/ngMonthly";
 import { ngMonthlyToXlsx } from "../src/lib/ngMonthlyExcel";
 import type { Fact } from "../src/lib/reports";
 import type { MasterData } from "../src/lib/types";
@@ -41,16 +41,19 @@ describe("Laporan NG bulanan (format QC)", () => {
   const lotOf = (si: number, part: string, type: string) => d.qc[si].parts.find((p) => p.part === part)!.types.find((t) => t.type === type)!.lots;
   it("press: 01 = Japan, 31/33 = Indonesia, lainnya lot lain", () => {
     expect([pressOf("0126"), pressOf("31x"), pressOf("33x"), pressOf("30x")]).toEqual(["JPN", "PT", "PT", "LAIN"]);
-    expect(d.qc.map((s) => s.title)).toEqual(["CAGE BEARING PRESS JAPAN", "CAGE BEARING PRESS INDONESIA", "CAGE BEARING (LOT LAIN)", "PLASTIC"]);
+    expect(d.qc.map((s) => s.title)).toEqual(["CAGE BEARING PRESS JAPAN", "CAGE BEARING PRESS INDONESIA", "PLASTIC"]);
+    expect([ironSection("6900-J", "312606033"), ironSection("629-J", "322606028"), ironSection("627-J", "012601001"), ironSection("688A -H*KD", "312608036")]).toEqual(["JPN", "PT", "JPN", "PT"]);
+    expect(partKey("695 -H*KD")).toBe(partKey("695JC-H"));
+    expect(partKey("625 -H*KD")).toBe(partKey("625-H"));
   });
   it("urutan part & type mengikuti template, semua part template tampil", () => {
     expect(d.qc[0].parts.slice(0, 3).map((p) => p.part)).toEqual(["625-H", "626-BH", "688-AH"]);
     expect(d.qc[0].parts).toHaveLength(20);
-    expect(d.qc[1].parts.find((p) => p.part === "629-J")!.types.map((t) => t.type)).toEqual(["D1", "D2", "D2 NC"]);
+    expect(d.qc[1].parts.find((p) => p.part === "629-J")!.types.map((t) => t.type)).toEqual(["D1", "D2"]);
     expect(lotOf(0, "626-BH", "D1")).toHaveLength(1); // 626B-H Master Data = 626-BH template
-    expect(lotOf(1, "629-J", "D2 NC")[0].after).toBe(1000); // 629-J NC
+    expect(lotOf(1, "629-J", "D2").find((l) => l.lot === "312609042")!.after).toBe(1000); // 629-J NC digabung ke D2
     expect(partKey("6900TIX")).toBe(partKey("6900T1X"));
-    expect(d.qc[3].parts.find((p) => p.part === "6902 T1X")!.types[0].lots[0].after).toBe(10400);
+    expect(d.qc[2].parts.find((p) => p.part === "6902 T1X")!.types[0].lots[0].after).toBe(10400);
   });
   it("After = qty Senbetsu, Before = After + NG, NG dari semua proses", () => {
     const h = lotOf(0, "6802-H", "D2")[0];
@@ -58,7 +61,7 @@ describe("Laporan NG bulanan (format QC)", () => {
     expect(h.ng[6]).toBe(176);
     expect(lotOf(0, "6900-J", "D1")[0]).toEqual({ lot: "012606033", after: null, ng: [0, 0, 0, 0, 0, 0, 26, 0, 0, 0] });
     expect(lotOf(1, "627-J", "D2")[0]).toEqual({ lot: "312608038", after: 4752, ng: [0, 0, 0, 0, 0, 0, 2, 0, 3, 0] });
-    const t = sectionTotals(d.qc[3]);
+    const t = sectionTotals(d.qc[2]);
     expect([t.after, t.total, t.before]).toEqual([10400, 20, 10420]);
   });
   it("produk jatuh = NG 9 per proses, urutan template", () => {
