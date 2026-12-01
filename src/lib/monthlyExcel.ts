@@ -53,6 +53,8 @@ const PCT2 = '0.00%;[Red]-0.00%;"–"';
 /** Keterangan sumber & pembuat sistem (permintaan Anton, 1 Des 2026). */
 const SOURCE = "Data diunduh langsung dari QA Production Monitoring System";
 const CREDIT = "System by Anton Wahyudi";
+/** PIC laporan seperti di PPT (bisa diganti di sel kuning). */
+const PIC = "Dian Kartika";
 const HARI = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"];
 
 type Status = { label: string; fg: string; bg: string };
@@ -309,12 +311,12 @@ function sectionSheet(wb: ExcelJS.Workbook, r: MonthlyReport, s: SectionReport, 
     note: `Kategori: ${s.def.categories.join(" + ")}  ·  Sel kuning = diisi manual (Plan, hari kerja, PIC, catatan); angka lain dari sistem`,
     info: [
       ["Periode", r.label],
-      ["PIC", s.pic || ""],
+      ["PIC", PIC],
       ["Dicetak", printed],
     ],
     lastCol,
   });
-  input(ws.getCell(2, lastCol), s.pic || "", undefined, { left: true });
+  input(ws.getCell(2, lastCol), PIC, undefined, { left: true });
 
   // Kartu KPI
   tile(ws, 6, L0, L0, "Plan produksi", { formula: `IF(${planCell}="","",${planCell})`, result: s.hasPlan ? s.total.plan : "" }, INT, "isi di sel kuning bagian 3");
@@ -632,7 +634,7 @@ function summarySheet(wb: ExcelJS.Workbook, r: MonthlyReport, printed: string, r
     body(ws.getCell(row, 12), { formula: ifv(f.otP), result: l[3].plan ?? "" }, DEC1, { bg: zebra });
     body(ws.getCell(row, 13), { formula: f.ng, result: s.quality.rate ?? "" }, PCT2, { bg: zebra });
     body(ws.getCell(row, 14), { formula: ifv(f.next), result: l[0].next ?? "" }, INT, { bg: zebra, hex: C.slate });
-    body(ws.getCell(row, 15), { formula: ifv(f.pic), result: s.pic || "" }, undefined, { bg: zebra, left: true, hex: C.muted });
+    body(ws.getCell(row, 15), { formula: ifv(f.pic), result: PIC }, undefined, { bg: zebra, left: true, hex: C.muted });
     ws.getRow(row).height = 20;
   });
   pctRules(ws, `E${first}:E${lastRow}`);
