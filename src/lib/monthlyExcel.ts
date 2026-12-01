@@ -50,6 +50,9 @@ const DEC1_SIGNED = '+#,##0.0;(#,##0.0);"–"';
 const DEC1 = '#,##0.0;[Red](#,##0.0);"–"';
 const PCT = '0.0%;[Red]-0.0%;"–"';
 const PCT2 = '0.00%;[Red]-0.00%;"–"';
+/** Keterangan sumber & pembuat sistem (permintaan Anton, 1 Des 2026). */
+const SOURCE = "Data diunduh langsung dari QA Production Monitoring System";
+const CREDIT = "System by Anton Wahyudi";
 const HARI = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"];
 
 type Status = { label: string; fg: string; bg: string };
@@ -99,7 +102,15 @@ function kop(wb: ExcelJS.Workbook, ws: ExcelJS.Worksheet, o: { title: string; su
   });
   ws.getRow(4).height = 5;
   for (let c = 1; c <= o.lastCol + 1; c++) ws.getCell(4, c).fill = fill(c <= 3 ? C.maroonDark : C.maroon);
-  ws.getRow(5).height = 10;
+  ws.getRow(5).height = 14;
+  const cr = ws.getCell(5, o.lastCol);
+  cr.value = {
+    richText: [
+      { text: `${SOURCE}  ·  `, font: font({ size: 8, italic: true, hex: C.muted }) },
+      { text: CREDIT, font: font({ size: 8, bold: true, italic: true, hex: C.maroon }) },
+    ],
+  };
+  cr.alignment = { horizontal: "right", vertical: "middle" };
 }
 
 /** Judul bagian: nomor dalam kotak merah + teks, garis bawah tipis sepanjang blok. */
@@ -204,7 +215,7 @@ function pageSetup(ws: ExcelJS.Worksheet, title: string, fitHeight = 1) {
     horizontalCentered: true,
     margins: { left: 0.3, right: 0.3, top: 0.4, bottom: 0.45, header: 0.2, footer: 0.2 },
   };
-  ws.headerFooter = { oddFooter: `&L&8&K64748BPT. Takai Seiki Indonesia · ${title}&R&8&K64748BHalaman &P / &N` };
+  ws.headerFooter = { oddFooter: `&L&8&K64748BPT. Takai Seiki Indonesia · ${title}&C&8&K64748B${SOURCE} · &B${CREDIT}&B&R&8&K64748BHalaman &P / &N` };
 }
 
 // ---------- sel isian manual (kuning) ----------
@@ -660,9 +671,22 @@ function summarySheet(wb: ExcelJS.Workbook, r: MonthlyReport, printed: string, r
     c.font = font({ size: 9, hex: C.muted });
     c.alignment = { indent: 1, vertical: "middle" };
   });
+  // Pita sumber data & pembuat sistem
+  const br = dr + defs.length + 2;
+  ws.mergeCells(br, 2, br, lastCol);
+  ws.getRow(br).height = 26;
+  const band = ws.getCell(br, 2);
+  band.value = {
+    richText: [
+      { text: `${SOURCE} (laporan harian QA yang disetujui leader)   ·   `, font: font({ size: 10, hex: C.white }) },
+      { text: CREDIT, font: font({ size: 11, bold: true, hex: "F6D58E" }) },
+    ],
+  };
+  band.fill = fill(C.maroon);
+  band.alignment = { horizontal: "center", vertical: "middle" };
 
   pageSetup(ws, `Production Report · ${r.label}`);
-  ws.pageSetup.printArea = `A1:${colL(lastCol + 1)}${dr + defs.length}`;
+  ws.pageSetup.printArea = `A1:${colL(lastCol + 1)}${br}`;
 
   const ref = (c: number) => `'Ringkasan'!$${colL(c)}$${first}:$${colL(c)}$${lastRow}`;
   return {
@@ -710,7 +734,7 @@ function dailySheet(wb: ExcelJS.Workbook, r: MonthlyReport, refs: SectionRefs[])
   t.font = font({ size: 13, bold: true });
   ws.getRow(1).height = 24;
   const sub = ws.getCell(2, 2);
-  sub.value = "Plan mengikuti sheet section, Result (pcs) dari laporan yang sudah disetujui. Pakai filter di baris judul untuk menyaring.";
+  sub.value = `Plan mengikuti sheet section, Result (pcs) dari laporan yang sudah disetujui. Pakai filter di baris judul untuk menyaring.  ·  ${SOURCE} · ${CREDIT}`;
   sub.font = font({ size: 8, italic: true, hex: C.muted });
   const hdr = ["Tanggal", "Hari", ...r.sections.flatMap((s) => [`${s.def.name}\nPlan`, `${s.def.name}\nResult`])];
   hdr.forEach((h, i) => {
@@ -829,7 +853,9 @@ async function injectCharts(buf: Buffer, jobs: ChartJob[]) {
 
 export async function monthlyToXlsx(r: MonthlyReport): Promise<Buffer> {
   const wb = new ExcelJS.Workbook();
-  wb.creator = "QA Production · PT. Takai Seiki Indonesia";
+  wb.creator = "QA Production Monitoring System · by Anton Wahyudi";
+  wb.company = "PT. Takai Seiki Indonesia";
+  wb.description = `${SOURCE}. ${CREDIT}.`;
   wb.title = `Production Report ${r.label}`;
   wb.created = new Date();
   wb.calcProperties = { fullCalcOnLoad: true };
