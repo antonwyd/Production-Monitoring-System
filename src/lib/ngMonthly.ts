@@ -10,6 +10,7 @@
 //  - Press JAPAN = lot diawali 01, Press INDONESIA (PT) = lot diawali 31 atau 33.
 //  - Part jatuh = NG nomor 9 (grup Iron Cage), masuk di kedua sheet.
 import { loadFacts, type Fact } from "./reports";
+import { partKey } from "./lotCheck";
 import { monthEnd } from "./dates";
 import type { MasterData } from "./types";
 
@@ -33,13 +34,8 @@ export const TEMPLATE_PARTS: Record<"JPN" | "PT" | "PLASTIC" | "JATUH", [string,
   ),
   JATUH: T("625-H,626-BH,688-AH,695JC-H,626-J,627-J,627-H,628-J,629-J,6800-J,6900-J,6901-J,6902-J,6903-J,698-J,6803-J,608-JCL,6802-H,6801-J,6802 KDC-J"),
 };
-/** Nama part dibandingkan tanpa spasi/strip; beberapa nama Master Data beda tulisan dengan template. */
-const ALIAS: Record<string, string> = { "608JCL1J": "608JCL", "695H": "695JCH", "695AH": "695JCH", ML50095: "ML5009" };
-export function partKey(name: string) {
-  // "695 -H*KD", "688A -H*KD" (Master Data) = part yang sama dengan "695JC-H", "688A-H" di template.
-  const k = name.toUpperCase().replace(/\*.*$/, "").replace(/[\s\-]/g, "").replace(/TIX/g, "T1X");
-  return ALIAS[k] ?? k;
-}
+/** Nama part dibandingkan tanpa spasi/strip (sekarang di lotCheck.ts, dipakai juga cek lot halaman leader). */
+export { partKey };
 /** "629-J NC" type D2 di Master Data = part 629-J type D2 (semua 629-J sudah NC, baris "D2 NC" dihapus 1 Des 2026). */
 export function splitNc(name: string, type: string) {
   const m = /^(.*?)\s+NC$/i.exec(name.trim());
