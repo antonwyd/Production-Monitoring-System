@@ -299,6 +299,7 @@ textarea.in{height:auto;min-height:48px;padding:12px 14px;resize:vertical}
 .st3 small{display:block;font-size:12px;color:var(--muted)}.st3 b{font-size:17px;font-variant-numeric:tabular-nums}.st3 b em{font-style:normal;font-size:12px;font-weight:500;color:var(--muted)}
 .lerr{margin:0 14px 12px;padding:10px 12px;border-radius:10px;background:var(--red-soft);color:var(--red-d);font-size:13px;border:1px solid #F3B4B4}.lerr b{display:block;margin-bottom:4px;font-size:14px}.lerr li{margin:2px 0 0 16px}
 .kvs{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.kv{background:#fff;border:1px solid var(--line2);border-radius:8px;padding:3px 8px;font-size:12.5px;color:var(--ink)}.kv small{color:var(--muted);margin-right:4px;font-size:11px}.kv.bad{background:var(--red-soft);border-color:#F3B4B4;color:var(--red-d);font-weight:700}
+.lcek{margin:0 14px 12px;padding:10px 12px;border-radius:10px;background:#FFF4E5;color:#8A4B00;font-size:13px;border:1px solid #F0C080}.lcek b{display:block;margin-bottom:4px;font-size:14px}.lcek li{margin:2px 0 0 16px}.kv.cek{background:#FFF4E5;border-color:#F0C080;color:#8A4B00;font-weight:700}
 .lwarn{margin:0 14px 12px;padding:8px 10px;border-radius:10px;background:var(--warn-soft);color:#9A3412;font-size:13px;font-weight:500}
 .lc-d{border-top:1px solid var(--line2);background:#FAFBFC}
 .lc-d .prow{background:transparent}
@@ -1984,6 +1985,7 @@ function renderQueue(){
       var nok=list.filter(function(s){return !perluCek(s);}).length;
       h+='<div class="lrow"><button class="btn green" '+(nok?'':'disabled')+' onclick="approveAllOk()">Setujui semua yang lengkap ('+nok+')</button></div>';
     } else h+='<div style="height:14px"></div>';
+    if(pend){var nLot=0,nBaris=0;list.forEach(function(s){var k=(s.cekLot||[]).length;if(k){nLot++;nBaris+=k;}});if(nLot)h+='<div class="telat" style="background:#FFF4E5"><b>🔍 '+nBaris+' lot perlu dicek di '+nLot+' kiriman</b><small>Lot salah awalan/bulan, belum pernah dilaporkan untuk part itu, atau mirip lot lain (kemungkinan salah ketik). Cocokkan dengan kartu lot, lalu Edit bila salah.</small></div>';}
     var nTel=pend&&L.date?list.filter(function(s){return s.date<L.date;}).length:0,sudahJudul=false;
     if(nTel)h+='<div class="telat"><b>⏳ '+nTel+' kiriman dari tanggal sebelumnya belum divalidasi</b><small>Biasanya kiriman ulang setelah ditolak. Mohon divalidasi dulu.</small></div>';
     list.forEach(function(s){
@@ -1991,12 +1993,13 @@ function renderQueue(){
       var t=subTotals(s),ms=masalah(s),w=ms.list,id=esc(s.id),tot=t.mn+t.lt,open=L.open[s.id]!==undefined?L.open[s.id]:pend;
       var hp=helperOf(s.member),lbr=isLibur(s.date),info=[];if(lbr)info.push('Hari libur: semua kerja dihitung OT, tidak perlu '+M.normalMin+' menit');else if(hp)info.push('Perbantuan dari section '+hp+': menit tidak harus '+M.normalMin);else if(Math.abs(tot-M.normalMin)>=1&&tot<M.normalMin)info.push('Total menit '+fmt(tot)+', kurang '+fmt(M.normalMin-tot)+' dari '+M.normalMin+' (cek apakah ada kiriman lain hari ini)');
       var cats={};s.items.forEach(function(it){cats[it.category]=1;});
-      var bdg=pend?(w.length?'<span class="bdg no">'+w.length+' kesalahan</span>':'<span class="bdg">Lengkap</span>'):(s.status==='Disetujui'?'<span class="bdg">Disetujui</span>':'<span class="bdg no">Ditolak</span>');
+      var bdg=pend?(w.length?'<span class="bdg no">'+w.length+' kesalahan</span>':ms.cek.length?'<span class="bdg w">Cek lot</span>':'<span class="bdg">Lengkap</span>'):(s.status==='Disetujui'?'<span class="bdg">Disetujui</span>':'<span class="bdg no">Ditolak</span>');
       var sub=(L.date&&s.date===L.date?'':'<b style="color:#9b1b1f">'+esc(fmtDate(s.date))+'</b> · ')+'Kirim '+esc(s.sent.slice(11,16).replace(':','.'))+(Object.keys(cats).length?' · '+esc(Object.keys(cats).join(', ')):'')+' · '+(s.items.length?s.items.length+' part':'hanya lost time');
       var pct=t.q+t.ng>0&&t.ng?(t.ng/(t.q+t.ng)*100).toLocaleString('id-ID',{maximumFractionDigits:2})+'%':'';
       h+='<div class="lc'+(open?' open':'')+'" id="sc'+id+'"><div class="lc-h" onclick="toggleSc(\''+id+'\')"><span class="av">'+esc(inisial(s.member))+'</span><div class="grow"><b>'+esc(s.member)+'</b><small>'+sub+'</small></div>'+bdg+'</div>';
       h+='<div class="st3"><div><small>Hasil</small><b>'+fmt(t.q)+'</b></div><div><small>NG</small><b>'+fmt(t.ng)+(pct?' <em>'+pct+'</em>':'')+'</b></div><div><small>Menit</small><b'+(Math.abs(tot-M.normalMin)>=1&&!((hp||lbr)&&tot<M.normalMin)?' class="wc"':'')+'>'+fmt(tot)+(t.ot?' <em>+OT '+fmt(t.ot)+'</em>':'')+'</b></div></div>';
       if(w.length)h+='<div class="lerr"><b>'+w.length+' kesalahan, cek dulu sebelum disetujui</b><ul style="margin:0;padding:0">'+w.map(function(x){return '<li>'+esc(x)+'</li>';}).join('')+'</ul></div>';
+      if(pend&&ms.cek.length)h+='<div class="lcek"><b>🔍 Cek lot dengan kartu lot / barang sebelum disetujui</b><ul style="margin:0;padding:0">'+ms.cek.map(function(x){return '<li>'+esc(x)+'</li>';}).join('')+'</ul></div>';
       info.forEach(function(x){h+='<div class="lwarn">'+esc(x)+'</div>';});
       if(s.edited)h+='<div class="ldec">Diedit '+esc(s.edited)+'</div>';
       if(!pend)h+='<div class="ldec">'+esc(s.status)+' oleh '+esc(s.leader)+' · '+esc(String(s.decided||'').slice(5,16).replace('-','/'))+(s.note?' · '+esc(s.note):'')+'</div>';
@@ -2007,7 +2010,7 @@ function renderQueue(){
         var qty=(n(it.normalQty)?String(it.normalQty):'')+(n(it.otQty)?(n(it.normalQty)?' + OT ':'OT ')+it.otQty:'');
         h+='<div class="prow"><div class="tp"><b>#'+(i+1)+' '+esc(it.part)+' '+esc(it.type&&it.type!=='-'?it.type:'')+'</b><span><b>'+fmt(iq)+'</b> pcs</span></div><div class="in2">'+esc(it.category)+'</div><div class="kvs">'
           +(it.mc&&it.mc!=='-'?kv('Mesin',it.mc,b.mc):'')
-          +kv('Lot',it.lot||'(kosong)',b.lot)
+          +(b.lotCek&&!b.lot?'<span class="kv cek"><small>Lot</small>'+esc(it.lot)+' 🔍</span>':kv('Lot',it.lot||'(kosong)',b.lot))
           +kv('Oiban',(it.oiban||'-')+(ob>1?' ('+ob+')':''),b.oiban)
           +kv('Qty',qty||'-',b.qty)
           +(mc?kv('Menit MC',fmt(n(it.mcMin))+(n(it.mcOtMin)?' + OT '+fmt(n(it.mcOtMin)):''),b.mc):kv('Menit',fmt(n(it.normalMin))+(n(it.otMin)?' + OT '+fmt(n(it.otMin)):''),false))
@@ -2082,15 +2085,19 @@ function masalah(s){
     var key=ob.list.slice().sort().join(',');
     if(key&&it.mc&&it.mc!=='-'){if(seen[key]&&seen[key].mc!==it.mc){tandai(i,'oiban');tandai(seen[key].i,'oiban');list.push('Oiban '+it.oiban+' sama persis di '+seen[key].mc+' dan '+it.mc);}else seen[key]={mc:it.mc,i:i};}
   });
+  // v7.2: petunjuk lot dari server (lib/lotCheck): err = pasti salah, selain itu perlu dicek (lot baru / mirip lot lain).
+  var cek=[];(s.cekLot||[]).forEach(function(c){var it=s.items[c.i]||{},nm='#'+(c.i+1)+' '+(it.part||'')+(it.mc&&it.mc!=='-'?' '+it.mc:'');if(c.err){tandai(c.i,'lot');list.push(nm+': '+c.msg);}else{(bad[c.i]=bad[c.i]||{}).lotCek=true;cek.push(nm+': '+c.msg);}});
   mcOver(s.items,s.date).forEach(function(x){s.items.forEach(function(it,i){if(it.mc===x.mc)tandai(i,'mc');});list.push(x.msg);});
   if(isLibur(s.date)&&t.mn>0)list.push('Hari libur: ada menit normal '+fmt(t.mn)+', harusnya diisi sebagai OT');
   else if(!hp&&t.mn+t.lt>M.normalMin)list.push('Menit normal + lost time '+fmt(t.mn+t.lt)+', lebih dari '+M.normalMin);
   if(t.ot>otMaxMin(s.date))list.push('OT '+fmt(t.ot/60)+' jam, lewat batas '+fmt(otMaxMin(s.date)/60)+' jam'+(isLibur(s.date)?' (hari libur)':''));
-  return {list:list,bad:bad};
+  return {list:list,bad:bad,cek:cek};
 }
-function perluCek(s){return masalah(s).list.length>0;}
+// Kiriman dengan kesalahan atau lot yang perlu dicek tidak ikut "Setujui semua yang lengkap".
+function perluCek(s){var m=masalah(s);return m.list.length>0||m.cek.length>0;}
 function approveOne(id){
-  var s=L.data.list.filter(function(x){return x.id===id;})[0],m=s?masalah(s).list:[];
+  var s=L.data.list.filter(function(x){return x.id===id;})[0],mm=s?masalah(s):{list:[],cek:[]},m=mm.list;
+  if(!m.length&&mm.cek.length&&!confirm('Lot kiriman '+s.member+' perlu dicek:\n- '+mm.cek.slice(0,6).join('\n- ')+'\n\nSudah dicocokkan dengan kartu lot dan benar? Tekan OK untuk setujui.'))return;
   if(m.length&&!confirm('Kiriman '+s.member+' masih ada '+m.length+' kesalahan:\n- '+m.slice(0,6).join('\n- ')+(m.length>6?'\n...':'')+'\n\nTetap setujui? Lebih baik Edit atau Tolak dulu.'))return;
   decide([id],'ok','');
 }

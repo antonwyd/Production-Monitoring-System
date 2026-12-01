@@ -9,6 +9,7 @@ import { hitungLevel, karakterDari, KARAKTER, type HariMember } from "../level";
 import { tanggalLahir, ucapanUltah, ulangTahun } from "../ultah";
 import { newSubmissionId, nowJakarta, serialToText, todayJakarta } from "../dates";
 import { googleSheets, type Cell, type Grid, type SheetsIO } from "./client";
+import { buatRiwayat, cekLot, type LotRow } from "../lotCheck";
 
 export class QaError extends Error {}
 
@@ -857,7 +858,28 @@ export async function getAntrian(name: string, pin: string, status: string, date
   list.sort((a, b) => (status === ST_WAIT ? (a.sent < b.sent ? -1 : 1) : a.decided > b.decided ? -1 : 1));
   if (status === ST_WAIT) list = [...telat.sort((a, b) => (a.date + a.sent < b.date + b.sent ? -1 : 1)), ...list];
   if (status !== ST_WAIT) list = list.slice(0, 100);
-  return { counts, waitOther, tolakOther, list: list.map(pub), belumUlang };
+  // v7.2: petunjuk lot yang kemungkinan salah ketik, hanya untuk yang masih Menunggu.
+  const lotCek = status === ST_WAIT ? await petunjukLot(list, all) : {};
+  return { counts, waitOther, tolakOther, list: list.map((x) => ({ ...pub(x), cekLot: lotCek[x.id] || [] })), belumUlang };
+}
+
+/** Lot yang sudah masuk Input - Production (sudah dibetulkan admin bila salah). Cache 5 menit, kosong bila gagal dibaca. */
+async function lotTercatat(): Promise<LotRow[]> {
+  const [g] = await cachedGet(`${q(SHEET_PROD)}!E${FIRST_DATA_ROW}:K`, "FORMATTED_VALUE", 300_000, true);
+  return (g || []).map((r) => ({ part: s(r[0]), type: s(r[1]), lot: s(r[6]).trim() })).filter((r) => r.part && r.lot);
+}
+
+/** Per kiriman Menunggu: daftar petunjuk lot (lib/lotCheck). Riwayat = Input - Production + kiriman Menunggu lain. */
+async function petunjukLot(list: QueueEntry[], all: QueueEntry[]): Promise<Record<string, ReturnType<typeof cekLot>>> {
+  if (!list.length) return {};
+  const tercatat = await lotTercatat();
+  const menunggu = all.filter((x) => x.status === ST_WAIT);
+  const out: Record<string, ReturnType<typeof cekLot>> = {};
+  for (const x of list) {
+    const lain = menunggu.filter((y) => y.id !== x.id).flatMap((y) => y.items.map((it) => ({ part: s(it.part), type: s(it.type), lot: s(it.lot) })));
+    out[x.id] = cekLot(x.items, x.date, buatRiwayat([...tercatat, ...lain]));
+  }
+  return out;
 }
 
 export async function putuskan(name: string, pin: string, ids: string[], action: string, note: string) {
