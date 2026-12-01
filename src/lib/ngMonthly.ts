@@ -26,7 +26,7 @@ export const JATUH_IDX = 8;
 const T = (names: string, types = ["D1", "D2"]) => names.split(",").flatMap((n) => types.map((t) => [n.trim(), t] as [string, string]));
 export const TEMPLATE_PARTS: Record<"JPN" | "PT" | "PLASTIC" | "JATUH", [string, string][]> = {
   JPN: T("625-H,626-BH,688-AH,695JC-H,626-J,627-J,627-H,628-J,629-J,6800-J,6900-J,6901-J,6902-J,6903-J,698-J,6803-J,608-JCL,6802-H,6801-J,6802 KDC-J"),
-  PT: [...T("625-H,688A-H,627-J"), ["629-J", "D1"], ["629-J", "D2"], ["629-J", "D2 NC"]],
+  PT: T("625-H,688A-H,627-J,629-J"),
   PLASTIC: T(
     "696T12ZZ,P 608 T,6900TIX,626T1X,695 T12,684T12L,698 T1X,608 T1X,629 T1X,6902 T1X,6800 T1X,B10-100T1X-1,608 - X3,608 TT,W 688,608-X1,EWC0606X,EWC0608X,ML 5009,6000FG,6700,696-2-X2,698,W693-X3,0826 6140-12B2,6801,604,605-4,S8030,629T85,624",
     [""],
@@ -36,13 +36,14 @@ export const TEMPLATE_PARTS: Record<"JPN" | "PT" | "PLASTIC" | "JATUH", [string,
 /** Nama part dibandingkan tanpa spasi/strip; beberapa nama Master Data beda tulisan dengan template. */
 const ALIAS: Record<string, string> = { "608JCL1J": "608JCL", "695H": "695JCH", "695AH": "695JCH", ML50095: "ML5009" };
 export function partKey(name: string) {
-  const k = name.toUpperCase().replace(/[\s\-]/g, "").replace(/TIX/g, "T1X");
+  // "695 -H*KD", "688A -H*KD" (Master Data) = part yang sama dengan "695JC-H", "688A-H" di template.
+  const k = name.toUpperCase().replace(/\*.*$/, "").replace(/[\s\-]/g, "").replace(/TIX/g, "T1X");
   return ALIAS[k] ?? k;
 }
-/** "629-J NC" type D2 di Master Data = part 629-J type "D2 NC" di template. */
+/** "629-J NC" type D2 di Master Data = part 629-J type D2 (semua 629-J sudah NC, baris "D2 NC" dihapus 1 Des 2026). */
 export function splitNc(name: string, type: string) {
   const m = /^(.*?)\s+NC$/i.exec(name.trim());
-  return m ? { name: m[1], type: `${type} NC`.trim() } : { name, type };
+  return m ? { name: m[1], type } : { name, type };
 }
 
 export type NgLotRow = { lot: string; after: number | null; ng: number[] };
@@ -62,6 +63,14 @@ export function pressOf(lot: string): "JPN" | "PT" | "LAIN" {
   if (l.startsWith("01")) return "JPN";
   if (l.startsWith("31") || l.startsWith("33")) return "PT";
   return "LAIN";
+}
+
+/** Section iron (koreksi Pak Anton 1 Des 2026): part yang hanya dibuat di Jepang selalu Press JAPAN walau lotnya 31/33;
+ *  part Indonesia (625-H, 688A-H, 627-J, 629-J) = Press JAPAN hanya bila lot 01, selain itu Press INDONESIA
+ *  (lot salah ketik seperti 322… ikut Indonesia). Tidak ada lagi section "lot lain". */
+export function ironSection(part: string, lot: string): "JPN" | "PT" {
+  if (pressOf(lot) === "JPN") return "JPN";
+  return TEMPLATE_PARTS.PT.some(([n]) => partKey(n) === partKey(part)) ? "PT" : "JPN";
 }
 
 /** Kolom proses di sheet Produk Jatuh untuk satu kategori. */
@@ -98,7 +107,7 @@ export function buildNgMonthlyFrom(master: MasterData, month: string, facts: Fac
   for (const f of facts) {
     const plastic = isPlastic(f);
     const { name, type } = partName(f);
-    const section = plastic ? "PLASTIC" : pressOf(f.lot);
+    const section = plastic ? "PLASTIC" : ironSection(name, f.lot);
     const lot = f.lot === "(tanpa lot)" ? "" : f.lot;
     const k = `${section}|${partKey(name)}|${type}|${lot}`;
     const e = acc.get(k) ?? { section, part: name, type, lot, after: 0, sen: false, ng: Array(10).fill(0) };
@@ -109,7 +118,6 @@ export function buildNgMonthlyFrom(master: MasterData, month: string, facts: Fac
   const SECTIONS: [keyof typeof TEMPLATE_PARTS | "LAIN", string, boolean][] = [
     ["JPN", "CAGE BEARING PRESS JAPAN", false],
     ["PT", "CAGE BEARING PRESS INDONESIA", false],
-    ["LAIN", "CAGE BEARING (LOT LAIN)", false],
     ["PLASTIC", "PLASTIC", true],
   ];
   const qc: NgSection[] = [];

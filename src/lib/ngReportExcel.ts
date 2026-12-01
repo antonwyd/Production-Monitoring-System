@@ -248,7 +248,6 @@ function page1Sheet(ws: ExcelJS.Worksheet, d: NgReport, rate: ReturnType<typeof 
     ["Cage Retainer 爪付 (TKI Japan)", "Max 1.21% 以下", `${q(rate.name)}!N${rate.rateRow.jpn}`],
     ["Cage Retainer 爪付 (TKI Indonesia)", "Max 0.14% 以下", `${q(rate.name)}!N${rate.rateRow.idn}`],
     ["Retainer Plastic プラ (TKI Indonesia)", "Max 0.50% 以下", `${q(rate.name)}!N${rate.rateRow.pla}`],
-    ["Shield シールド (TKI Japan)", "Max 1.93% 以下", null],
   ];
   tgt.forEach(([a, b, f], i) => {
     const r = 28 + i;
