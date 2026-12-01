@@ -115,7 +115,11 @@ export default function ReportView({
               ? { name: "q", label: "Cari part", placeholder: "Cari part, mis. 627D1", value: params.q ?? "" }
               : undefined
         }
-        downloads={k === "ng-bulanan" ? [
+        downloads={k === "monthly" ? [
+          { label: "Production Report Presdir (.xlsx)", hint: "Laporan bulanan per section seperti PPT: grafik, daily production, plan & result. Plan diketik di Excel", href: `/api/production-report/production-report.xlsx?month=${params.month ?? defaults.month}` },
+          { label: "Rekap bulanan (.xlsx)", hint: "Kop + angka vs target + semua tabel, siap cetak A4", href: `/api/export/${k}.xlsx${qs ? `?${qs}` : ""}` },
+          { label: "Rekap bulanan (PDF)", hint: "Untuk dikirim atau dicetak, dengan kotak tanda tangan", href: `/api/export/${k}.pdf${qs ? `?${qs}` : ""}` },
+        ] : k === "ng-bulanan" ? [
           { label: "Excel laporan lengkap (.xlsx)", hint: "Semua sheet: QC Result, Produk Jatuh, Page 1, NG% 1 Bulan, NG Rate, grafik perbandingan", href: `/api/export/${k}.xlsx${qs ? `?${qs}` : ""}` },
           { label: "PDF", hint: "Ringkasan tabel untuk dicetak", href: `/api/export/${k}.pdf${qs ? `?${qs}` : ""}` },
         ] : [
@@ -123,6 +127,22 @@ export default function ReportView({
           { label: "PDF", hint: "Untuk dikirim atau dicetak, dengan kotak tanda tangan", href: `/api/export/${k}.pdf${qs ? `?${qs}` : ""}` },
         ]}
       />
+
+      {k === "monthly" ? (
+        <a
+          href={`/api/production-report/production-report.xlsx?month=${params.month ?? defaults.month}`}
+          className="flex flex-wrap items-center gap-4 rounded-2xl bg-gradient-to-r from-brand-700 to-brand-600 p-4 text-white shadow-lg shadow-brand-600/20 transition hover:brightness-110 sm:p-5"
+        >
+          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-white/15 text-2xl" aria-hidden>
+            📊
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-base font-bold sm:text-lg">Download Production Report (Excel)</span>
+            <span className="block text-sm text-white/80">Laporan bulanan untuk Presdir per section: grafik, daily production, plan &amp; result. Plan diketik langsung di sel kuning Excel.</span>
+          </span>
+          <span className="rounded-xl bg-white px-4 py-2 text-sm font-bold text-brand-700">⬇ .xlsx</span>
+        </a>
+      ) : null}
 
       {report.machine ? (
         <MachineView report={report} query={query} />

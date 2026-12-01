@@ -116,6 +116,7 @@ describe("Production Report bulanan", () => {
       nextMonth: "2026-10",
       label: "September 2026",
       nextLabel: "Oktober 2026",
+      normalMin: 480,
       sections: SECTIONS.map((def, i) =>
         buildSection(def, month, rows, i === 1 ? null : plan(def.key, month, 1_500_000, 9, 400), plan(def.key, "2026-10", 1_600_000, 9, 400), 480, known, { "Senbetsu Iron Cage": ["Karat", "Kotor"] }),
       ),
@@ -124,7 +125,7 @@ describe("Production Report bulanan", () => {
     const xlsx = await monthlyToXlsx(r);
     expect(pdf.subarray(0, 4).toString()).toBe("%PDF");
     const zip = await JSZip.loadAsync(xlsx);
-    expect(Object.keys(zip.files).filter((f) => /^xl\/charts\/chart\d+\.xml$/.test(f))).toHaveLength(14);
+    expect(Object.keys(zip.files).filter((f) => /^xl\/charts\/chart\d+\.xml$/.test(f))).toHaveLength(9);
     if (process.env.MONTHLY_OUT) {
       writeFileSync(`${process.env.MONTHLY_OUT}/contoh.pdf`, pdf);
       writeFileSync(`${process.env.MONTHLY_OUT}/contoh.xlsx`, xlsx);

@@ -96,6 +96,8 @@ export type MonthlyReport = {
   nextMonth: string;
   label: string;
   nextLabel: string;
+  /** Jam kerja normal per hari dalam menit (Master Data, 480). */
+  normalMin: number;
   sections: SectionReport[];
 };
 
@@ -365,6 +367,7 @@ export async function buildMonthly(month: string, today = todayJakarta()): Promi
     nextMonth: next,
     label: monthLabel(month),
     nextLabel: monthLabel(next),
+    normalMin: master.settings.normalMin,
     sections,
   };
 }
