@@ -4,7 +4,7 @@
 // halaman form member dan leader (public/legacy) memanggilnya lewat /api/rpc/<nama>.
 // v1.7: menit MC per mesin (AM:AN), waktu operator per laporan (op), oiban rentang (AO:AP),
 // Standar MC PF di Master Data BI:BM. v1.8: catatan NG Lain-lain (ngNote) ke AW.
-import { jenisKelamin, pesanKirim, type Pesan } from "../pantun";
+import { jenisKelamin, pesanKirim, urutNomor, type Pesan } from "../pantun";
 import { hitungLevel, karakterDari, KARAKTER, type HariMember } from "../level";
 import { tanggalLahir, ucapanUltah, ulangTahun } from "../ultah";
 import { newSubmissionId, nowJakarta, serialToText, todayJakarta } from "../dates";
@@ -674,14 +674,12 @@ async function pesanUntuk(member: string): Promise<Pesan & { jk: "L" | "P" | "";
   try {
     const mst = await readMaster();
     const nik = mst.nik[member] ?? "";
-    // Nomor urut di antara member QA (urut NIK) supaya teman satu hari tidak dapat pesan yang sama.
-    const qa = mst.members.filter((x) => !mst.section[x] || /^qa$/i.test(mst.section[x])).sort((a, b) => (mst.nik[a] ?? a).localeCompare(mst.nik[b] ?? b));
-    const pos = qa.indexOf(member);
-    const urut = pos >= 0 ? pos : undefined;
+    // Nomor urut tetap (QA dulu, lalu perbantuan; urut NIK) supaya teman satu hari tidak dapat pesan yang sama.
+    const urut = urutNomor(member, mst.members, mst.nik, mst.section);
     const [g] = await io.get([`${q(SHEET_USERS)}!A2:I`], "FORMATTED_VALUE");
     const u = g.find((r) => (nik && s(r[0]).trim() === nik) || s(r[1]).trim() === member);
     const jk = u ? jenisKelamin(s(u[6])) : "";
-    const ultah = u && ulangTahun(tanggalLahir(u[8]), todayJakarta()) ? ucapanUltah(member) : "";
+    const ultah = u && ulangTahun(tanggalLahir(u[8]), todayJakarta()) ? ucapanUltah(member, member, todayJakarta()) : "";
     return { ...pesanKirim(jk, nik || member, todayJakarta(), urut), jk, ...(ultah ? { ultah } : {}) };
   } catch {
     return { pesan: "", jk: "" }; // pesan hanya hiasan, jangan sampai menggagalkan kiriman
@@ -769,7 +767,7 @@ export async function levelMember(member: string) {
   }
   const hasil = hitungLevel([...days.values()], today);
   const ultah = ulangTahun(tanggalLahir(u.r[8]), today);
-  return { ...hasil, karakter: karakterDari(s(u.r[7]), jenisKelamin(s(u.r[6]))), pilihan: KARAKTER, ultah, ucapan: ultah ? ucapanUltah(member) : "" };
+  return { ...hasil, karakter: karakterDari(s(u.r[7]), jenisKelamin(s(u.r[6]))), pilihan: KARAKTER, ultah, ucapan: ultah ? ucapanUltah(member, member, today) : "" };
 }
 
 /** Simpan karakter pilihan member ke tab Users kolom H "Karakter". */

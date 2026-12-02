@@ -1,5 +1,6 @@
 // v6.4: ucapan ulang tahun. Tanggal lahir di tab Users kolom I "Tanggal Ulang tahun".
 import { serialToText } from "./dates";
+import { KAMUS_ULTAH } from "./kamus";
 
 /** Tanggal lahir -> "yyyy-MM-dd" (dari serial Sheets, "yyyy-mm-dd", "yyyy/m/d", atau "d/m/yyyy"); "" bila tidak terbaca. */
 export function tanggalLahir(v: unknown): string {
@@ -23,7 +24,10 @@ export function ulangTahun(lahir: string, date: string): boolean {
   return md === "02-29" && !kabisat && today === "02-28";
 }
 
-export function ucapanUltah(nama: string): string {
+/** v7.3: ucapan dari KAMUS_ULTAH, berganti per tahun dan per orang (sama sepanjang hari itu). */
+export function ucapanUltah(nama: string, key = nama, date = ""): string {
   const depan = nama.trim().split(/\s+/)[0] || nama;
-  return `Selamat ulang tahun, ${depan}! 🎉 Semoga sehat selalu, panjang umur, rezeki lancar, dan makin sukses. Terima kasih sudah jadi bagian dari tim QA!`;
+  let h = 2166136261;
+  for (const ch of key + "|" + date.slice(0, 4)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  return KAMUS_ULTAH[(h >>> 0) % KAMUS_ULTAH.length].replace(/\{nama\}/g, depan);
 }
