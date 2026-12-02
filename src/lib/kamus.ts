@@ -16,6 +16,13 @@
 //  - Isi bergeser satu tiap minggu, jadi satu orang baru dapat isi yang sama lagi setelah seluruh daftar habis
 //    (80 isi = sekitar 1,5 tahun).
 
+/** Tanggal (Senin) kamus ini mulai dipakai. Ganti ke Senin berikutnya setiap kali seluruh isi kamus diganti baru,
+ *  supaya hitungan "sisa minggu sebelum ada yang berulang" mulai dari nol lagi. */
+export const KAMUS_MULAI = "2026-12-07";
+
+/** Peringatan otomatis ke admin (notifikasi HP, Senin 19:00) bila sisa minggu sebelum isi mulai berulang <= angka ini. */
+export const KAMUS_PERINGATAN_MINGGU = 8;
+
 /** Senin: pantun kehidupan. */
 export const KAMUS_KEHIDUPAN: string[] = [
   "Jalan pagi ke Kebun Raya,\nMelihat rusa makan rumput.\nHidup sederhana tetap bahagia,\nAsal syukur tak pernah surut.",

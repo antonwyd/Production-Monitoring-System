@@ -1046,6 +1046,15 @@ export async function namaLeader(): Promise<string[]> {
     .filter(Boolean);
 }
 
+/** Nama akun aktif dengan peran admin (untuk notifikasi kamus hampir habis). */
+export async function namaAdmin(): Promise<string[]> {
+  const [g] = await io.get([`${q(SHEET_USERS)}!A2:E`], "FORMATTED_VALUE");
+  return g
+    .filter((r) => /^admin$/i.test(s(r[2]).trim()) && !/^(nonaktif|tidak aktif|inactive)$/i.test(s(r[4]).trim()))
+    .map((r) => s(r[1]).trim())
+    .filter(Boolean);
+}
+
 /** Kiriman Menunggu dengan tanggal laporan sebelum `hari`. */
 export async function menungguTelat(hari: string) {
   return (await readQueue()).filter((x) => x.status === ST_WAIT && x.date < hari).map((x) => ({ member: x.member, date: x.date }));

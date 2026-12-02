@@ -66,3 +66,25 @@ describe("pesan setelah kirim", () => {
     expect(jenisKelamin("")).toBe("");
   });
 });
+
+describe("kamus habis: otomatis", () => {
+  it("putaran berikutnya diacak otomatis, tetap tidak ada yang kembar di hari yang sama", async () => {
+    const { mingguKamus, statusKamus } = await import("../src/lib/pantun");
+    // Senin 82 minggu setelah mulai: putaran kedua untuk kehidupan (80 isi)
+    const senin = tgl("2026-12-07", 82 * 7);
+    expect(mingguKamus(senin)).toBe(82);
+    const isi = Array.from({ length: 80 }, (_, u) => pesanKirim("P", `n${u}`, senin, u).pesan);
+    expect(new Set(isi).size).toBe(80);
+    // satu orang dalam putaran kedua juga tidak berulang, dan urutannya beda dengan putaran pertama
+    const p1 = Array.from({ length: 80 }, (_, w) => pilihIsi("a", tgl("2026-12-07", w * 7), "P", 3).pesan);
+    const p2 = Array.from({ length: 80 }, (_, w) => pilihIsi("a", tgl("2026-12-07", (80 + w) * 7), "P", 3).pesan);
+    expect(new Set(p2).size).toBe(80);
+    expect(p2).not.toEqual(p1);
+    // status: awal banyak sisa, mendekati habis -> perluBaru
+    expect(statusKamus("2026-12-07").every((x) => !x.perluBaru)).toBe(true);
+    const dekat = statusKamus(tgl("2026-12-07", 72 * 7)).find((x) => x.tema === "kehidupan")!;
+    expect(dekat.sisaMinggu).toBe(7);
+    expect(dekat.perluBaru).toBe(true);
+    expect(statusKamus(tgl("2026-12-07", 90 * 7)).find((x) => x.tema === "kehidupan")!.sisaMinggu).toBe(0);
+  });
+});

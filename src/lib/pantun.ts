@@ -4,7 +4,7 @@
 // v7.3 (Anton, 2 Des 2026): semua isi diganti kamus baru di src/lib/kamus.ts (isi lama dihapus). Semua isi netral,
 //   jadi laki-laki dan perempuan memakai daftar yang sama. Sebelumnya laki-laki memakai daftar yang lebih pendek
 //   (tanpa kata wanita/cantik) sehingga di hari Senin/Selasa bisa dapat pantun yang sama dengan teman perempuan.
-import { KAMUS_BIJAK, KAMUS_JENAKA, KAMUS_KEHIDUPAN, KAMUS_SEMANGAT, KAMUS_TEBAK } from "./kamus";
+import { KAMUS_BIJAK, KAMUS_JENAKA, KAMUS_KEHIDUPAN, KAMUS_MULAI, KAMUS_PERINGATAN_MINGGU, KAMUS_SEMANGAT, KAMUS_TEBAK } from "./kamus";
 
 export const PANTUN_HIDUP = KAMUS_KEHIDUPAN;
 export const PANTUN_SEMANGAT = KAMUS_SEMANGAT;
@@ -29,16 +29,41 @@ function nomorHari(date: string): number {
   return Math.floor(Date.UTC(y, (m || 1) - 1, d || 1) / 86400000);
 }
 
-/** Isi hari itu untuk satu orang: tema sesuai hari, isi bergiliran per minggu (geser per orang),
- *  jadi satu orang tidak dapat isi yang sama sebelum daftar tema itu habis. */
+/** Minggu ke berapa sejak kamus mulai dipakai (0 = minggu KAMUS_MULAI). */
+export function mingguKamus(date: string): number {
+  return Math.floor((nomorHari(date) - nomorHari(KAMUS_MULAI)) / 7);
+}
+
+/** Urutan isi untuk putaran ke-c. Putaran 0 = urutan kamus; putaran berikutnya diacak otomatis (tetap per putaran),
+ *  jadi kalau kamus belum diganti saat habis, urutannya tidak sama dengan putaran sebelumnya. */
+function urutanPutaran(len: number, c: number): number[] {
+  const idx = Array.from({ length: len }, (_, k) => k);
+  if (c <= 0) return idx;
+  let h = geser(`putaran-${c}-${len}`) || 1;
+  for (let k = len - 1; k > 0; k--) {
+    h = Math.imul(h ^ (h >>> 15), 2246822519) >>> 0;
+    h ^= h >>> 13;
+    const j = (h >>> 0) % (k + 1);
+    [idx[k], idx[j]] = [idx[j], idx[k]];
+  }
+  return idx;
+}
+
+/** Isi hari itu untuk satu orang: tema sesuai hari, isi bergeser satu tiap minggu + nomor urut orang.
+ *  - Di hari yang sama semua orang memakai urutan yang sama dengan posisi berbeda -> tidak ada yang kembar
+ *    (selama jumlah orang <= jumlah isi).
+ *  - Satu orang baru dapat isi yang sama lagi setelah seluruh daftar terpakai (putaran baru, urutan diacak). */
 export function pilihIsi(key: string, date: string, _gender: "L" | "P" | "" = "P", urut?: number): Pesan {
   const n = nomorHari(date);
   const tema = TEMA_HARI[(((n + 4) % 7) + 7) % 7]; // 1 Jan 1970 = Kamis
   if (!tema) return { pesan: "" };
-  // nomor minggu (mulai Senin) + nomor urut orang (urutNomor: QA urut NIK, lalu non-QA): orang berbeda di hari yang
-  // sama dapat isi berbeda selama jumlah orang <= jumlah isi tema itu. Tanpa urut: geser dari hash NIK.
-  const i = Math.floor((n + 3) / 7) + (urut ?? geser(key) % 1000);
-  const ambil = <T,>(xs: T[]) => xs[i % xs.length];
+  const w = mingguKamus(date);
+  const off = urut ?? geser(key) % 1000;
+  const ambil = <T,>(xs: T[]) => {
+    const len = xs.length;
+    const c = Math.floor(w / len);
+    return xs[urutanPutaran(len, c)[(((w + off) % len) + len) % len]];
+  };
   if (tema === "jenaka") return { pesan: ambil(JENAKA), tema };
   if (tema === "bijak") return { pesan: ambil(BIJAK), tema };
   if (tema === "tebak") {
@@ -46,6 +71,30 @@ export function pilihIsi(key: string, date: string, _gender: "L" | "P" | "" = "P
     return { pesan: x.q, tema, jawab: x.a };
   }
   return { pesan: ambil(tema === "semangat" ? PANTUN_SEMANGAT : PANTUN_HIDUP), tema };
+}
+
+export const NAMA_TEMA: Record<Tema, string> = {
+  kehidupan: "Pantun kehidupan (Senin)",
+  semangat: "Pantun semangat (Selasa)",
+  jenaka: "Pantun jenaka (Rabu)",
+  bijak: "Kata bijak (Kamis)",
+  tebak: "Tebak-tebakan (Jumat)",
+};
+
+/** Sisa minggu per tema sebelum ada orang yang mulai menerima isi yang pernah ia terima. */
+export function statusKamus(date: string): { tema: Tema; nama: string; isi: number; sisaMinggu: number; perluBaru: boolean }[] {
+  const w = Math.max(0, mingguKamus(date));
+  const daftar: [Tema, number][] = [
+    ["kehidupan", PANTUN_HIDUP.length],
+    ["semangat", PANTUN_SEMANGAT.length],
+    ["jenaka", JENAKA.length],
+    ["bijak", BIJAK.length],
+    ["tebak", TEBAK.length],
+  ];
+  return daftar.map(([tema, isi]) => {
+    const sisaMinggu = Math.max(0, isi - w - 1); // minggu ini masih isi baru; sesudah 0, putaran berikutnya (berulang)
+    return { tema, nama: NAMA_TEMA[tema], isi, sisaMinggu, perluBaru: sisaMinggu <= KAMUS_PERINGATAN_MINGGU };
+  });
 }
 
 /** Kompatibel lama: teks pantun/isi untuk orang + tanggal. */
