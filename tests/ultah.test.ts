@@ -17,5 +17,7 @@ describe("ulang tahun", () => {
   });
   it("ucapan memakai nama depan", () => {
     expect(ucapanUltah("Risfan Wiguna")).toContain("Risfan!");
+    expect(ucapanUltah("Risfan Wiguna")).not.toContain("Wiguna");
+    expect(ucapanUltah("Risfan Wiguna", "Risfan Wiguna", "2026-12-02")).toBe(ucapanUltah("Risfan Wiguna", "Risfan Wiguna", "2026-12-02"));
   });
 });

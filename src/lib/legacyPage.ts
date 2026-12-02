@@ -1814,7 +1814,7 @@ function send(){
   },function(msg){SENDING=false;b.disabled=false;b.textContent='Kirim laporan';toast('Gagal mengirim: '+msg);});
 }
 // v6.1/v6.5: pesan setelah kirim. Tema per hari kerja (Senin kehidupan, Selasa semangat, Rabu jenaka,
-// Kamis kata bijak, Jumat tebak-tebakan). P + bunga berjatuhan, L + pengingat sholat.
+// Kamis kata bijak, Jumat tebak-tebakan). P + bunga berjatuhan. v7.3: isi dari kamus baru (src/lib/kamus.ts).
 var TEMA_IKON={kehidupan:'🌸',semangat:'💪',jenaka:'😄',bijak:'✨',tebak:'🤔'};
 function isiPesanHtml(r){
   var h='<div class="ptxt"></div>';
