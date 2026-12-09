@@ -182,6 +182,19 @@ describe("form member → leader → report", () => {
     expect(rows.lost.map((x) => x[5])).toEqual([0, 1]);
   });
 
+  it("v7.4: izin setengah hari tersimpan di kiriman, bukan lost time, dan tetap ada saat leader mengedit", async () => {
+    const r = await qa.submitReport({ ...payload(), izin: { jenis: "Izin setengah hari", min: "240", ket: "ke dokter" } });
+    const q1 = await qa.apiQueue({ date: DATE });
+    expect(q1[0].izin).toEqual({ jenis: "Izin setengah hari", min: 240, ket: "ke dokter" });
+    expect(q1[0].ltMin).toBe(payload().lostTimes.reduce((a, l) => a + Number(l.minutes), 0));
+    await qa.editKiriman("Dian Kartika", "4139", r.id, { items: payload().items, lostTimes: payload().lostTimes });
+    expect((await qa.apiQueue({ date: DATE }))[0].izin?.min).toBe(240);
+    await qa.putuskan("Dian Kartika", "4139", [r.id], "ok", "");
+    expect(fs.data["Input - Lost Time"].some((row) => String(row[2] ?? "").includes("Izin"))).toBe(false);
+    expect(qa.rapikanIzin({ jenis: "Tidur", min: 60 })).toBeNull();
+    expect(qa.rapikanIzin({ jenis: "Pulang cepat", min: 0 })).toBeNull();
+  });
+
   it("ditolak dengan alasan tidak menulis ke Input", async () => {
     const r = await qa.submitReport(payload());
     await qa.putuskan("Dian Kartika", "4139", [r.id], "no", "Qty salah");
