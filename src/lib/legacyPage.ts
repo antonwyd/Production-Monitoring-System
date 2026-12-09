@@ -448,7 +448,12 @@ div.idc{cursor:default}div.idc:active{transform:none}
 .ltl .mn.no{color:var(--warn)}
 .ltl>svg{flex:none;color:var(--muted)}
 .ltcard{padding:6px 14px 14px}
-.izcard{padding:14px}.izr{background:#EEF4FF!important;color:#1e3a8a}.rg-leg .z b{color:#2563eb}
+.izcard{padding:4px 14px 12px}.izl{border-bottom:0}.izi{font-size:20px}.izh{margin:0;font-size:13px;color:var(--muted)}
+.izopt{display:grid;gap:8px}.izopt button{display:flex;align-items:center;gap:12px;text-align:left;padding:12px 14px;border-radius:14px;border:1.5px solid var(--line);background:#fff;cursor:pointer;color:var(--ink)}
+.izopt button .rd{flex:none;width:20px;height:20px;border-radius:50%;border:2px solid #C3C8D1}.izopt button .tx b{display:block;font-size:15px}.izopt button .tx small{display:block;font-size:12.5px;color:var(--muted)}
+.izopt button.on{border-color:var(--red);background:#FFF5F5}.izopt button.on .rd{border:6px solid var(--red)}
+.izres{margin:4px 0 14px;padding:12px 14px;border-radius:12px;background:var(--line2);font-size:13.5px;color:var(--ink2)}.izres b{display:block;font-size:20px;color:var(--ink);margin:2px 0}.izres small{display:block;font-size:12.5px;color:var(--muted)}
+.izres.ok{background:#EAF7EF}.izres.ok b{color:#166534}.izres.bad{background:#FDECEC;color:#9b1b1f}.izr{background:#EEF4FF!important;color:#1e3a8a}.rg-leg .z b{color:#2563eb}
 .ltcard .add{margin-top:6px;height:50px}
 /* layar penuh edit part / lost time */
 .scr{position:fixed;inset:0;z-index:30;background:#fff;display:none;flex-direction:column}
@@ -1098,7 +1103,7 @@ function loadDraft(){try{var d=JSON.parse(localStorage.getItem(DRAFT_KEY)||'null
 function clearDraft(){try{localStorage.removeItem(DRAFT_KEY);}catch(e){}}
 
 /* ---------- render ---------- */
-var EDP=null,EDL=null; // part / lost time yang sedang dibuka di layar edit
+var EDP=null,EDL=null,ZD=null; // part / lost time / izin (draf) yang sedang dibuka di layar edit
 function render(){
   var h='';
   h+='<div class="band"><div class="idrow">';
@@ -1151,17 +1156,19 @@ function partCard(it,ix){
     +'<div class="pc-a"><button type="button" onclick="dupItem('+ix+')">'+IC.copy+' Salin</button><button type="button" onclick="openPart('+ix+')">'+IC.edit+' Edit</button><button type="button" class="dl" onclick="delItem('+ix+')">'+IC.del+' Hapus</button></div></div>';
 }
 /* ---------- layar edit part / lost time ---------- */
-function openPart(ix){EDP=ix;EDL=null;render();$('scrB').scrollTop=0;}
-function openLtEd(ix){EDL=ix;EDP=null;render();$('scrB').scrollTop=0;}
+function openPart(ix){EDP=ix;EDL=null;ZD=null;render();$('scrB').scrollTop=0;}
+function openLtEd(ix){EDL=ix;EDP=null;ZD=null;render();$('scrB').scrollTop=0;}
 function renderScr(){
   var s=$('scr'),b=$('scrB');
   if(EDP!=null&&!S.items[EDP])EDP=null;
   if(EDL!=null&&!S.lost[EDL])EDL=null;
-  if(EDP==null&&EDL==null){if(s.classList.contains('open')){s.classList.remove('open');document.body.style.overflow='';}return;}
+  if(EDP==null&&EDL==null&&!ZD){if(s.classList.contains('open')){s.classList.remove('open');document.body.style.overflow='';}return;}
   var st=s.classList.contains('open')?b.scrollTop:0;
   s.classList.add('open');document.body.style.overflow='hidden';
   if(EDP!=null){$('scrT').textContent='Tambah / Edit Part';$('scrOk').textContent='Simpan part';b.innerHTML=itemHtml(S.items[EDP],EDP);}
-  else{$('scrT').textContent='Tambah Lost Time';$('scrOk').textContent='Simpan lost time';b.innerHTML=ltBody(EDL);}
+  else if(EDL!=null){$('scrT').textContent='Tambah Lost Time';$('scrOk').textContent='Simpan lost time';b.innerHTML=ltBody(EDL);}
+  else{$('scrT').textContent=S.izin?'Ubah izin':'Izin / pulang cepat';$('scrOk').textContent='Simpan izin';b.innerHTML=izBody();}
+  $('scrDel').style.visibility=ZD&&!S.izin?'hidden':'';
   b.scrollTop=st;
 }
 function ltBody(ix){
@@ -1180,7 +1187,7 @@ function ltBody(ix){
 }
 function setLtOt(ix,v){var l=S.lost[ix];l.ot=!!v;l.auto=false;changed();render();}
 function setLtType(ix,i){var l=S.lost[ix];l.type=M.lostTypes[i];l.auto=false;changed();render();}
-function scrClose(){EDP=null;EDL=null;changed();render();}
+function scrClose(){EDP=null;EDL=null;ZD=null;changed();render();}
 function scrBack(){
   if(EDL!=null){var l=S.lost[EDL];if(l&&!l.type&&!n(l.minutes)&&!String(l.remarks||'').trim())S.lost.splice(EDL,1);}
   scrClose();
@@ -1217,11 +1224,18 @@ function scrSave(){
     var l=S.lost[EDL];
     if(!l.type){scrMark('type','Pilih kategori lost time');return;}
     if(!n(l.minutes)){scrMark('minutes','Isi durasi (menit)');return;}
+  } else if(ZD){
+    if(!ZD.jenis){scrMark('izJenis','Pilih jenis izin');return;}
+    if(!(n(ZD.min)>0)){scrMark('izMin','Isi berapa menit tidak bekerja');return;}
+    if(n(ZD.min)>=M.normalMin){scrMark('izMin','Izin seharian = tidak masuk. Minta leader menandai "Tidak masuk".');return;}
+    S.izin={jenis:ZD.jenis,min:String(Math.round(n(ZD.min))),ket:String(ZD.ket||'').trim()};
+    toast('Izin disimpan. Waktu kerja wajib '+wajib()+' menit.');
   }
   scrClose();
 }
 function scrDel(){
   if(EDP!=null){delItem(EDP,scrClose);return;}
+  if(ZD){if(!S.izin){scrClose();return;}ask({title:'Hapus izin?',msg:izinTeks(S.izin),ok:'Hapus',danger:true},function(){S.izin=null;scrClose();toast('Izin dihapus');});return;}
   if(EDL!=null){var ix=EDL,l=S.lost[ix];ask({title:'Hapus lost time ini?',msg:(l&&l.type?l.type+' • ':'')+(l&&n(l.minutes)?fmt(n(l.minutes))+' menit':'Belum diisi'),ok:'Hapus',danger:true},function(){S.lost.splice(ix,1);scrClose();});}
 }
 function pickBtn(val,ph,onclick,disabled){
@@ -1418,24 +1432,44 @@ function fillGap(rest){
   changed();openLtEd(ix);
   toast('Pilih jenis lost time untuk '+fmt(rest)+' menit');
 }
-// v7.4: kartu izin / pulang cepat (hanya hari kerja QA, bukan perbantuan / hari libur).
+// v7.4: izin / pulang cepat. Di form hanya ringkasan (ketuk untuk ubah); isian di layar bawah dengan tombol Simpan,
+// supaya tidak berubah karena kepencet. Hanya hari kerja QA (bukan perbantuan / hari libur).
+var IZIN_INFO={'Izin setengah hari':'Tidak bekerja setengah hari (4 jam)','Pulang cepat':'Pulang sebelum jam kerja selesai','Datang terlambat':'Masuk setelah jam kerja mulai','Izin keluar':'Keluar sebentar lalu kembali bekerja'};
+var IZIN_CEPAT=[30,60,90,120,180,240];
 function izinHtml(){
-  var z=S.izin;
-  var h='<div class="sec-h" id="izSec"><h2>Izin / pulang cepat</h2><span class="cnt">'+(z&&izinMinOf(z)?fmt(izinMinOf(z))+' mnt':'tidak ada')+'</span></div>';
-  if(!z)return h+'<button class="add" onclick="tambahIzin()">'+IC.plus+' Saya izin setengah hari / pulang cepat hari ini</button>';
-  h+='<div class="card izcard"><div class="f" data-k="izJenis"><span class="lb">Jenis izin</span><div class="qchips">'
-    +IZIN_JENIS.map(function(j,k){return '<button type="button" class="'+(z.jenis===j[0]?'on':'')+'" onclick="setIzinJenis('+k+')">'+esc(j[0])+'</button>';}).join('')+'</div></div>'
-    +'<div class="grid g2" style="margin-top:10px"><label class="f" data-k="izMin"><span class="lb">Menit tidak bekerja</span><input class="in num" id="izMin" inputmode="numeric" value="'+esc(z.min)+'" oninput="S.izin.min=this.value;changed();izInfo()"></label>'
-    +'<label class="f"><span class="lb">Keterangan (opsional)</span><input class="in" maxlength="80" placeholder="mis. ke dokter, urusan keluarga" value="'+esc(z.ket||'')+'" oninput="S.izin.ket=this.value;saveDraft()"></label></div>'
-    +'<p class="hint" id="izInfo" style="margin:10px 0 0;font-size:13px;color:var(--muted)">'+izInfoTeks()+'</p>'
-    +'<button class="btn ghost sm-btn" style="margin-top:10px" onclick="hapusIzin()">Hapus izin</button></div>';
-  return h;
+  var z=S.izin,h='<div class="sec-h" id="izSec"><h2>Izin / pulang cepat</h2><span class="cnt">'+(z?'wajib '+wajib()+' mnt':'jika ada')+'</span></div>';
+  if(!z)return h+'<button class="add" onclick="openIzin()">'+IC.plus+' Tambah izin / pulang cepat</button>';
+  return h+'<div class="card izcard"><div class="ltl izl" onclick="openIzin()"><span class="izi">🕒</span><div class="tx"><b>'+esc(z.jenis)+'</b><small>'+esc(z.ket||'Ketuk untuk mengubah')+'</small></div><span class="mn">'+fmt(izinMinOf(z))+' mnt</span>'+IC.right+'</div>'
+    +'<p class="hint izh">Waktu kerja wajib hari ini <b>'+M.normalMin+' − '+fmt(izinMinOf(z))+' = '+wajib()+' menit</b>. Izin bukan lost time.</p></div>';
 }
-function izInfoTeks(){var m=izinMin();return m?'Waktu kerja wajib hari ini <b>'+M.normalMin+' − '+fmt(m)+' = '+wajib()+' menit</b>. Menit izin tidak dihitung lost time dan tidak mengurangi produktivitas. Leader melihat izin ini di kiriman Anda.':'Isi berapa menit Anda tidak bekerja (setengah hari = 240 menit).';}
-function izInfo(){var e=$('izInfo');if(e)e.innerHTML=izInfoTeks();var c=document.querySelector('#izSec .cnt');if(c)c.textContent=izinMin()?fmt(izinMin())+' mnt':'tidak ada';}
-function tambahIzin(min){S.izin={jenis:'',min:min?String(min):'',ket:''};changed();render();var e=$('izSec');e&&e.scrollIntoView({behavior:'smooth',block:'start'});}
-function setIzinJenis(k){var j=IZIN_JENIS[k];S.izin.jenis=j[0];if(j[1]&&!n(S.izin.min))S.izin.min=String(j[1]);changed();render();}
-function hapusIzin(){S.izin=null;changed();render();}
+function openIzin(min){
+  var z=S.izin;ZD=z?{jenis:z.jenis,min:String(z.min),ket:z.ket||''}:{jenis:'',min:min?String(min):'',ket:''};
+  EDP=null;EDL=null;render();$('scrB').scrollTop=0;
+}
+function tambahIzin(min){openIzin(min);}
+function izBody(){
+  var z=ZD,m=Math.round(n(z.min)),h='<div class="ltb izb">';
+  h+='<div class="f" data-k="izJenis"><span class="lb">Jenis izin <span class="req">*</span></span><div class="izopt">'
+    +IZIN_JENIS.map(function(j,k){var on=z.jenis===j[0];return '<button type="button" class="'+(on?'on':'')+'" onclick="izJenis('+k+')"><span class="rd"></span><span class="tx"><b>'+esc(j[0])+'</b><small>'+esc(IZIN_INFO[j[0]])+'</small></span></button>';}).join('')+'</div></div>';
+  h+='<div class="f" data-k="izMin"><span class="lb">Lama tidak bekerja <span class="req">*</span></span><div class="dur"><button type="button" aria-label="Kurangi 15 menit" onclick="izStep(-15)">&minus;</button>'
+    +'<input id="izMin" inputmode="numeric" placeholder="0" value="'+esc(z.min)+'" oninput="ZD.min=this.value;this.closest(\'.f\').classList.remove(\'err\');izHasil()"><span>mnt</span>'
+    +'<button type="button" class="pl" aria-label="Tambah 15 menit" onclick="izStep(15)">+</button></div>'
+    +'<div class="qchips">'+IZIN_CEPAT.map(function(v){return '<button type="button" class="'+(m===v?'on':'')+'" onclick="izSet('+v+')">'+(v%60?fmt(v/60).replace('.',',')+' jam':v/60+' jam')+'</button>';}).join('')+'</div></div>';
+  h+='<div id="izHasil">'+izHasilHtml()+'</div>';
+  h+='<label class="f"><span class="lb">Keterangan <small>(opsional)</small></span><textarea class="in" maxlength="80" placeholder="mis. ke dokter, urusan keluarga" oninput="ZD.ket=this.value">'+esc(z.ket)+'</textarea></label>';
+  return h+'</div>';
+}
+function izHasilHtml(){
+  var m=Math.round(n(ZD.min));
+  if(!(m>0))return '<div class="izres">Pilih atau isi lama izin. Setengah hari = 4 jam (240 menit).</div>';
+  if(m>=M.normalMin)return '<div class="izres bad">'+fmt(m)+' menit = tidak masuk seharian. Minta leader menandai "Tidak masuk".</div>';
+  return '<div class="izres ok">Waktu kerja wajib hari ini<b>'+M.normalMin+' − '+fmt(m)+' = '+(M.normalMin-m)+' menit</b><small>Izin tidak dihitung lost time dan tidak mengurangi produktivitas.</small></div>';
+}
+function izHasil(){var e=$('izHasil');if(e)e.innerHTML=izHasilHtml();var m=Math.round(n(ZD.min));[].forEach.call(document.querySelectorAll('.izb .qchips button'),function(b,i){b.classList.toggle('on',IZIN_CEPAT[i]===m);});}
+function izRedraw(){var b=$('scrB'),st=b.scrollTop;b.innerHTML=izBody();b.scrollTop=st;}
+function izJenis(k){var j=IZIN_JENIS[k];ZD.jenis=j[0];if(j[1])ZD.min=String(j[1]);izRedraw();}
+function izSet(v){ZD.min=String(v);izRedraw();}
+function izStep(d){ZD.min=String(Math.max(0,Math.min(M.normalMin-15,Math.round(n(ZD.min))+d)));izRedraw();}
 var existTimer=null,existCache={};
 function existHtml(r,mb){
   var h='';
