@@ -82,6 +82,8 @@ export type RawSubmission = {
   note: string;
   items: RawItem[];
   lostTimes: RawLost[];
+  /** v7.4: izin setengah hari / pulang cepat (menit tidak bekerja, mengurangi waktu kerja wajib). */
+  izin?: { jenis: string; min: number; ket: string } | null;
   edited: string;
   meta: RawMeta | null;
 };

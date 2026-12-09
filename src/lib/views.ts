@@ -140,8 +140,10 @@ function card(s: RawSubmission, normalMin: number, procOf: Map<string, string> =
   const lost = (s.lostTimes ?? []).reduce((a, l) => a + num(l.minutes), 0);
   const minutes = Math.round((items.reduce((a, i) => a + num(i.normalMin), 0) + lost) * 100) / 100;
   const warnings = [...(s.meta?.warnings ?? [])];
-  if (Math.abs(minutes - normalMin) >= 1)
-    warnings.push(`Total menit ${n0(minutes)}, ${minutes < normalMin ? "kurang" : "lebih"} ${n0(Math.abs(normalMin - minutes))} dari ${normalMin}`);
+  const wajib = normalMin - (s.izin ? Math.min(normalMin, num(s.izin.min)) : 0);
+  if (s.izin) warnings.push(`${s.izin.jenis} ${n0(num(s.izin.min))} menit (waktu kerja wajib ${n0(wajib)})`);
+  if (Math.abs(minutes - wajib) >= 1)
+    warnings.push(`Total menit ${n0(minutes)}, ${minutes < wajib ? "kurang" : "lebih"} ${n0(Math.abs(wajib - minutes))} dari ${n0(wajib)}`);
   const parts = items.length ? `${items.length} part` : "hanya lost time";
   return {
     id: s.id,

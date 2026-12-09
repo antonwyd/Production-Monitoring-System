@@ -448,6 +448,7 @@ div.idc{cursor:default}div.idc:active{transform:none}
 .ltl .mn.no{color:var(--warn)}
 .ltl>svg{flex:none;color:var(--muted)}
 .ltcard{padding:6px 14px 14px}
+.izcard{padding:14px}.izr{background:#EEF4FF!important;color:#1e3a8a}.rg-leg .z b{color:#2563eb}
 .ltcard .add{margin-top:6px;height:50px}
 /* layar penuh edit part / lost time */
 .scr{position:fixed;inset:0;z-index:30;background:#fff;display:none;flex-direction:column}
@@ -996,6 +997,14 @@ function isLibur(d){if(!d)return false;var g=new Date(d+'T00:00:00').getDay();re
 function libur(){return !!S&&isLibur(S.date);}
 function otMaxMin(d){return (isLibur(d)?(M.otLimitHolHrs||12):M.otLimitHrs)*60;}
 function bebas(){return !!helperSec()||libur();}
+// v7.4: izin setengah hari / pulang cepat / datang terlambat / izin keluar. Menit tidak bekerja mengurangi waktu kerja
+// wajib (480 - izin), BUKAN lost time, jadi tidak menurunkan produktivitas dan tidak menambah jam kerja.
+var IZIN_JENIS=[['Izin setengah hari',240],['Pulang cepat',0],['Datang terlambat',0],['Izin keluar',0]];
+function izinMinOf(z){return z&&z.jenis?Math.max(0,Math.min(M.normalMin,n(z.min))):0;}
+function izinMin(){return S&&S.izin&&!bebas()?izinMinOf(S.izin):0;}
+function wajib(){return M.normalMin-izinMin();}
+function wajibOf(s){return M.normalMin-izinMinOf(s&&s.izin);}
+function izinTeks(z){return z&&izinMinOf(z)?z.jenis+' '+fmt(izinMinOf(z))+' mnt'+(z.ket?' ('+z.ket+')':''):'';}
 function defLost(mb,d){if(helperOf(mb===undefined?(S&&S.member):mb)||isLibur(d===undefined?(S?S.date:M.today):d))return [];return DEF_LT.filter(function(d){return M.lostTypes.indexOf(d[0])>=0;}).map(function(d){var l=newLt();l.type=d[0];l.minutes=String(d[1]);l.auto=true;return l;});}
 function freshState(keepMember){
   var mb=keepMember&&S?S.member:savedMember();
@@ -1041,7 +1050,7 @@ function autoOp(){
   var lt=ltSum(S.lost,false);
   if(libur())S.op.min='';
   else if(helperSec()){var mx=0;mc.forEach(function(i){mx=Math.max(mx,n(i.mcMin));});S.op.min=mx?String(mx):'';}
-  else S.op.min=String(Math.max(0,M.normalMin-nonMcMin('normalMin')-lt));
+  else S.op.min=String(Math.max(0,wajib()-nonMcMin('normalMin')-lt));
   var ot=0;mc.forEach(function(i){ot=Math.max(ot,n(i.mcOtMin));});S.op.ot=ot?String(ot):'';
 }
 function opMin(k){return mcItems().length&&S.op?n(S.op[k]):0;}
@@ -1106,15 +1115,16 @@ function render(){
     autoOp();
     h+='<div class="sec-h"><h2>Waktu kerja operator di mesin</h2><span class="cnt">'+mcItems().length+' MC</span></div>';
     h+='<div class="card"><p class="hint" style="margin:0 0 12px;font-size:13px;color:var(--muted)">Isi sekali saja, berapa menit Anda menjaga mesin hari ini (bukan dijumlah per MC). '
-      +(S.op.auto?(libur()?'Hari libur: isi kolom Lembur (OT). OT terisi dari menit MC OT terlama.':helperSec()?'Terisi otomatis dari menit MC jalan terlama.':'Terisi otomatis dari '+M.normalMin+' menit dikurangi lost time dan part tanpa mesin.'):'<a href="#" onclick="S.op.auto=true;changed();render();return false">Hitung otomatis lagi</a>')+'</p><div class="grid g2">'
+      +(S.op.auto?(libur()?'Hari libur: isi kolom Lembur (OT). OT terisi dari menit MC OT terlama.':helperSec()?'Terisi otomatis dari menit MC jalan terlama.':'Terisi otomatis dari '+wajib()+' menit dikurangi lost time dan part tanpa mesin.'):'<a href="#" onclick="S.op.auto=true;changed();render();return false">Hitung otomatis lagi</a>')+'</p><div class="grid g2">'
       +'<label class="f" data-k="opMin"><span class="lb">Normal (menit)</span><input class="in num" id="opMin" inputmode="decimal" value="'+esc(S.op.min)+'" oninput="S.op.min=this.value;S.op.auto=false;changed()"></label>'
       +'<label class="f" data-k="opOt"><span class="lb">Lembur / OT (menit)</span><input class="in num" id="opOt" inputmode="decimal" value="'+esc(S.op.ot)+'" oninput="S.op.ot=this.value;S.op.auto=false;changed()"></label>'
       +'</div></div>';
   }
 
+  if(!bebas())h+=izinHtml();
   h+='<div class="sec-h" id="ltSec"><h2>Lost time / Another job</h2><span class="cnt">'+(S.lost.length?S.lost.length+' catatan':'0 catatan')+'</span></div>';
   h+='<div class="card ltcard">'+(EDL==null?'<div id="ltGap" style="padding-top:8px"></div>':'');
-  if(!S.lost.length)h+='<div class="empty" style="padding-top:10px">'+(libur()?'Belum ada lost time. Tidak wajib di hari libur.':helperSec()?'Belum ada lost time. Tidak wajib untuk perbantuan.':'Belum ada lost time. Wajib bila waktu kerja kurang dari '+M.normalMin+' menit.')+'</div>';
+  if(!S.lost.length)h+='<div class="empty" style="padding-top:10px">'+(libur()?'Belum ada lost time. Tidak wajib di hari libur.':helperSec()?'Belum ada lost time. Tidak wajib untuk perbantuan.':'Belum ada lost time. Wajib bila waktu kerja kurang dari '+wajib()+' menit.')+'</div>';
   if(S.lost.some(function(l){return l.auto;}))h+='<p class="hint" style="margin:8px 0 0">5S, Briefing Pagi, dan Input Laporan sudah terisi otomatis. Ubah menitnya bila berbeda.</p>';
   else if(!bebas()&&DROPPED===S.date+'|'+S.member&&!S.lost.some(function(l){return DEF_LT.some(function(d){return d[0]===l.type;});}))
     h+='<div class="notice ok" style="margin:10px 0 4px"><div style="flex:1">5S, Briefing Pagi, dan Input Laporan sudah tercatat di kiriman sebelumnya hari ini, jadi tidak diisi lagi agar tidak dobel.<br><button class="btn ghost sm-btn" onclick="tambahDefLt()">'+IC.plus+' Tetap tambahkan</button></div></div>';
@@ -1360,7 +1370,7 @@ function updateBar(){
   var q=0,ng=0,m=0,o=0,lt=0,bs=$('btnSend');if(bs&&bs.firstChild)bs.firstChild.textContent=S.editId?'Simpan perubahan ':'Periksa & kirim ';
   S.items.forEach(function(i){q+=n(i.normalQty)+n(i.otQty);ng+=i.ng.reduce(function(a,b){return a+n(b);},0);});m=workMin();o=workOt();
   lt=ltSum(S.lost,false);o+=ltSum(S.lost,true);
-  var rest=M.normalMin-m-lt,hasWork=S.items.some(function(i){return i.part||n(i.normalMin)||n(i.mcMin);})||S.lost.length;
+  var W=wajib(),rest=W-m-lt,hasWork=S.items.some(function(i){return i.part||n(i.normalMin)||n(i.mcMin);})||S.lost.length;
   var np=S.items.filter(function(i){return i.part;}).length,overOt=o>otMaxMin(S.date),lb=libur();
   $('sSum').textContent=np+' part · '+fmt(q)+' pcs · NG '+fmt(ng)+(o?' · OT '+fmt(o/60)+' jam':'');
   var st=$('sSt');
@@ -1368,28 +1378,30 @@ function updateBar(){
   if(!hasWork){st.textContent='Isi part atau lost time';st.className='';}
   else if(lb){st.textContent='Hari libur · OT '+fmt(o)+' menit'+(m?' · ada menit normal':'')+(overOt?' · lewat batas '+fmt(otMaxMin(S.date)/60)+' jam':'');st.className=!m&&o>0&&!overOt?'okc':'wc';}
   else if(hp){st.textContent=fmt(m+lt)+' menit'+(o?' + OT '+fmt(o)+' menit':'')+' perbantuan'+(rest<0?' · lebih dari '+M.normalMin:'')+(overOt?' · OT lewat batas':'');st.className=rest>=0&&!overOt?'okc':'wc';}
-  else{st.textContent=(rest===0?fmt(m+lt)+' menit, siap dikirim':rest>0?'Kurang '+fmt(rest)+' menit dari '+M.normalMin:'Lebih '+fmt(-rest)+' menit dari '+M.normalMin)+(overOt?' · OT lewat batas':'');st.className=rest===0&&!overOt?'okc':'wc';}
-  var sf=$('sFill');if(sf){var tt=m+lt;sf.style.width=(hasWork?Math.min(100,(lb?o/otMaxMin(S.date):tt/M.normalMin)*100):0)+'%';sf.className=hasWork&&(lb?!m&&o>0:(rest===0||hp&&rest>0))&&!overOt?'ok':rest<0||lb&&m?'ov':'';}
+  else{st.textContent=(rest===0?fmt(m+lt)+' menit, siap dikirim':rest>0?'Kurang '+fmt(rest)+' menit dari '+W:'Lebih '+fmt(-rest)+' menit dari '+W)+(overOt?' · OT lewat batas':'');st.className=rest===0&&!overOt?'okc':'wc';}
+  var sf=$('sFill');if(sf){var tt=m+lt;sf.style.width=(hasWork?Math.min(100,(lb?o/otMaxMin(S.date):tt/(W||1))*100):0)+'%';sf.className=hasWork&&(lb?!m&&o>0:(rest===0||hp&&rest>0))&&!overOt?'ok':rest<0||lb&&m?'ov':'';}
   drawMeter(m,lt,o,hasWork);
   var g=$('ltGap');if(!g)return;
   if(!hasWork){g.innerHTML='';return;}
   if(lb){g.innerHTML='<div class="notice ok" style="margin:0 0 14px"><div><b>Hari libur (Sabtu/Minggu):</b> semua kerja dihitung lembur. Isi hasil dan menit di kolom <b>Lembur (OT)</b>, tidak perlu '+M.normalMin+' menit. Batas OT hari libur '+fmt(otMaxMin(S.date)/60)+' jam.</div></div>';return;}
   if(hp){g.innerHTML='<div class="notice ok" style="margin:0 0 14px"><div>Perbantuan dari section <b>'+esc(hp)+'</b>: isi menit yang benar-benar membantu saja (normal dan/atau OT). Tidak perlu '+M.normalMin+' menit dan lost time tidak wajib.</div></div>';return;}
-  if(rest>0)g.innerHTML='<div class="notice" style="margin:0 0 14px">'+IC.warn+'<div style="flex:1">Waktu tercatat '+fmt(m)+' menit kerja + '+fmt(lt)+' menit lost time dari '+M.normalMin+' menit. <b>Isi lost time untuk sisa '+fmt(rest)+' menit.</b><br><button class="btn ghost" style="height:36px;margin-top:8px;font-size:13px" onclick="fillGap('+rest+')">'+IC.plus+' Tambah lost time '+fmt(rest)+' menit</button></div></div>';
-  else if(rest===0)g.innerHTML='<div class="notice ok" style="margin:0 0 14px"><div>Waktu kerja lengkap: '+M.normalMin+' menit tercatat.</div></div>';
+  var zt=izinMin()?' (480 dikurangi izin '+fmt(izinMin())+')':'';
+  if(rest>0)g.innerHTML='<div class="notice" style="margin:0 0 14px">'+IC.warn+'<div style="flex:1">Waktu tercatat '+fmt(m)+' menit kerja + '+fmt(lt)+' menit lost time dari '+W+' menit'+zt+'. <b>Isi lost time untuk sisa '+fmt(rest)+' menit.</b><br><button class="btn ghost" style="height:36px;margin-top:8px;font-size:13px" onclick="fillGap('+rest+')">'+IC.plus+' Tambah lost time '+fmt(rest)+' menit</button>'
+    +(S.izin?'':'<br><button class="btn ghost" style="height:36px;margin-top:8px;font-size:13px" onclick="tambahIzin('+rest+')">'+IC.plus+' Saya izin / pulang cepat '+fmt(rest)+' menit</button>')+'</div></div>';
+  else if(rest===0)g.innerHTML='<div class="notice ok" style="margin:0 0 14px"><div>Waktu kerja lengkap: '+W+' menit tercatat'+zt+'.</div></div>';
   else g.innerHTML='';
 }
 // Meter waktu kerja: menit produksi + lost time dibanding waktu kerja normal (480).
 function drawMeter(m,lt,o,hasWork){
   var el=$('meter');if(!el)return;
-  var N=M.normalMin,tot=m+lt,rest=N-tot,C=326.7;
+  var N=wajib(),tot=m+lt,rest=N-tot,C=326.7;
   if(!el.querySelector('.rg'))el.innerHTML='<div class="rg"><div class="rg-c"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="52" class="rg-t"/><circle cx="60" cy="60" r="52" class="rg-l" id="rgL" stroke-dasharray="326.7" stroke-dashoffset="326.7" transform="rotate(-90 60 60)"/><circle cx="60" cy="60" r="52" class="rg-p" id="rgP" stroke-dasharray="326.7" stroke-dashoffset="326.7" transform="rotate(-90 60 60)"/></svg>'
-    +'<div class="rg-n"><b id="rgTot">0</b><small>/ '+N+' menit</small></div></div>'
+    +'<div class="rg-n"><b id="rgTot">0</b><small id="rgN">/ '+N+' menit</small></div></div>'
     +'<div class="rg-i"><small>Waktu kerja hari ini</small><b id="rgSt"></b><div class="rg-leg" id="rgLeg"></div></div></div>';
   var sc=Math.max(N,tot)||1,pp=Math.min(1,m/sc),lp=Math.min(1,(m+lt)/sc);
   $('rgP').style.strokeDashoffset=(C*(1-pp)).toFixed(1);
   $('rgL').style.strokeDashoffset=(C*(1-lp)).toFixed(1);
-  $('rgTot').textContent=fmt(tot);
+  $('rgTot').textContent=fmt(tot);if($('rgN'))$('rgN').textContent='/ '+N+' menit';
   var st=$('rgSt');
   if(!hasWork){st.textContent='Belum diisi';st.className='';}
   else if(libur()){st.innerHTML=(m?'Isi di kolom OT':IC.ck+' Hari libur');st.className=m?'lb2':'ok';}
@@ -1397,15 +1409,33 @@ function drawMeter(m,lt,o,hasWork){
   else if(rest===0){st.innerHTML=IC.ck+' Lengkap';st.className='ok';}
   else if(rest>0){st.textContent='Kurang '+fmt(rest)+' menit';st.className='kr';}
   else{st.textContent='Lebih '+fmt(-rest)+' menit';st.className='lb2';}
-  $('rgLeg').innerHTML='<span>Produksi <b>'+fmt(m)+'</b> mnt</span><span class="l">Lost time <b>'+fmt(lt)+'</b> mnt</span>'+(o?'<span class="o">Lembur <b>'+fmt(o)+'</b> mnt</span>':'');
+  $('rgLeg').innerHTML='<span>Produksi <b>'+fmt(m)+'</b> mnt</span><span class="l">Lost time <b>'+fmt(lt)+'</b> mnt</span>'+(o?'<span class="o">Lembur <b>'+fmt(o)+'</b> mnt</span>':'')+(izinMin()?'<span class="z">Izin <b>'+fmt(izinMin())+'</b> mnt</span>':'');
 }
-function gapMinutes(){return M.normalMin-workMin()-ltSum(S.lost,false);}
+function gapMinutes(){return wajib()-workMin()-ltSum(S.lost,false);}
 function fillGap(rest){
   var ix=-1;S.lost.forEach(function(l,i){if(ix<0&&!n(l.minutes))ix=i;});
   if(ix>=0)S.lost[ix].minutes=String(rest);else{var l=newLt();l.minutes=String(rest);S.lost.push(l);ix=S.lost.length-1;}
   changed();openLtEd(ix);
   toast('Pilih jenis lost time untuk '+fmt(rest)+' menit');
 }
+// v7.4: kartu izin / pulang cepat (hanya hari kerja QA, bukan perbantuan / hari libur).
+function izinHtml(){
+  var z=S.izin;
+  var h='<div class="sec-h" id="izSec"><h2>Izin / pulang cepat</h2><span class="cnt">'+(z&&izinMinOf(z)?fmt(izinMinOf(z))+' mnt':'tidak ada')+'</span></div>';
+  if(!z)return h+'<button class="add" onclick="tambahIzin()">'+IC.plus+' Saya izin setengah hari / pulang cepat hari ini</button>';
+  h+='<div class="card izcard"><div class="f" data-k="izJenis"><span class="lb">Jenis izin</span><div class="qchips">'
+    +IZIN_JENIS.map(function(j,k){return '<button type="button" class="'+(z.jenis===j[0]?'on':'')+'" onclick="setIzinJenis('+k+')">'+esc(j[0])+'</button>';}).join('')+'</div></div>'
+    +'<div class="grid g2" style="margin-top:10px"><label class="f" data-k="izMin"><span class="lb">Menit tidak bekerja</span><input class="in num" id="izMin" inputmode="numeric" value="'+esc(z.min)+'" oninput="S.izin.min=this.value;changed();izInfo()"></label>'
+    +'<label class="f"><span class="lb">Keterangan (opsional)</span><input class="in" maxlength="80" placeholder="mis. ke dokter, urusan keluarga" value="'+esc(z.ket||'')+'" oninput="S.izin.ket=this.value;saveDraft()"></label></div>'
+    +'<p class="hint" id="izInfo" style="margin:10px 0 0;font-size:13px;color:var(--muted)">'+izInfoTeks()+'</p>'
+    +'<button class="btn ghost sm-btn" style="margin-top:10px" onclick="hapusIzin()">Hapus izin</button></div>';
+  return h;
+}
+function izInfoTeks(){var m=izinMin();return m?'Waktu kerja wajib hari ini <b>'+M.normalMin+' − '+fmt(m)+' = '+wajib()+' menit</b>. Menit izin tidak dihitung lost time dan tidak mengurangi produktivitas. Leader melihat izin ini di kiriman Anda.':'Isi berapa menit Anda tidak bekerja (setengah hari = 240 menit).';}
+function izInfo(){var e=$('izInfo');if(e)e.innerHTML=izInfoTeks();var c=document.querySelector('#izSec .cnt');if(c)c.textContent=izinMin()?fmt(izinMin())+' mnt':'tidak ada';}
+function tambahIzin(min){S.izin={jenis:'',min:min?String(min):'',ket:''};changed();render();var e=$('izSec');e&&e.scrollIntoView({behavior:'smooth',block:'start'});}
+function setIzinJenis(k){var j=IZIN_JENIS[k];S.izin.jenis=j[0];if(j[1]&&!n(S.izin.min))S.izin.min=String(j[1]);changed();render();}
+function hapusIzin(){S.izin=null;changed();render();}
 var existTimer=null,existCache={};
 function existHtml(r,mb){
   var h='';
@@ -1462,6 +1492,7 @@ function muatKiriman(x,editId,yakin){
   if(!S.items.length)S.items=[newItem()];
   S.lost=(x.lostTimes||[]).map(function(l){var o=newLt();o.type=l.type;o.minutes=l.minutes;o.remarks=l.remarks||'';o.ot=isOtLt(l);return o;});
   if(x.date)S.date=x.date;
+  S.izin=x.izin&&x.izin.jenis?{jenis:x.izin.jenis,min:String(x.izin.min||''),ket:x.izin.ket||''}:null;
   S.editId=editId||'';S.editSent=editId?x.sent:'';
   changed(true);render();window.scrollTo(0,0);
   toast(editId?'Kiriman dimuat. Ubah yang perlu lalu tekan Simpan perubahan.':'Isi kiriman yang ditolak sudah dimuat. Perbaiki yang salah lalu kirim lagi.');
@@ -1613,7 +1644,7 @@ function drawHist(){
     else L0.forEach(function(x){
       var t=histTotals(x),cls=x.status==='Disetujui'?'ok':(x.status==='Ditolak'?'no':'w'),op=HIST.open[x.id];
       h+='<div class="subrow" style="flex-direction:column;gap:6px"><div style="display:flex;gap:10px;width:100%;align-items:flex-start;cursor:pointer" onclick="HIST.open[\''+esc(x.id)+'\']=!HIST.open[\''+esc(x.id)+'\'];drawHist()">'
-        +'<div class="grow"><b>'+esc(fmtDate(x.date))+'</b> • '+(x.items||[]).length+' part • '+fmt(t.q)+' pcs<br><span style="color:var(--muted)">'+fmt(t.mn)+' mnt kerja + '+fmt(t.lt)+' mnt lost time • dikirim '+esc(String(x.sent).slice(11))+'</span>'
+        +'<div class="grow"><b>'+esc(fmtDate(x.date))+'</b> • '+(x.items||[]).length+' part • '+fmt(t.q)+' pcs<br><span style="color:var(--muted)">'+fmt(t.mn)+' mnt kerja + '+fmt(t.lt)+' mnt lost time'+(izinMinOf(x.izin)?' • '+esc(izinTeks(x.izin)):'')+' • dikirim '+esc(String(x.sent).slice(11))+'</span>'
         +(x.status==='Ditolak'&&x.note?'<br><span style="color:var(--red-d)">Alasan: '+esc(x.note)+'</span>':'')+'</div>'
         +'<span class="pill '+cls+'">'+esc(x.status)+'</span></div>';
       if(op){
@@ -1743,12 +1774,13 @@ function validate(){
   });
   if(libur())filledItems.forEach(function(it){var ix=S.items.indexOf(it),L='Part #'+(ix+1)+': ';if(n(it.normalQty)||n(it.normalMin)||n(it.mcMin))mark(ix,isMc(it)?'mcMin':'normalMin',L+'hari libur, isi hasil dan menit di kolom Lembur (OT)',ix);});
   if(libur())S.lost.forEach(function(l){l.ot=true;});
+  if(S.izin&&!bebas()){if(!S.izin.jenis)errs.push('Izin: pilih jenisnya (setengah hari / pulang cepat / datang terlambat / izin keluar)');else if(!(n(S.izin.min)>0))errs.push('Izin: isi berapa menit tidak bekerja');else if(n(S.izin.min)>=M.normalMin)errs.push('Izin '+fmt(n(S.izin.min))+' menit = tidak masuk seharian. Minta leader menandai "Tidak masuk".');}
   var rest=gapMinutes();
   if(!errs.length&&rest>0&&!bebas()){
     if(!S.lost.length)S.lost.push(newLt());
     render();
     var sec=$('ltSec');sec&&sec.scrollIntoView({behavior:'smooth',block:'start'});
-    toast('Waktu kerja kurang '+fmt(rest)+' menit dari '+M.normalMin+'. Isi lost time untuk sisanya.');
+    toast('Waktu kerja kurang '+fmt(rest)+' menit dari '+wajib()+'. Isi lost time atau izin untuk sisanya.');
     return null;
   }
   if(errs.length){
@@ -1782,13 +1814,14 @@ function openReview(){
   if(mcItems().length)rows+='<div class="prow">'+mcBox(S.items,S.date)+'</div>';
   if(mcItems().length)rows+='<div class="prow lost">Waktu operator di mesin: <b>'+fmt(opMin('min'))+' mnt</b>'+(opMin('ot')?' + OT <b>'+fmt(opMin('ot'))+' mnt</b>':'')+' (dibagi ke '+mcItems().length+' MC sesuai menit MC jalan)</div>';
   lt=ltSum(S.lost,false);o+=ltSum(S.lost,true);
+  if(izinMin())rows+='<div class="prow lost izr">🕒 '+esc(izinTeks(S.izin))+'. Waktu kerja wajib '+wajib()+' menit.</div>';
   if(S.lost.length)rows+='<div class="prow lost">Lost time: '+S.lost.map(function(l){return esc(l.type)+' '+fmt(n(l.minutes))+(isOtLt(l)?' <b>OT</b>':'')+(l.remarks?' ('+esc(l.remarks)+')':'');}).join(' · ')+'</div>';
   var tot=m+lt;
   var h='<div class="meta"><span><b>'+esc(S.member)+'</b>'+(helperSec()?' · Perbantuan ('+esc(helperSec())+')':'')+(libur()?' · Hari libur (semua OT)':'')+'</span><span>'+esc(new Date(S.date+'T00:00:00').toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'}))+'</span></div>';
-  h+='<div class="tiles"><div class="tile"><small>Hasil</small><b>'+fmt(q)+'</b></div><div class="tile"><small>NG</small><b>'+fmt(ng)+'</b></div>'+(libur()?'<div class="tile '+(!tot&&o>0&&o<=otMaxMin(S.date)?'ok':'w')+'"><small>Menit OT</small><b>'+fmt(o)+'</b></div>':'<div class="tile '+(tot===M.normalMin||bebas()&&tot<M.normalMin?'ok':'w')+'"><small>Menit</small><b>'+fmt(tot)+'</b></div>')+'</div>';
+  h+='<div class="tiles"><div class="tile"><small>Hasil</small><b>'+fmt(q)+'</b></div><div class="tile"><small>NG</small><b>'+fmt(ng)+'</b></div>'+(libur()?'<div class="tile '+(!tot&&o>0&&o<=otMaxMin(S.date)?'ok':'w')+'"><small>Menit OT</small><b>'+fmt(o)+'</b></div>':'<div class="tile '+(tot===wajib()||bebas()&&tot<M.normalMin?'ok':'w')+'"><small>Menit</small><b>'+fmt(tot)+'</b></div>')+'</div>';
   if(rows)h+='<div class="plist">'+rows+'</div>';
   var w=[];
-  if(tot>M.normalMin)w.push('Menit normal + lost time ('+fmt(tot)+') melebihi waktu kerja normal '+M.normalMin+' menit.');
+  if(tot>wajib())w.push('Menit normal + lost time ('+fmt(tot)+') melebihi waktu kerja '+(izinMin()?wajib()+' menit (480 dikurangi izin)':'normal '+M.normalMin+' menit')+'.');
   if(o>otMaxMin(S.date))w.push('Jam OT ('+fmt(o/60)+') melebihi batas '+fmt(otMaxMin(S.date)/60)+' jam per hari'+(libur()?' libur':'')+'.');
   w=w.concat(lotOibanWarn(items));
   h='<div class="notice" style="margin:0 0 12px">'+IC.warn+'<div><b>Pastikan oiban, lot, serta menit sudah benar.</b> Kamu sering salah loh ya. Hati-hati, periksa kembali. Jika kamu sudah yakin, silakan kirim.</div></div>'+h;
@@ -1805,6 +1838,7 @@ function send(){
     items:items.map(function(it){var o={category:it.category,part:it.part,type:it.type,mc:it.mc,normalQty:it.normalQty,normalMin:it.normalMin,otQty:it.otQty,otMin:it.otMin,lot:it.lot,oiban:it.oiban,ng:it.ng};if(String(it.ngNote||'').trim()&&lainIdx(cat(it.category))>=0&&n(it.ng[lainIdx(cat(it.category))]))o.ngNote=String(it.ngNote).trim();if(isMc(it)){o.mcMin=it.mcMin;o.mcOtMin=it.mcOtMin;}return o;}),
     lostTimes:S.lost.map(function(l){var o={type:l.type,minutes:l.minutes,remarks:l.remarks};if(isOtLt(l))o.ot=true;return o;}),replaceId:S.editId||''};
   if(items.some(isMc))payload.op={min:S.op.min,ot:S.op.ot};
+  if(izinMin())payload.izin={jenis:S.izin.jenis,min:izinMin(),ket:String(S.izin.ket||'').trim()};
   call('submitReport',[payload],function(r){
     SENDING=false;b.disabled=false;b.textContent='Kirim laporan';closeReview();clearDraft();HIST.member='';
     $('doneMsg').textContent=r.replaced?'Perubahan kiriman '+S.member+' sudah disimpan dan tetap menunggu validasi leader.':r.prod+' part dan '+r.lt+' lost time untuk '+S.member+' sudah terkirim dan menunggu validasi leader. Data masuk ke Dashboard setelah disetujui.';
@@ -1991,13 +2025,13 @@ function renderQueue(){
     list.forEach(function(s){
       if(nTel&&!sudahJudul&&s.date>=L.date){sudahJudul=true;h+='<div class="telat2">Kiriman '+esc(hari)+'</div>';}
       var t=subTotals(s),ms=masalah(s),w=ms.list,id=esc(s.id),tot=t.mn+t.lt,open=L.open[s.id]!==undefined?L.open[s.id]:pend;
-      var hp=helperOf(s.member),lbr=isLibur(s.date),info=[];if(lbr)info.push('Hari libur: semua kerja dihitung OT, tidak perlu '+M.normalMin+' menit');else if(hp)info.push('Perbantuan dari section '+hp+': menit tidak harus '+M.normalMin);else if(Math.abs(tot-M.normalMin)>=1&&tot<M.normalMin)info.push('Total menit '+fmt(tot)+', kurang '+fmt(M.normalMin-tot)+' dari '+M.normalMin+' (cek apakah ada kiriman lain hari ini)');
+      var hp=helperOf(s.member),lbr=isLibur(s.date),info=[];if(lbr)info.push('Hari libur: semua kerja dihitung OT, tidak perlu '+M.normalMin+' menit');else if(hp)info.push('Perbantuan dari section '+hp+': menit tidak harus '+M.normalMin);else{var WJ=wajibOf(s);if(izinMinOf(s.izin))info.push('🕒 '+izinTeks(s.izin)+': waktu kerja wajib '+WJ+' menit');if(Math.abs(tot-WJ)>=1&&tot<WJ)info.push('Total menit '+fmt(tot)+', kurang '+fmt(WJ-tot)+' dari '+WJ+' (cek apakah ada kiriman lain hari ini)');}
       var cats={};s.items.forEach(function(it){cats[it.category]=1;});
       var bdg=pend?(w.length?'<span class="bdg no">'+w.length+' kesalahan</span>':ms.cek.length?'<span class="bdg w">Cek lot</span>':'<span class="bdg">Lengkap</span>'):(s.status==='Disetujui'?'<span class="bdg">Disetujui</span>':'<span class="bdg no">Ditolak</span>');
       var sub=(L.date&&s.date===L.date?'':'<b style="color:#9b1b1f">'+esc(fmtDate(s.date))+'</b> · ')+'Kirim '+esc(s.sent.slice(11,16).replace(':','.'))+(Object.keys(cats).length?' · '+esc(Object.keys(cats).join(', ')):'')+' · '+(s.items.length?s.items.length+' part':'hanya lost time');
       var pct=t.q+t.ng>0&&t.ng?(t.ng/(t.q+t.ng)*100).toLocaleString('id-ID',{maximumFractionDigits:2})+'%':'';
       h+='<div class="lc'+(open?' open':'')+'" id="sc'+id+'"><div class="lc-h" onclick="toggleSc(\''+id+'\')"><span class="av">'+esc(inisial(s.member))+'</span><div class="grow"><b>'+esc(s.member)+'</b><small>'+sub+'</small></div>'+bdg+'</div>';
-      h+='<div class="st3"><div><small>Hasil</small><b>'+fmt(t.q)+'</b></div><div><small>NG</small><b>'+fmt(t.ng)+(pct?' <em>'+pct+'</em>':'')+'</b></div><div><small>Menit</small><b'+(Math.abs(tot-M.normalMin)>=1&&!((hp||lbr)&&tot<M.normalMin)?' class="wc"':'')+'>'+fmt(tot)+(t.ot?' <em>+OT '+fmt(t.ot)+'</em>':'')+'</b></div></div>';
+      h+='<div class="st3"><div><small>Hasil</small><b>'+fmt(t.q)+'</b></div><div><small>NG</small><b>'+fmt(t.ng)+(pct?' <em>'+pct+'</em>':'')+'</b></div><div><small>Menit</small><b'+(Math.abs(tot-(hp||lbr?M.normalMin:wajibOf(s)))>=1&&!((hp||lbr)&&tot<M.normalMin)?' class="wc"':'')+'>'+fmt(tot)+(!hp&&!lbr&&izinMinOf(s.izin)?' <em>izin '+fmt(izinMinOf(s.izin))+'</em>':'')+(t.ot?' <em>+OT '+fmt(t.ot)+'</em>':'')+'</b></div></div>';
       if(w.length)h+='<div class="lerr"><b>'+w.length+' kesalahan, cek dulu sebelum disetujui</b><ul style="margin:0;padding:0">'+w.map(function(x){return '<li>'+esc(x)+'</li>';}).join('')+'</ul></div>';
       if(pend&&ms.cek.length)h+='<div class="lcek"><b>🔍 Cek lot dengan kartu lot / barang sebelum disetujui</b><ul style="margin:0;padding:0">'+ms.cek.map(function(x){return '<li>'+esc(x)+'</li>';}).join('')+'</ul></div>';
       info.forEach(function(x){h+='<div class="lwarn">'+esc(x)+'</div>';});
@@ -2089,7 +2123,7 @@ function masalah(s){
   var cek=[];(s.cekLot||[]).forEach(function(c){var it=s.items[c.i]||{},nm='#'+(c.i+1)+' '+(it.part||'')+(it.mc&&it.mc!=='-'?' '+it.mc:'');if(c.err){tandai(c.i,'lot');list.push(nm+': '+c.msg);}else{(bad[c.i]=bad[c.i]||{}).lotCek=true;cek.push(nm+': '+c.msg);}});
   mcOver(s.items,s.date).forEach(function(x){s.items.forEach(function(it,i){if(it.mc===x.mc)tandai(i,'mc');});list.push(x.msg);});
   if(isLibur(s.date)&&t.mn>0)list.push('Hari libur: ada menit normal '+fmt(t.mn)+', harusnya diisi sebagai OT');
-  else if(!hp&&t.mn+t.lt>M.normalMin)list.push('Menit normal + lost time '+fmt(t.mn+t.lt)+', lebih dari '+M.normalMin);
+  else if(!hp&&t.mn+t.lt>wajibOf(s))list.push('Menit normal + lost time '+fmt(t.mn+t.lt)+', lebih dari '+wajibOf(s)+(izinMinOf(s.izin)?' (480 dikurangi izin '+fmt(izinMinOf(s.izin))+')':''));
   if(t.ot>otMaxMin(s.date))list.push('OT '+fmt(t.ot/60)+' jam, lewat batas '+fmt(otMaxMin(s.date)/60)+' jam'+(isLibur(s.date)?' (hari libur)':''));
   return {list:list,bad:bad,cek:cek};
 }

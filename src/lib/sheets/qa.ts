@@ -367,6 +367,7 @@ export type QueueEntry = {
   items: Item[];
   lostTimes: Item[];
   op: Op | null;
+  izin: Izin | null;
   edited: string;
   meta: Record<string, unknown> | null;
   raw: Record<string, unknown>;
@@ -397,6 +398,7 @@ async function readQueue(): Promise<QueueEntry[]> {
         items: (data.items as Item[]) || [],
         lostTimes: (data.lostTimes as Item[]) || [],
         op: (data.op as Op) || null,
+        izin: rapikanIzin(data.izin),
         edited: s(data.editedBy),
         meta: (data.meta as Record<string, unknown>) || null,
         raw: data,
@@ -411,7 +413,20 @@ const pub = ({ row: _r, raw: _x, ...rest }: QueueEntry) => rest;
 
 /** Waktu operator jaga mesin per laporan (menit normal & OT), bukan per MC. */
 export type Op = { min?: unknown; ot?: unknown };
-type Payload = { date?: string; member?: string; items?: Item[]; lostTimes?: Item[]; op?: Op | null; replaceId?: string; meta?: unknown };
+type Payload = { date?: string; member?: string; items?: Item[]; lostTimes?: Item[]; op?: Op | null; izin?: unknown; replaceId?: string; meta?: unknown };
+
+/** v7.4: izin setengah hari / pulang cepat / datang terlambat / izin keluar. Menit tidak bekerja mengurangi waktu kerja
+ *  wajib (480 - izin); bukan lost time, jadi tidak ditulis ke Input - Lost Time. Disimpan di JSON kiriman (Antrian kolom L). */
+export type Izin = { jenis: string; min: number; ket: string };
+export const IZIN_JENIS = ["Izin setengah hari", "Pulang cepat", "Datang terlambat", "Izin keluar"];
+export function rapikanIzin(v: unknown): Izin | null {
+  if (!v || typeof v !== "object") return null;
+  const o = v as Record<string, unknown>;
+  const jenis = String(o.jenis ?? "").trim();
+  const min = Math.round(Number(o.min) || 0);
+  if (!IZIN_JENIS.includes(jenis) || min <= 0) return null;
+  return { jenis, min: Math.min(min, 479), ket: String(o.ket ?? "").trim().slice(0, 80) };
+}
 
 /** Part di mesin (bagian PF): kategori punya MC, MC dipilih, dan diisi format baru (menit MC jalan). */
 function isMc(it: Item, c: V1Category | undefined) {
@@ -623,6 +638,7 @@ export async function cekLaporan(dateStr: string, member: string) {
       items: x.status === ST_NO ? x.items : [],
       lostTimes: x.status === ST_NO ? x.lostTimes : [],
       op: x.status === ST_NO ? x.op : null,
+      izin: x.status === ST_NO ? x.izin : null,
     }));
   return { prod: count(prod), lt: count(lt), subs };
 }
@@ -638,6 +654,8 @@ export async function submitReport(payload: Payload) {
   const ltMin = lost.reduce((a, l) => a + n(l.minutes), 0);
   const rec: Record<string, unknown> = { date: payload.date, member: payload.member, items, lostTimes: lost };
   if (payload.op) rec.op = payload.op; // waktu operator di mesin {min, ot}
+  const izin = rapikanIzin(payload.izin);
+  if (izin) rec.izin = izin;
   if (payload.meta) rec.meta = payload.meta;
   const data = JSON.stringify(rec);
   return locked(async () => {
@@ -654,10 +672,10 @@ export async function submitReport(payload: Payload) {
     }
     // Kiriman yang persis sama (member, tanggal, isi) dan masih Menunggu dianggap kiriman ganda, mis. tombol Kirim
     // ditekan dua kali atau dikirim ulang karena sinyal putus. Kembalikan kiriman yang sudah ada, jangan tambah baris.
-    const inti = (x: { items: unknown; lostTimes: unknown; op?: unknown }) => JSON.stringify([x.items, x.lostTimes, x.op ?? null]);
+    const inti = (x: { items: unknown; lostTimes: unknown; op?: unknown; izin?: unknown }) => JSON.stringify([x.items, x.lostTimes, x.op ?? null, x.izin ?? null]);
     const antrian = await readQueue();
     const kembar = antrian.find(
-      (x) => x.status === ST_WAIT && x.member === s(payload.member) && x.date === s(payload.date) && inti(x) === inti({ items, lostTimes: lost, op: payload.op }),
+      (x) => x.status === ST_WAIT && x.member === s(payload.member) && x.date === s(payload.date) && inti(x) === inti({ items, lostTimes: lost, op: payload.op, izin }),
     );
     if (kembar) return { id: kembar.id, prod: rows.prodRows.length, lt: rows.ltRows.length, pending: true, duplicate: true };
     // ID harus unik: dua member yang kirim di detik yang sama pernah dapat ID kembar (11 Nov, Yosi & Putri).
@@ -706,7 +724,7 @@ export async function riwayatMember(member: string) {
     .filter((x) => x.member === member && x.date >= batas)
     .sort((a, b) => (a.date === b.date ? (a.sent < b.sent ? 1 : -1) : a.date < b.date ? 1 : -1))
     .slice(0, 40)
-    .map((x) => ({ id: x.id, date: x.date, sent: x.sent, status: x.status, qty: x.qty, ltMin: x.ltMin, note: x.note, leader: x.leader, items: x.items, lostTimes: x.lostTimes, op: x.op }));
+    .map((x) => ({ id: x.id, date: x.date, sent: x.sent, status: x.status, qty: x.qty, ltMin: x.ltMin, note: x.note, leader: x.leader, items: x.items, lostTimes: x.lostTimes, op: x.op, izin: x.izin }));
 }
 
 /** Baris tab Users milik member (cocok NIK atau nama). row = nomor baris sheet. */
@@ -1016,6 +1034,7 @@ export async function editKiriman(name: string, pin: string, id: string, data: {
       items,
       lostTimes: lost,
       ...(op ? { op } : {}),
+      ...(old.izin ? { izin: old.izin } : {}), // izin dari member tetap dipakai saat leader mengedit
       ...(date !== x.date ? { dateBefore: old.dateBefore || x.date } : {}),
       original: old.original || { items: old.items || [], lostTimes: old.lostTimes || [], op: old.op },
       editedBy: name,
