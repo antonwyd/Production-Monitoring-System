@@ -40,7 +40,7 @@ export default function UploadPlan() {
   const total = pv?.rows.reduce((a, r) => a + r.total, 0) ?? 0;
   const salah = pv?.rows.filter((r) => !r.adaDiMaster) ?? [];
   return (
-    <div className="card mb-5 p-4">
+    <div className="p-4">
       <h2 className="mb-2 font-semibold">Upload plan Excel</h2>
       <p className="mb-3 text-sm text-slate-500">Pakai format PPIC yang biasa (baris per MC, kolom tanggal, baris Plan/Actual). Upload pertama di bulan itu = Original Plan; upload berikutnya = revisi (Execution Plan) dan wajib ada alasan.</p>
       <input

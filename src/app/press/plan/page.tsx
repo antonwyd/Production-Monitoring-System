@@ -1,7 +1,7 @@
 import AppShell from "@/components/AppShell";
 import PlanManual from "@/components/press/PlanManual";
 import UploadPlan from "@/components/press/UploadPlan";
-import { PressTabs } from "@/components/press/ui";
+import { geserBulan, namaBulan, Panel, Pill, PressHeader, Stepper } from "@/components/press/ui";
 import { requirePageRole } from "@/lib/auth";
 import { formatDateTimeId, todayJakarta } from "@/lib/dates";
 import { supaReady } from "@/lib/db/supa";
@@ -14,67 +14,63 @@ export default async function PressPlanPage({ searchParams }: { searchParams: Pr
   const session = await requirePageRole(["leader", "manager", "admin", "ppic"]);
   const q = (await searchParams).bulan;
   const bulan = q && /^\d{4}-\d{2}$/.test(q) ? q : todayJakarta().slice(0, 7);
-  const canUpload = session.role === "ppic" || session.role === "admin";
+  const canEdit = session.role === "ppic" || session.role === "admin";
   const d = supaReady() ? await dataPlan(bulan) : null;
   const uploads = d?.uploads ?? [];
+  const exec = uploads.at(-1);
   return (
-    <AppShell session={session} active="press-plan">
-      <div className="mx-auto max-w-[1600px] p-4 lg:p-6">
-        <h1 className="mb-1 text-xl font-semibold">Press · Plan PPIC</h1>
-        <p className="mb-3 text-sm text-slate-500">PPIC mengisi plan langsung di sistem. Original Plan dan semua revisi (Execution Plan) tersimpan; plan lama tidak pernah ditimpa.</p>
-        <PressTabs active="plan" canInput={session.role === "leader" || session.role === "admin"} />
-        <form className="mb-3 flex items-end gap-2 text-sm">
-          <label className="flex flex-col gap-1">
-            Bulan
-            <input type="month" name="bulan" defaultValue={bulan} className="rounded-lg border px-2 py-1.5" />
-          </label>
-          <button className="rounded-lg bg-slate-800 px-3 py-2 font-semibold text-white">Tampilkan</button>
-        </form>
-        {canUpload && d && <PlanManual key={`${bulan}-${uploads.length}`} bulan={bulan} jam={d.jam} mesin={d.mesin} cells={d.cells} revisiBerlaku={uploads.at(-1)?.revisi ?? null} />}
-        {canUpload && d && (
-          <details className="mb-5">
-            <summary className="cursor-pointer text-sm text-slate-500">Atau upload dari file Excel PPIC</summary>
-            <div className="mt-2">
-              <UploadPlan />
+    <AppShell session={session} active="press">
+      <div className="mx-auto max-w-[1600px] px-4 pb-6 pt-6 lg:px-8">
+        <PressHeader
+          active="plan"
+          canInput={session.role === "leader" || session.role === "admin"}
+          title="Plan PPIC"
+          sub={canEdit ? "Ketik qty per mesin per tanggal, atau pakai Isi cepat. Simpan pertama = Original Plan; simpan berikutnya = revisi (wajib alasan). Plan lama tetap tersimpan." : "Plan produksi Press dari PPIC (hanya lihat)."}
+        >
+          <Stepper label={namaBulan(bulan)} prev={`/press/plan?bulan=${geserBulan(bulan, -1)}`} next={`/press/plan?bulan=${geserBulan(bulan, 1)}`} />
+          {exec ? <Pill tone="brand">Berlaku: {exec.revisi === 0 ? "Original Plan" : `revisi ${exec.revisi}`}</Pill> : <Pill tone="amber">Belum ada plan</Pill>}
+          <span className="inline-flex items-center gap-1.5 text-xs text-slate-500">
+            <span className="h-3 w-3 rounded bg-purple-100 ring-1 ring-purple-300" /> melebihi kapasitas
+          </span>
+        </PressHeader>
+
+        {d && <PlanManual key={`${bulan}-${uploads.length}`} bulan={bulan} jam={d.jam} mesin={d.mesin} cells={d.cells} revisiBerlaku={exec?.revisi ?? null} readOnly={!canEdit} />}
+
+        <div className="mt-6 grid grid-cols-1 gap-5 lg:grid-cols-12">
+          <Panel className="lg:col-span-7" title={`Riwayat plan ${namaBulan(bulan)}`} sub="Revisi terakhir = Execution Plan yang dipakai di Plan vs Actual">
+            {uploads.length === 0 ? (
+              <p className="text-sm text-slate-500">Belum ada plan untuk bulan ini.</p>
+            ) : (
+              <ol className="relative grid gap-4 border-l border-slate-200 pl-5">
+                {[...uploads].reverse().map((u, i) => (
+                  <li key={u.id} className="relative">
+                    <span className={`absolute -left-[26px] top-1 h-3 w-3 rounded-full ring-4 ring-white ${i === 0 ? "bg-brand-600" : "bg-slate-300"}`} />
+                    <div className="flex flex-wrap items-center gap-2 text-sm">
+                      <b className="text-slate-900">{u.revisi === 0 ? "Original Plan" : `Revisi ${u.revisi}`}</b>
+                      {i === 0 && <Pill tone="emerald">berlaku</Pill>}
+                      <span className="text-xs text-slate-500">
+                        {u.diunggah_oleh} · {formatDateTimeId(u.diunggah_pada)} · {u.nama_file ?? "-"}
+                      </span>
+                    </div>
+                    {u.alasan && <div className="mt-0.5 text-sm text-slate-600">{u.alasan}</div>}
+                  </li>
+                ))}
+              </ol>
+            )}
+          </Panel>
+          {canEdit && d && (
+            <div className="lg:col-span-5">
+              <details className="group rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
+                <summary className="cursor-pointer list-none px-5 py-4 text-sm font-semibold text-slate-700">
+                  <span className="mr-2 inline-block transition group-open:rotate-90">›</span>
+                  Punya file Excel PPIC? Upload di sini (opsional)
+                </summary>
+                <div className="px-1 pb-1">
+                  <UploadPlan />
+                </div>
+              </details>
             </div>
-          </details>
-        )}
-        <h2 className="mb-2 font-semibold">Riwayat plan {bulan}</h2>
-        <div className="card overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="bg-slate-50 text-left text-xs uppercase text-slate-500">
-              <tr>
-                <th className="p-2">Revisi</th>
-                <th className="p-2">Jenis</th>
-                <th className="p-2">Alasan</th>
-                <th className="p-2">Sumber</th>
-                <th className="p-2">Oleh</th>
-                <th className="p-2">Waktu</th>
-              </tr>
-            </thead>
-            <tbody>
-              {uploads.length === 0 && (
-                <tr>
-                  <td colSpan={6} className="p-4 text-slate-500">
-                    Belum ada plan untuk {bulan}.
-                  </td>
-                </tr>
-              )}
-              {[...uploads].reverse().map((u, i) => (
-                <tr key={u.id} className="border-t">
-                  <td className="p-2 font-semibold">{u.revisi}</td>
-                  <td className="p-2">
-                    {u.revisi === 0 ? "Original Plan" : "Revisi"}
-                    {i === 0 && <span className="ml-2 rounded-full bg-emerald-100 px-2 text-xs text-emerald-800">berlaku</span>}
-                  </td>
-                  <td className="p-2">{u.alasan ?? "-"}</td>
-                  <td className="p-2 text-xs">{u.nama_file ?? "-"}</td>
-                  <td className="p-2">{u.diunggah_oleh}</td>
-                  <td className="p-2 text-xs">{formatDateTimeId(u.diunggah_pada)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          )}
         </div>
       </div>
     </AppShell>

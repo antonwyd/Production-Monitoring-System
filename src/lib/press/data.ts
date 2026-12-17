@@ -40,7 +40,7 @@ export async function dashboard(bulan: string, asOf: string) {
   const exec = uploads.at(-1);
   const [o, e] = await Promise.all([original ? planCells(original.id) : [], exec && exec !== original ? planCells(exec.id) : null]);
   const rows = ringkas(bulan, asOf, Number(proses.jam_normal) || 8, mesin, e ?? o, o, hasil);
-  return { proses, uploads, rows };
+  return { proses, uploads, rows, hasil };
 }
 
 export type PlanBaris = { mesin_id: number; type: string | null; harian: Record<string, number> };

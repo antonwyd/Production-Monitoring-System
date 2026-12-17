@@ -14,10 +14,9 @@ const ROLE_LABEL: Record<Session["role"], string> = {
 /** Menu samping per peran: admin semua, leader & manajemen tanpa Master Data / Sheet. */
 function pressGroup(role: Session["role"]): NavGroup[] {
   if (!supaReady() || role === "operator") return [];
-  const items = [{ key: "press", href: "/press", label: "Press: Plan vs Actual", icon: "report" }];
-  if (role === "leader" || role === "admin") items.push({ key: "press-input", href: "/press/input", label: "Press: Input Hasil", icon: "form" });
-  items.push({ key: "press-plan", href: "/press/plan", label: "Press: Plan PPIC", icon: "today" });
-  if (role === "leader" || role === "admin") items.push({ key: "press-master", href: "/press/master", label: "Press: Master MC", icon: "machine" });
+  // Satu pintu masuk; Input Hasil / Plan PPIC / Master MC ada di tab dalam halaman Press.
+  const items = [{ key: "press", href: "/press", label: "Press", icon: "report" }];
+  if (role === "leader" || role === "admin") items.push({ key: "press-input", href: "/press/input", label: "Input Hasil Press", icon: "form" });
   return [{ title: "Press (PPCIMS)", items }];
 }
 

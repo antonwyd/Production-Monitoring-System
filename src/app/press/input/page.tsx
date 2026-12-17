@@ -1,6 +1,6 @@
 import AppShell from "@/components/AppShell";
 import InputHasil from "@/components/press/InputHasil";
-import { PressTabs } from "@/components/press/ui";
+import { namaTanggal, Pill, PressHeader, Stepper } from "@/components/press/ui";
 import { requirePageRole } from "@/lib/auth";
 import { addDays, isValidDate, todayJakarta } from "@/lib/dates";
 import { supaReady } from "@/lib/db/supa";
@@ -17,16 +17,16 @@ export default async function PressInputPage({ searchParams }: { searchParams: P
   const d = supaReady() ? await dataInput(tanggal) : null;
   return (
     <AppShell session={session} active="press-input">
-      <div className="mx-auto max-w-[1400px] p-4 lg:p-6">
-        <h1 className="mb-1 text-xl font-semibold">Press · Input Hasil Harian</h1>
-        <p className="mb-3 text-sm text-slate-500">Diisi leader Press setiap hari (1 shift, 8 jam).</p>
-        <PressTabs active="input" canInput />
-        <form className="mb-4 flex items-center gap-2 text-sm">
-          <a className="rounded-lg border px-3 py-1.5" href={`/press/input?tanggal=${addDays(tanggal, -1)}`}>‹</a>
-          <input type="date" name="tanggal" max={today} defaultValue={tanggal} className="rounded-lg border px-2 py-1.5" />
-          {tanggal < today && <a className="rounded-lg border px-3 py-1.5" href={`/press/input?tanggal=${addDays(tanggal, 1)}`}>›</a>}
-          <button className="rounded-lg bg-slate-800 px-3 py-1.5 font-semibold text-white">Buka</button>
-        </form>
+      <div className="mx-auto max-w-[1440px] px-4 pb-6 pt-6 lg:px-8">
+        <PressHeader active="input" canInput title="Input Hasil Harian" sub="Diisi leader Press setiap hari: barang jadi (pcs), material masuk (kg), dan jam jalan. Penyebab wajib bila tidak tepat 100%.">
+          <Stepper label={namaTanggal(tanggal)} prev={`/press/input?tanggal=${addDays(tanggal, -1)}`} next={tanggal < today ? `/press/input?tanggal=${addDays(tanggal, 1)}` : null} />
+          {tanggal !== today && (
+            <a href="/press/input" className="text-sm font-medium text-brand-600 hover:underline">
+              Ke hari ini
+            </a>
+          )}
+          {d && (d.revisi == null ? <Pill tone="amber">Plan bulan ini belum diisi PPIC</Pill> : <Pill tone="brand">Plan: {d.revisi === 0 ? "Original" : `revisi ${d.revisi}`}</Pill>)}
+        </PressHeader>
         {d ? <InputHasil key={tanggal} tanggal={tanggal} {...d} /> : <div className="card p-6">Database produksi belum disambungkan.</div>}
       </div>
     </AppShell>
