@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import AppShell from "@/components/AppShell";
-import PdcaForm from "@/components/press/PdcaForm";
+import PdcaWorkspace from "@/components/press/PdcaWorkspace";
 import { namaBulan, PressHeader } from "@/components/press/ui";
 import { requirePageRole } from "@/lib/auth";
 import { todayJakarta } from "@/lib/dates";
@@ -36,14 +36,16 @@ export default async function PdcaBaru({ searchParams }: { searchParams: Promise
       tanggal_mulai: loss[0].tanggal,
       tanggal_akhir: loss.at(-1)!.tanggal,
       dampak_pcs: loss.reduce((a, b) => a + b.kurang, 0),
+      downtime_jam: loss.some((l) => l.downtime_jam != null) ? Math.round(loss.reduce((a, b) => a + (b.downtime_jam ?? 0), 0) * 10) / 10 : null,
+      prioritas: "Medium",
     };
   } else if (mc) awal = { ...awal, mesin_id: mc.id };
 
   return (
     <AppShell session={session} active="press">
       <div className="mx-auto max-w-[1440px] px-4 pb-10 pt-6 lg:px-8">
-        <PressHeader active="pdca" canInput title="Masalah baru" sub={<><a href="/press/pdca" className="font-medium text-brand-600 hover:underline">← Semua masalah</a>{mc ? ` · ${mc.kode}, data loss ${namaBulan(bulan)} sudah diisikan` : ""}</>} />
-        <PdcaForm mesin={mesin.map((x) => ({ id: x.id, kode: x.kode }))} loss={loss} awal={awal} canEdit canNote={false} today={today} />
+        <PressHeader active="pdca" canInput title="Masalah baru" sub={<><a href="/press/pdca" className="font-medium text-brand-600 hover:underline">← Kembali ke daftar masalah</a>{mc ? ` · Data loss ${mc.kode} ${namaBulan(bulan)} sudah diisikan dari input harian, silakan periksa.` : ""}</>} />
+        <PdcaWorkspace mesin={mesin.map((x) => ({ id: x.id, kode: x.kode }))} loss={loss} awal={awal} hak={{ edit: true, setujuiPlan: false, close: false, catatan: false, arahan: false, admin: session.role === "admin" }} today={today} />
       </div>
     </AppShell>
   );

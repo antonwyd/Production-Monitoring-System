@@ -38,3 +38,4 @@ export const upd = <T>(pathWithFilter: string, patch: unknown) => call<T[]>("PAT
 export async function audit(oleh: string, tabel: string, ref: string, aksi: string, lama: unknown, baru: unknown) {
   await ins("audit_log", [{ oleh, tabel, ref, aksi, lama: lama ?? null, baru: baru ?? null }]);
 }
+export const del = (pathWithFilter: string) => call<null>("DELETE", pathWithFilter);
