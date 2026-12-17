@@ -43,20 +43,49 @@ export async function dashboard(bulan: string, asOf: string) {
   return { proses, uploads, rows };
 }
 
-/** Simpan plan hasil parse sebagai revisi baru (0 = Original Plan). Rencana lama tidak diubah. */
+export type PlanBaris = { mesin_id: number; type: string | null; harian: Record<string, number> };
+
+/** Simpan plan sebagai revisi baru (0 = Original Plan). Rencana lama tidak diubah. */
+async function simpanRevisi(bulan: string, rows: PlanBaris[], oleh: string, alasan: string, sumber: string) {
+  const lama = await daftarUpload(bulan);
+  const revisi = lama.length ? lama.at(-1)!.revisi + 1 : 0;
+  if (revisi > 0 && !alasan.trim()) throw new Error("Revisi plan wajib diisi alasannya.");
+  const [u] = await ins<Upload>("plan_upload", [{ proses: P, bulan, revisi, alasan: alasan.trim() || null, nama_file: sumber, diunggah_oleh: oleh }]);
+  const cells = rows.flatMap((r) =>
+    Object.entries(r.harian)
+      .filter(([tanggal, qty]) => tanggal.startsWith(bulan) && qty > 0)
+      .map(([tanggal, qty]) => ({ upload_id: u.id, mesin_id: r.mesin_id, type: r.type || null, tanggal, qty: Math.round(qty) })),
+  );
+  for (let i = 0; i < cells.length; i += 500) await ins("plan_harian", cells.slice(i, i + 500));
+  await audit(oleh, "plan_upload", String(u.id), revisi ? "revisi plan" : "plan original", null, { bulan, revisi, alasan, mc: rows.length, sumber });
+  return { revisi, id: u.id };
+}
+
+/** Plan dari file Excel PPIC. */
 export async function simpanPlan(p: ParsedPlan, oleh: string, alasan: string, namaFile: string) {
   const mesin = await daftarMesin();
   const byKode = new Map(mesin.map((m) => [m.kode, m]));
   const tidakAda = p.rows.filter((r) => !byKode.has(r.mc)).map((r) => r.mc);
   if (tidakAda.length) throw new Error(`MC belum ada di master: ${tidakAda.join(", ")}. Tambahkan dulu di Master MC.`);
-  const lama = await daftarUpload(p.bulan);
-  const revisi = lama.length ? lama.at(-1)!.revisi + 1 : 0;
-  if (revisi > 0 && !alasan.trim()) throw new Error("Revisi plan wajib diisi alasannya.");
-  const [u] = await ins<Upload>("plan_upload", [{ proses: P, bulan: p.bulan, revisi, alasan: alasan.trim() || null, nama_file: namaFile, diunggah_oleh: oleh }]);
-  const cells = p.rows.flatMap((r) => Object.entries(r.harian).map(([tanggal, qty]) => ({ upload_id: u.id, mesin_id: byKode.get(r.mc)!.id, type: r.type, tanggal, qty })));
-  for (let i = 0; i < cells.length; i += 500) await ins("plan_harian", cells.slice(i, i + 500));
-  await audit(oleh, "plan_upload", String(u.id), revisi ? "revisi plan" : "plan original", null, { bulan: p.bulan, revisi, alasan, mc: p.rows.length });
-  return { revisi, id: u.id };
+  return simpanRevisi(p.bulan, p.rows.map((r) => ({ mesin_id: byKode.get(r.mc)!.id, type: r.type, harian: r.harian })), oleh, alasan, namaFile);
+}
+
+/** Plan yang diketik langsung di sistem oleh PPIC. */
+export async function simpanPlanManual(bulan: string, rows: PlanBaris[], oleh: string, alasan: string) {
+  const ids = new Set((await daftarMesin()).map((m) => m.id));
+  const salah = rows.filter((r) => !ids.has(r.mesin_id));
+  if (salah.length) throw new Error("Ada MC yang tidak dikenal. Muat ulang halaman.");
+  const total = rows.reduce((a, r) => a + Object.values(r.harian).reduce((x, y) => x + (y > 0 ? y : 0), 0), 0);
+  if (total <= 0) throw new Error("Plan masih kosong.");
+  return simpanRevisi(bulan, rows, oleh, alasan, "Input manual");
+}
+
+/** Data grid plan manual: MC aktif + plan yang berlaku (revisi terakhir) bulan itu. */
+export async function dataPlan(bulan: string) {
+  const [proses, mesin, uploads] = await Promise.all([prosesPress(), daftarMesin(), daftarUpload(bulan)]);
+  const exec = uploads.at(-1);
+  const cells = exec ? await planCells(exec.id) : [];
+  return { jam: Number(proses.jam_normal) || 8, mesin: mesin.filter((m) => m.aktif), uploads, cells };
 }
 
 export type InputHasil = { mesin_id: number; type: string | null; pcs_ok: number; material_kg: number | null; jam_jalan: number | null; penyebab: string | null; kategori_4m: string | null; catatan: string | null };

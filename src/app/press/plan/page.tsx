@@ -1,10 +1,11 @@
 import AppShell from "@/components/AppShell";
+import PlanManual from "@/components/press/PlanManual";
 import UploadPlan from "@/components/press/UploadPlan";
 import { PressTabs } from "@/components/press/ui";
 import { requirePageRole } from "@/lib/auth";
 import { formatDateTimeId, todayJakarta } from "@/lib/dates";
 import { supaReady } from "@/lib/db/supa";
-import { daftarUpload } from "@/lib/press/data";
+import { dataPlan } from "@/lib/press/data";
 
 export const metadata = { title: "Press: Plan PPIC · PPCIMS" };
 export const dynamic = "force-dynamic";
@@ -14,14 +15,14 @@ export default async function PressPlanPage({ searchParams }: { searchParams: Pr
   const q = (await searchParams).bulan;
   const bulan = q && /^\d{4}-\d{2}$/.test(q) ? q : todayJakarta().slice(0, 7);
   const canUpload = session.role === "ppic" || session.role === "admin";
-  const uploads = supaReady() ? await daftarUpload(bulan) : [];
+  const d = supaReady() ? await dataPlan(bulan) : null;
+  const uploads = d?.uploads ?? [];
   return (
     <AppShell session={session} active="press-plan">
-      <div className="mx-auto max-w-[1100px] p-4 lg:p-6">
+      <div className="mx-auto max-w-[1600px] p-4 lg:p-6">
         <h1 className="mb-1 text-xl font-semibold">Press · Plan PPIC</h1>
-        <p className="mb-3 text-sm text-slate-500">Original Plan dan semua revisi (Execution Plan) tersimpan; plan lama tidak pernah ditimpa.</p>
+        <p className="mb-3 text-sm text-slate-500">PPIC mengisi plan langsung di sistem. Original Plan dan semua revisi (Execution Plan) tersimpan; plan lama tidak pernah ditimpa.</p>
         <PressTabs active="plan" canInput={session.role === "leader" || session.role === "admin"} />
-        {canUpload && supaReady() && <UploadPlan />}
         <form className="mb-3 flex items-end gap-2 text-sm">
           <label className="flex flex-col gap-1">
             Bulan
@@ -29,6 +30,16 @@ export default async function PressPlanPage({ searchParams }: { searchParams: Pr
           </label>
           <button className="rounded-lg bg-slate-800 px-3 py-2 font-semibold text-white">Tampilkan</button>
         </form>
+        {canUpload && d && <PlanManual key={`${bulan}-${uploads.length}`} bulan={bulan} jam={d.jam} mesin={d.mesin} cells={d.cells} revisiBerlaku={uploads.at(-1)?.revisi ?? null} />}
+        {canUpload && d && (
+          <details className="mb-5">
+            <summary className="cursor-pointer text-sm text-slate-500">Atau upload dari file Excel PPIC</summary>
+            <div className="mt-2">
+              <UploadPlan />
+            </div>
+          </details>
+        )}
+        <h2 className="mb-2 font-semibold">Riwayat plan {bulan}</h2>
         <div className="card overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="bg-slate-50 text-left text-xs uppercase text-slate-500">
@@ -36,7 +47,7 @@ export default async function PressPlanPage({ searchParams }: { searchParams: Pr
                 <th className="p-2">Revisi</th>
                 <th className="p-2">Jenis</th>
                 <th className="p-2">Alasan</th>
-                <th className="p-2">File</th>
+                <th className="p-2">Sumber</th>
                 <th className="p-2">Oleh</th>
                 <th className="p-2">Waktu</th>
               </tr>
