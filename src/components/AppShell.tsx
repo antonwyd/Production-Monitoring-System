@@ -1,16 +1,28 @@
 import type { Session } from "@/lib/auth";
 import Sidebar, { type NavGroup } from "./Sidebar";
 import { FEATURES, REPORT_HOME } from "@/lib/features";
+import { supaReady } from "@/lib/db/supa";
 
 const ROLE_LABEL: Record<Session["role"], string> = {
   operator: "Operator",
   leader: "Leader",
   manager: "Manajemen",
   admin: "Admin",
+  ppic: "PPIC",
 };
 
 /** Menu samping per peran: admin semua, leader & manajemen tanpa Master Data / Sheet. */
+function pressGroup(role: Session["role"]): NavGroup[] {
+  if (!supaReady() || role === "operator") return [];
+  const items = [{ key: "press", href: "/press", label: "Press: Plan vs Actual", icon: "report" }];
+  if (role === "leader" || role === "admin") items.push({ key: "press-input", href: "/press/input", label: "Press: Input Hasil", icon: "form" });
+  items.push({ key: "press-plan", href: "/press/plan", label: "Press: Plan PPIC", icon: "today" });
+  if (role === "leader" || role === "admin") items.push({ key: "press-master", href: "/press/master", label: "Press: Master MC", icon: "machine" });
+  return [{ title: "Press (PPCIMS)", items }];
+}
+
 function navFor(role: Session["role"]): NavGroup[] {
+  if (role === "ppic") return pressGroup(role);
   const canValidate = role === "leader" || role === "admin";
   const groups: NavGroup[] = [
     ...(FEATURES.planning && role !== "operator"
@@ -36,6 +48,7 @@ function navFor(role: Session["role"]): NavGroup[] {
         { key: "report:machine", href: "/reports/machine", label: "Mesin", icon: "machine" },      ],
     },
   ];
+  groups.push(...pressGroup(role));
   if (role === "admin") {
     groups.push({
       title: "Master Data",
