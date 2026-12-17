@@ -137,3 +137,16 @@ export async function dataInput(tanggal: string) {
   const plan = exec ? await sel<PlanCell>(`plan_harian?upload_id=eq.${exec.id}&tanggal=eq.${tanggal}&select=mesin_id,tanggal,qty,type`) : [];
   return { mesin: mesin.filter((m) => m.aktif), plan, hasil, revisi: exec?.revisi ?? null };
 }
+
+export type LossHari = { tanggal: string; plan: number; actual: number; kurang: number; kategori_4m: string | null; penyebab: string | null };
+/** Hari loss satu MC dalam satu bulan (untuk konteks PDCA). */
+export async function lossMesin(mesinId: number, bulan: string): Promise<LossHari[]> {
+  const days = daysOfMonth(bulan);
+  const { rows, hasil } = await dashboard(bulan, days.at(-1)!);
+  const r = rows.find((x) => x.mesin.id === mesinId);
+  if (!r) return [];
+  const H = new Map(hasil.filter((h) => h.mesin_id === mesinId).map((h) => [h.tanggal, h]));
+  return r.hari
+    .filter((h) => h.status === "loss" && h.actual != null)
+    .map((h) => ({ tanggal: h.tanggal, plan: h.plan, actual: h.actual!, kurang: h.plan - h.actual!, kategori_4m: H.get(h.tanggal)?.kategori_4m ?? null, penyebab: H.get(h.tanggal)?.penyebab ?? null }));
+}

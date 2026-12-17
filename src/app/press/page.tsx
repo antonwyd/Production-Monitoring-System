@@ -1,5 +1,6 @@
 import AppShell from "@/components/AppShell";
 import { geserBulan, heatCls, Meter, n0, n1, namaBulan, nShort, Panel, pct, Pill, PressHeader, STATUS_DOT, STATUS_TEXT, Stepper } from "@/components/press/ui";
+import { daftarMasalah } from "@/lib/press/pdca";
 import { requirePageRole } from "@/lib/auth";
 import { addDays, formatDateTimeId, todayJakarta } from "@/lib/dates";
 import { supaReady } from "@/lib/db/supa";
@@ -26,7 +27,11 @@ export default async function PressPage({ searchParams }: { searchParams: Promis
   const bulan = q.bulan && /^\d{4}-\d{2}$/.test(q.bulan) ? q.bulan : kemarin.slice(0, 7);
   const days = daysOfMonth(bulan);
   const sd = q.sd && /^\d{4}-\d{2}-\d{2}$/.test(q.sd) && q.sd.startsWith(bulan) ? q.sd : kemarin < days[0] ? days[0] : kemarin > days.at(-1)! ? days.at(-1)! : kemarin;
-  const { uploads, rows, hasil } = await dashboard(bulan, sd);
+  const [{ uploads, rows, hasil }, masalah] = await Promise.all([dashboard(bulan, sd), daftarMasalah()]);
+  const openPer = new Map<number, number>();
+  for (const m of masalah) if (m.status === "open" && m.mesin_id) openPer.set(m.mesin_id, (openPer.get(m.mesin_id) ?? 0) + 1);
+  const pdcaBulan = new Set(masalah.filter((m) => m.mesin_id && m.tanggal_mulai.startsWith(bulan)).map((m) => m.mesin_id));
+  const nOpen = masalah.filter((m) => m.status === "open").length;
   const exec = uploads.at(-1);
   const bulanDepan = geserBulan(bulan, 1);
 
@@ -104,6 +109,9 @@ export default async function PressPage({ searchParams }: { searchParams: Promis
             <Pill tone="amber">Plan bulan ini belum diisi PPIC</Pill>
           )}
           {T.kosong > 0 && <Pill tone="amber">{T.kosong} hari penyebab belum diisi</Pill>}
+          <a href="/press/pdca" className="hover:opacity-80">
+            <Pill tone={nOpen ? "rose" : "emerald"}>{nOpen} masalah OPEN →</Pill>
+          </a>
         </PressHeader>
 
         {!exec ? (
@@ -273,7 +281,7 @@ export default async function PressPage({ searchParams }: { searchParams: Promis
                   </thead>
                   <tbody>
                     {sorted.map((r) => (
-                      <McRow key={r.mesin.id} r={r} />
+                      <McRow key={r.mesin.id} r={r} open={openPer.get(r.mesin.id) ?? 0} perluPdca={r.status === "loss" && !pdcaBulan.has(r.mesin.id)} bulan={bulan} />
                     ))}
                   </tbody>
                 </table>
@@ -351,7 +359,7 @@ export default async function PressPage({ searchParams }: { searchParams: Promis
   );
 }
 
-function McRow({ r }: { r: RingkasMc }) {
+function McRow({ r, open, perluPdca, bulan }: { r: RingkasMc; open: number; perluPdca: boolean; bulan: string }) {
   const gap = r.actualSd - r.planSd;
   const hariOn = r.hari.filter((h) => h.status === "on").length;
   if (r.planBulan === 0 && r.actualSd === 0)
@@ -376,6 +384,20 @@ function McRow({ r }: { r: RingkasMc }) {
           {r.planBulan !== r.originalBulan && <span className="rounded bg-slate-100 px-1.5 text-[10px] font-medium text-slate-500">direvisi</span>}
         </div>
         <div className="pl-4 text-xs text-slate-500">{r.type}</div>
+        {(open > 0 || perluPdca) && (
+          <div className="mt-1 flex gap-1.5 pl-4">
+            {open > 0 && (
+              <a href="/press/pdca" className="rounded bg-rose-50 px-1.5 py-0.5 text-[11px] font-semibold text-rose-700 ring-1 ring-rose-200 hover:bg-rose-100">
+                {open} PDCA open
+              </a>
+            )}
+            {perluPdca && (
+              <a href={`/press/pdca/baru?mesin=${r.mesin.id}&bulan=${bulan}`} className="rounded bg-amber-50 px-1.5 py-0.5 text-[11px] font-semibold text-amber-800 ring-1 ring-amber-200 hover:bg-amber-100">
+                Perlu PDCA
+              </a>
+            )}
+          </div>
+        )}
       </td>
       <td className="px-2">
         <div className="flex items-center gap-3">
