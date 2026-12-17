@@ -1055,7 +1055,7 @@ export function getScriptUrl() {
 
 // ---------- Untuk Dashboard & Report di Vercel ----------
 
-/** Tab Users: NIK | Nama | Peran | PIN | Status. Peran: operator, leader, manajemen, admin. */
+/** Tab Users: NIK | Nama | Peran | PIN | Status. Peran: operator, leader, manajemen, admin, ppic. */
 /** Nama akun aktif dengan peran leader/admin (untuk notifikasi HP ke leader). */
 export async function namaLeader(): Promise<string[]> {
   const [g] = await io.get([`${q(SHEET_USERS)}!A2:E`], "FORMATTED_VALUE");
@@ -1088,7 +1088,7 @@ export async function apiLogin(nik: string, pin: string) {
   if (!u || s(u[3]).trim() !== pin) return { ok: false };
   if (/^(nonaktif|tidak aktif|inactive)$/i.test(s(u[4]).trim())) return { ok: false, inactive: true };
   const peran = s(u[2]).trim().toLowerCase();
-  const role = peran === "admin" ? "admin" : peran === "leader" ? "leader" : peran === "manajemen" || peran === "manager" ? "manager" : "operator";
+  const role = peran === "admin" ? "admin" : peran === "leader" ? "leader" : peran === "manajemen" || peran === "manager" ? "manager" : peran === "ppic" ? "ppic" : "operator";
   return { ok: true, nik, name: s(u[1]).trim(), role };
 }
 

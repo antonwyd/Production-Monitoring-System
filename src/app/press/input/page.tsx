@@ -1,0 +1,34 @@
+import AppShell from "@/components/AppShell";
+import InputHasil from "@/components/press/InputHasil";
+import { namaTanggal, Pill, PressHeader, Stepper } from "@/components/press/ui";
+import { requirePageRole } from "@/lib/auth";
+import { addDays, isValidDate, todayJakarta } from "@/lib/dates";
+import { supaReady } from "@/lib/db/supa";
+import { dataInput } from "@/lib/press/data";
+
+export const metadata = { title: "Press: Input Hasil · PPCIMS" };
+export const dynamic = "force-dynamic";
+
+export default async function PressInputPage({ searchParams }: { searchParams: Promise<{ tanggal?: string }> }) {
+  const session = await requirePageRole(["leader", "admin"]);
+  const q = (await searchParams).tanggal;
+  const today = todayJakarta();
+  const tanggal = q && isValidDate(q) && q <= today ? q : today;
+  const d = supaReady() ? await dataInput(tanggal) : null;
+  return (
+    <AppShell session={session} active="press-input">
+      <div className="mx-auto max-w-[1440px] px-4 pb-6 pt-6 lg:px-8">
+        <PressHeader active="input" canInput title="Input Hasil Harian" sub="Diisi leader Press setiap hari: barang jadi (pcs), material masuk (kg), dan jam jalan. Penyebab wajib bila tidak tepat 100%.">
+          <Stepper label={namaTanggal(tanggal)} prev={`/press/input?tanggal=${addDays(tanggal, -1)}`} next={tanggal < today ? `/press/input?tanggal=${addDays(tanggal, 1)}` : null} />
+          {tanggal !== today && (
+            <a href="/press/input" className="text-sm font-medium text-brand-600 hover:underline">
+              Ke hari ini
+            </a>
+          )}
+          {d && (d.revisi == null ? <Pill tone="amber">Plan bulan ini belum diisi PPIC</Pill> : <Pill tone="brand">Plan: {d.revisi === 0 ? "Original" : `revisi ${d.revisi}`}</Pill>)}
+        </PressHeader>
+        {d ? <InputHasil key={tanggal} tanggal={tanggal} {...d} /> : <div className="card p-6">Database produksi belum disambungkan.</div>}
+      </div>
+    </AppShell>
+  );
+}
