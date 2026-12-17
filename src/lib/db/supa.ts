@@ -10,6 +10,8 @@ async function call<T>(method: string, path: string, body?: unknown, prefer?: st
   const url = process.env.SUPABASE_URL;
   const key = process.env.SUPABASE_SECRET_KEY;
   if (!url || !key) throw new SupaError("Database produksi belum disambungkan (SUPABASE_URL / SUPABASE_SECRET_KEY).");
+  // Kunci publishable/anon tidak bisa membaca tabel (RLS aktif, tanpa policy) -> hasil selalu kosong tanpa error.
+  if (/^sb_publishable_/.test(key)) throw new SupaError("SUPABASE_SECRET_KEY berisi kunci publishable. Ganti dengan Secret key (sb_secret_...) di Vercel.");
   const res = await fetch(`${url.replace(/\/$/, "")}/rest/v1/${path}`, {
     method,
     headers: {
