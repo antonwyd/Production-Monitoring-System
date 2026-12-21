@@ -60,3 +60,31 @@ describe("Barrel vs Excel Desember 2026", () => {
     expect(jamDariMc(150, null)).toBeNull();
   });
 });
+
+describe("menit kerja & lost time Barrel", () => {
+  it("menit per M/c dari 480 menit − prepare/5S", async () => {
+    const { menitPerMc } = await import("@/lib/barel/logic");
+    expect(menitPerMc({ plan_mc_hari: 150, mc_per_jam: 17.5, menit_hari: 480, loss_terencana: 30 })).toBe(3);
+    expect(menitPerMc({ plan_mc_hari: 82, mc_per_jam: 10.25, menit_hari: 480, loss_terencana: 70 })).toBe(5);
+    // Tanpa data menit: pakai M/c per jam lama.
+    expect(menitPerMc({ plan_mc_hari: 150, mc_per_jam: 20, menit_hari: null, loss_terencana: null })).toBe(3);
+  });
+  it("lost time tak terencana = 480 − prepare/5S − M/c × menit", () => {
+    const s: Setting = { bulan: "2026-12", line: "kakei", plan_pcs: 0, plan_mc_hari: 150, kap_mc_hari: 150, mc_per_jam: null, jam_normal: null, menit_hari: 480, loss_terencana: 30 };
+    const kal = kalender("2026-12", []);
+    const hasil: HasilRow[] = [
+      { tanggal: "2026-12-01", line: "kakei", type_id: 1, mc_reg: 140, mc_ot: 10, qty_per_mc: 100 },
+      { tanggal: "2026-12-02", line: "kakei", type_id: 1, mc_reg: 150, mc_ot: 0, qty_per_mc: 100 },
+    ];
+    const h = hariLine("2026-12", "kakei", s, kal, hasil, [], "2026-12-02");
+    const d1 = h.find((x) => x.tanggal === "2026-12-01")!;
+    expect(d1.mnRencana).toBe(30);
+    expect(d1.mnJalan).toBe(420);
+    expect(d1.mnLoss).toBe(30);
+    expect(d1.mnOt).toBe(30);
+    const d2 = h.find((x) => x.tanggal === "2026-12-02")!;
+    expect(d2.mnLoss).toBe(0);
+    // Hari belum diinput: tidak ada menit.
+    expect(h.find((x) => x.tanggal === "2026-12-03")!.mnRencana).toBe(0);
+  });
+});

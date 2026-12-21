@@ -236,30 +236,34 @@ export function laporanBarelPdf(r: LaporanBarel, pdca: MasalahLengkap[]): Buffer
     autoTable(doc, {
       startY: 25,
       margin: { left: M, right: M, top: 25, bottom: 12 },
-      head: [["Tgl", "Hari", "Plan M/c", "Plan pcs", "M/c normal", "M/c OT", "Pcs normal", "Pcs OT", "Pcs total", "Ach. pcs", "Jam normal", "Jam OT", "Status", "Sebab / keterangan"]],
-      body: rows.map((h) => [tg(h.tanggal), HARI[dow(h.tanggal)], int(h.execMc), int(h.execPcs), int(h.mcReg), h.mcOt ? int(h.mcOt) : "-", int(h.pcsReg), h.pcsOt ? int(h.pcsOt) : "-", int(h.act), pct(h.achExec), dec1(jamDariMc(h.mcReg, mpj)), h.mcOt ? dec1(jamDariMc(h.mcOt, mpj)) : "-", ST[h.status], sebab(r, L, h)]),
+      head: [["Tgl", "Hari", "Plan M/c", "Plan pcs", "M/c normal", "M/c OT", "Pcs normal", "Pcs OT", "Pcs total", "Ach. pcs", "Jam normal", "Jam OT", "Prep+5S", "Lost time", "Status", "Sebab / keterangan"]],
+      body: rows.map((h) => [tg(h.tanggal), HARI[dow(h.tanggal)], int(h.execMc), int(h.execPcs), int(h.mcReg), h.mcOt ? int(h.mcOt) : "-", int(h.pcsReg), h.pcsOt ? int(h.pcsOt) : "-", int(h.act), pct(h.achExec), dec1(jamDariMc(h.mcReg, mpj)), h.mcOt ? dec1(jamDariMc(h.mcOt, mpj)) : "-", h.mnRencana ? int(h.mnRencana) : "-", h.mnRencana ? int(h.mnLoss) : "-", ST[h.status], sebab(r, L, h)]),
       foot: [
         (() => {
           const x = r.lines[L].r;
-          return ["Total", "", int(x.mcExecSd), int(x.execSd), int(x.mcReg), int(x.mcOt), int(x.actReg), int(x.actOt), int(x.act), pct(x.execSd ? x.act / x.execSd : null), dec1(jamDariMc(x.mcReg, mpj)), dec1(jamDariMc(x.mcOt, mpj)), `${x.hariTarget} target`, `${x.hariTidak} hari tidak target`];
+          return ["Total", "", int(x.mcExecSd), int(x.execSd), int(x.mcReg), int(x.mcOt), int(x.actReg), int(x.actOt), int(x.act), pct(x.execSd ? x.act / x.execSd : null), dec1(jamDariMc(x.mcReg, mpj)), dec1(jamDariMc(x.mcOt, mpj)), int(x.mnRencana), int(x.mnLoss), `${x.hariTarget} target`, `${x.hariTidak} hari tidak target`];
         })(),
       ],
       theme: "grid",
       styles: { font: "helvetica", fontSize: 7.5, cellPadding: 1.2, textColor: INK, lineColor: LINEC, lineWidth: 0.15, halign: "right" },
       headStyles: { fillColor: MAROON, textColor: [255, 255, 255], fontStyle: "bold", halign: "center" },
       footStyles: { fillColor: [251, 241, 241], textColor: INK, fontStyle: "bold" },
-      columnStyles: { 0: { halign: "left", fontStyle: "bold" }, 1: { halign: "left", textColor: MUTED }, 12: { halign: "center" }, 13: { halign: "left", cellWidth: 70 } },
+      columnStyles: { 0: { halign: "left", fontStyle: "bold" }, 1: { halign: "left", textColor: MUTED }, 14: { halign: "center" }, 15: { halign: "left", cellWidth: 62 } },
       didParseCell: (c) => {
         if (c.section !== "body") return;
         const h = rows[c.row.index];
         if (h.status === "tidak") c.cell.styles.fillColor = [255, 247, 247];
-        if (c.column.index === 12) {
+        if (c.column.index === 13 && h.mnLoss) {
+          c.cell.styles.textColor = BAD;
+          c.cell.styles.fontStyle = "bold";
+        }
+        if (c.column.index === 14) {
           c.cell.styles.fontStyle = "bold";
           c.cell.styles.textColor = h.status === "target" ? GOOD : h.status === "tidak" ? BAD : WARN;
         }
         if (c.column.index === 4 && h.status === "tidak") c.cell.styles.textColor = BAD;
         if ((c.column.index === 5 || c.column.index === 7 || c.column.index === 11) && h.mcOt) c.cell.styles.textColor = WARN;
-        if (c.column.index === 13) c.cell.styles.textColor = String(c.cell.raw).startsWith("Masalah") ? BAD : String(c.cell.raw).startsWith("Other") ? WARN : MUTED;
+        if (c.column.index === 15) c.cell.styles.textColor = String(c.cell.raw).startsWith("Masalah") ? BAD : String(c.cell.raw).startsWith("Other") ? WARN : MUTED;
       },
       willDrawPage: (d) => {
         if (d.pageNumber > 1) kop(doc, r, `${LINE_LABEL[L].toUpperCase()} PER HARI`);

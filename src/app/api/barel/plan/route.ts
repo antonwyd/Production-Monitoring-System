@@ -9,7 +9,7 @@ const n = z.number().finite().min(0);
 const Body = z.object({
   bulan: z.string().regex(/^\d{4}-\d{2}$/),
   setting: z
-    .array(z.object({ line: z.enum(["kakei", "jiki"]), plan_pcs: n, plan_mc_hari: n, kap_mc_hari: n.nullable(), mc_per_jam: n.nullable(), jam_normal: n.nullable() }))
+    .array(z.object({ line: z.enum(["kakei", "jiki"]), plan_pcs: n, plan_mc_hari: n, kap_mc_hari: n.nullable(), mc_per_jam: n.nullable(), jam_normal: n.nullable(), menit_hari: n.max(1440).nullable(), loss_terencana: n.max(1440).nullable() }))
     .length(2),
   planType: z.array(z.object({ line: z.enum(["kakei", "jiki"]), type_id: z.number().int(), plan_pcs: n })).max(400),
   qty: z.array(z.object({ id: z.number().int(), qty_kakei: n.nullable(), qty_jiki: n.nullable(), aktif: z.boolean() })).max(200),

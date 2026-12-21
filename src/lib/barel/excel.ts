@@ -186,19 +186,19 @@ function sebabTxt(r: LaporanBarel, L: Line, h: HariLine): { sebab: string; ket: 
 function sheetLine(wb: ExcelJS.Workbook, r: LaporanBarel, L: Line, charts: ChartSpec[]) {
   const name = LINE_LABEL[L];
   const ws = wb.addWorksheet(name, { views: [{ showGridLines: false, zoomScale: 90 }], properties: { tabColor: argb(L === "kakei" ? C.maroon : "2563EB") } });
-  const lastCol = 18;
-  const widths = [2, 12, 10, 9, 12, 10, 9, 12, 11, 12, 13, 13, 9, 9, 9, 9, 12, 34, 14];
+  const lastCol = 20;
+  const widths = [2, 12, 10, 9, 12, 10, 9, 12, 11, 12, 13, 13, 9, 9, 9, 9, 10, 10, 12, 34, 14];
   widths.forEach((w, i) => (ws.getColumn(i + 1).width = w));
   const ln = r.lines[L];
   const mpj = ln.setting?.mc_per_jam ?? null;
-  kop(wb, ws, `Laporan Barrel · ${name}`, namaBulan(r.bulan), [["Data s/d", formatDateId(r.sd)], ["M/c per jam", mpj ? String(mpj) : "-"], ["Plan / bulan", `${Math.round(ln.r.planBulan).toLocaleString("id-ID")} pcs`]], lastCol);
+  kop(wb, ws, `Laporan Barrel · ${name}`, namaBulan(r.bulan), [["Data s/d", formatDateId(r.sd)], ["Menit per M/c", ln.r.menitPerMc ? `${ln.r.menitPerMc.toLocaleString("id-ID", { maximumFractionDigits: 2 })} (prepare + 5S ${ln.setting?.loss_terencana ?? 0} mnt/hari)` : "-"], ["Plan / bulan", `${Math.round(ln.r.planBulan).toLocaleString("id-ID")} pcs`]], lastCol);
 
   heading(ws, 7, 2, lastCol, "1. Plan vs actual per hari");
-  const H = ["Tgl", "Hari", "Plan M/c", "Plan pcs", "M/c normal", "M/c OT", "Pcs normal", "Pcs OT", "Pcs total", "Kumulatif plan", "Kumulatif actual", "Ach. M/c", "Ach. pcs", "Jam normal", "Jam OT", "Status", "Sebab / keterangan"];
+  const H = ["Tgl", "Hari", "Plan M/c", "Plan pcs", "M/c normal", "M/c OT", "Pcs normal", "Pcs OT", "Pcs total", "Kumulatif plan", "Kumulatif actual", "Ach. M/c", "Ach. pcs", "Jam normal", "Jam OT", "Prep + 5S (mnt)", "Lost time (mnt)", "Status", "Sebab / keterangan"];
   const hr = 9;
   ws.getRow(hr).height = 30;
-  H.forEach((h, i) => head(ws.getCell(hr, i + 2), h, i === 16));
-  // kolom: B tgl, C hari, D planMc, E planPcs, F mcReg, G mcOt, H pcsReg, I pcsOt, J total, K kumPlan, L kumAct, M achMc, N achPcs, O jamN, P jamOt, Q status, R sebab
+  H.forEach((h, i) => head(ws.getCell(hr, i + 2), h, i === 18));
+  // kolom: B tgl, C hari, D planMc, E planPcs, F mcReg, G mcOt, H pcsReg, I pcsOt, J total, K kumPlan, L kumAct, M achMc, N achPcs, O jamN, P jamOt, Q prep+5S, R lost time, S status, T sebab
   const rows = ln.hari.filter((h) => h.kerja || h.mcReg + h.mcOt > 0);
   const first = hr + 1;
   rows.forEach((h, i) => {
@@ -222,8 +222,10 @@ function sheetLine(wb: ExcelJS.Workbook, r: LaporanBarel, L: Line, charts: Chart
     cell(ws.getCell(row, 14), sd ? { formula: `IF(E${row}>0,J${row}/E${row},"")` } : null, PCT, { bg });
     cell(ws.getCell(row, 15), sd && mpj ? { formula: `F${row}/${mpj}` } : null, DEC1, { bg });
     cell(ws.getCell(row, 16), sd && mpj ? { formula: `G${row}/${mpj}` } : null, DEC1, { bg, hex: C.warn });
-    cell(ws.getCell(row, 17), sd ? st.t : "–", undefined, { bold: true, hex: st.fg, bg: sd ? st.bg : undefined });
-    cell(ws.getCell(row, 18), [s.sebab, s.ket, s.pdca && s.pdca !== "Tidak perlu" ? `PDCA ${s.pdca}` : ""].filter(Boolean).join(" · "), undefined, { left: true, bg, hex: s.sebab === "Masalah" ? C.bad : s.sebab === "Other job" ? C.warn : undefined, wrap: true });
+    cell(ws.getCell(row, 17), sd && h.mnRencana ? h.mnRencana : null, INT, { bg, hex: C.muted });
+    cell(ws.getCell(row, 18), sd && h.mnRencana ? h.mnLoss : null, INT, { bg, bold: !!h.mnLoss, hex: h.mnLoss ? C.bad : undefined });
+    cell(ws.getCell(row, 19), sd ? st.t : "–", undefined, { bold: true, hex: st.fg, bg: sd ? st.bg : undefined });
+    cell(ws.getCell(row, 20), [s.sebab, s.ket, s.pdca && s.pdca !== "Tidak perlu" ? `PDCA ${s.pdca}` : ""].filter(Boolean).join(" · "), undefined, { left: true, bg, hex: s.sebab === "Masalah" ? C.bad : s.sebab === "Other job" ? C.warn : undefined, wrap: true });
   });
   const last = first + rows.length - 1;
   const tr = last + 1;
@@ -239,14 +241,16 @@ function sheetLine(wb: ExcelJS.Workbook, r: LaporanBarel, L: Line, charts: Chart
     [10, "SUM"],
     [15, "SUM"],
     [16, "SUM"],
+    [17, "SUM"],
+    [18, "SUM"],
   ] as const)
-    cell(ws.getCell(tr, c), { formula: `${f}(${colL(c)}${first}:${colL(c)}${last})` }, c >= 15 ? DEC1 : INT);
+    cell(ws.getCell(tr, c), { formula: `${f}(${colL(c)}${first}:${colL(c)}${last})` }, c === 15 || c === 16 ? DEC1 : INT);
   cell(ws.getCell(tr, 13), { formula: `IFERROR(SUMIF(F${first}:F${last},"<>")/SUMPRODUCT((F${first}:F${last}<>"")*D${first}:D${last}),"")` }, PCT);
   cell(ws.getCell(tr, 14), { formula: `IFERROR(J${tr}/SUMPRODUCT((J${first}:J${last}<>"")*E${first}:E${last}),"")` }, PCT);
   totalRow(ws, tr, 2, lastCol);
   pctRules(ws, `M${first}:N${tr}`);
   ws.views = [{ state: "frozen", ySplit: hr, showGridLines: false, zoomScale: 90 }];
-  ws.autoFilter = { from: { row: hr, column: 2 }, to: { row: last, column: 18 } };
+  ws.autoFilter = { from: { row: hr, column: 2 }, to: { row: last, column: 20 } };
 
   // Grafik (Excel asli) di bawah tabel.
   const g = tr + 2;
@@ -254,7 +258,7 @@ function sheetLine(wb: ExcelJS.Workbook, r: LaporanBarel, L: Line, charts: Chart
   const cats = `'${name}'!$B$${first}:$B$${last}`;
   charts.push(
     { sheet: name, type: "bar", title: `${name}: pcs per hari (plan vs actual)`, cats, series: [{ name: "Plan pcs", ref: `'${name}'!$E$${first}:$E$${last}`, color: "CBD5E1" }, { name: "Actual pcs", ref: `'${name}'!$J$${first}:$J$${last}`, color: C.maroon }], from: { col: 1, row: g }, to: { col: 10, row: g + 18 } },
-    { sheet: name, type: "line", title: `${name}: kumulatif plan vs actual`, cats, series: [{ name: "Plan kumulatif", ref: `'${name}'!$K$${first}:$K$${last}`, color: "475569", dash: true }, { name: "Actual kumulatif", ref: `'${name}'!$L$${first}:$L$${last}`, color: C.maroon }], from: { col: 10, row: g }, to: { col: 18, row: g + 18 } },
+    { sheet: name, type: "line", title: `${name}: kumulatif plan vs actual`, cats, series: [{ name: "Plan kumulatif", ref: `'${name}'!$K$${first}:$K$${last}`, color: "475569", dash: true }, { name: "Actual kumulatif", ref: `'${name}'!$L$${first}:$L$${last}`, color: C.maroon }], from: { col: 10, row: g }, to: { col: 20, row: g + 18 } },
   );
   pageSetup(ws, `Laporan Barrel ${name} · ${namaBulan(r.bulan)}`);
 }

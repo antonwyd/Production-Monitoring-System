@@ -102,7 +102,7 @@ function Bar({ v }: { v: number | null }) {
 }
 
 /** Kartu ringkas per line: plan per hari, plan vs actual s/d, jumlah hari target. */
-function LineCard({ L, r, hari, sd, mcPerJam, info }: { L: Line; r: RingkasLine; hari: HariLine[]; sd: string; mcPerJam: number | null | undefined; info: Map<string, Info> }) {
+function LineCard({ L, r, hari, sd, mcPerJam, lossHari, info }: { L: Line; r: RingkasLine; hari: HariLine[]; sd: string; mcPerJam: number | null | undefined; lossHari: number | null; info: Map<string, Info> }) {
   const kerja = hari.find((h) => h.kerja);
   const jamPlan = jamDariMc(r.mcExecSd, mcPerJam);
   const jamN = jamDariMc(r.mcReg, mcPerJam);
@@ -157,7 +157,7 @@ function LineCard({ L, r, hari, sd, mcPerJam, info }: { L: Line; r: RingkasLine;
           <dd className={`font-semibold tabular-nums ${r.actOt ? "text-amber-700" : "text-slate-400"}`}>{n0(r.actOt)}</dd>
         </div>
         <div>
-          <dt className="text-xs text-slate-500">Jam kerja normal</dt>
+          <dt className="text-xs text-slate-500">Jam jalan normal</dt>
           <dd className="font-semibold tabular-nums text-slate-900">
             {jamN != null ? `${n1(jamN)} jam` : "–"}
             {jamPlan != null && <span className="font-normal text-slate-500"> / plan {n1(jamPlan)}</span>}
@@ -165,7 +165,22 @@ function LineCard({ L, r, hari, sd, mcPerJam, info }: { L: Line; r: RingkasLine;
         </div>
         <div>
           <dt className="text-xs text-slate-500">Jam overtime</dt>
-          <dd className={`font-semibold tabular-nums ${jamOt ? "text-amber-700" : "text-slate-400"}`}>{jamOt != null ? `${n1(jamOt)} jam` : "–"}</dd>
+          <dd className={`font-semibold tabular-nums ${jamOt ? "text-amber-700" : "text-slate-400"}`}>{jamOt ? `${n1(jamOt)} jam` : "–"}</dd>
+        </div>
+        <div>
+          <dt className="text-xs text-slate-500">Prepare + 5S (terencana)</dt>
+          <dd className="font-semibold tabular-nums text-slate-900">
+            {n0(r.mnRencana)} mnt
+            {lossHari != null && <span className="font-normal text-slate-500"> · {n0(lossHari)}/hari</span>}
+          </dd>
+        </div>
+        <div>
+          <dt className="text-xs text-slate-500">Lost time tak terencana</dt>
+          <dd className={`font-semibold tabular-nums ${r.mnLoss ? "text-rose-700" : "text-emerald-700"}`}>{n0(r.mnLoss)} mnt</dd>
+        </div>
+        <div>
+          <dt className="text-xs text-slate-500">Menit per M/c</dt>
+          <dd className="font-semibold tabular-nums text-slate-900">{r.menitPerMc ? `${n1(r.menitPerMc)} mnt` : "–"}</dd>
         </div>
       </dl>
       <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-100 pt-3 text-xs">
@@ -203,8 +218,8 @@ function TabelHarian({ L, hari, sd, mcPerJam, info, canInput }: { L: Line; hari:
               <th className="border-l border-slate-200 px-3 pb-1 pt-2.5 text-center font-medium" colSpan={3}>
                 Actual
               </th>
-              <th className="border-l border-slate-200 px-3 pb-1 pt-2.5 text-center font-medium" colSpan={2}>
-                Jam kerja
+              <th className="border-l border-slate-200 px-3 pb-1 pt-2.5 text-center font-medium" colSpan={4}>
+                Waktu (menit)
               </th>
               <th className="border-l border-slate-200 px-3 pb-1 pt-2.5 text-center font-medium" rowSpan={2}>
                 Status
@@ -216,7 +231,9 @@ function TabelHarian({ L, hari, sd, mcPerJam, info, canInput }: { L: Line; hari:
               <th className="border-l border-slate-200 px-3 pb-2 text-right font-medium">M/c normal</th>
               <th className="px-3 pb-2 text-right font-medium">M/c OT</th>
               <th className="px-3 pb-2 text-right font-medium">pcs</th>
-              <th className="border-l border-slate-200 px-3 pb-2 text-right font-medium">Normal</th>
+              <th className="border-l border-slate-200 px-3 pb-2 text-right font-medium" title="Lost time terencana: prepare + 5S">Prep + 5S</th>
+              <th className="px-3 pb-2 text-right font-medium" title="M/c normal × menit per M/c">Jalan</th>
+              <th className="px-3 pb-2 text-right font-medium" title="Menit kerja − prepare/5S − jalan">Lost time</th>
               <th className="px-3 pb-2 text-right font-medium">OT</th>
             </tr>
           </thead>
@@ -239,8 +256,10 @@ function TabelHarian({ L, hari, sd, mcPerJam, info, canInput }: { L: Line; hari:
                 <td className={`border-l border-slate-100 px-3 py-2 text-right font-semibold tabular-nums ${h.status === "tidak" ? "text-rose-700" : "text-slate-900"}`}>{h.mcReg ? n0(h.mcReg) : "–"}</td>
                 <td className={`px-3 py-2 text-right tabular-nums ${h.mcOt ? "font-semibold text-amber-700" : "text-slate-300"}`}>{h.mcOt ? n0(h.mcOt) : "–"}</td>
                 <td className="px-3 py-2 text-right tabular-nums text-slate-700">{h.act ? n0(h.act) : "–"}</td>
-                <td className="border-l border-slate-100 px-3 py-2 text-right tabular-nums text-slate-700">{jam(jamDariMc(h.mcReg, mcPerJam))}</td>
-                <td className={`px-3 py-2 text-right tabular-nums ${h.mcOt ? "font-semibold text-amber-700" : "text-slate-300"}`}>{jam(jamDariMc(h.mcOt, mcPerJam))}</td>
+                <td className="border-l border-slate-100 px-3 py-2 text-right tabular-nums text-slate-500">{h.mnRencana ? n0(h.mnRencana) : "–"}</td>
+                <td className="px-3 py-2 text-right tabular-nums text-slate-700">{h.mnJalan ? n0(h.mnJalan) : "–"}</td>
+                <td className={`px-3 py-2 text-right tabular-nums ${h.mnLoss ? "font-semibold text-rose-700" : "text-slate-300"}`}>{h.mnLoss ? n0(h.mnLoss) : h.mnRencana ? "0" : "–"}</td>
+                <td className={`px-3 py-2 text-right tabular-nums ${h.mcOt ? "font-semibold text-amber-700" : "text-slate-300"}`}>{h.mnOt ? n0(h.mnOt) : "–"}</td>
                 <td className="border-l border-slate-100 px-3 py-2">
                   <Status h={h} L={L} info={info.get(`${h.tanggal}|${L}`)} canInput={canInput} />
                 </td>
@@ -248,7 +267,7 @@ function TabelHarian({ L, hari, sd, mcPerJam, info, canInput }: { L: Line; hari:
             ))}
             {!rows.length && (
               <tr>
-                <td colSpan={9} className="px-3 py-8 text-center text-slate-400">
+                <td colSpan={11} className="px-3 py-8 text-center text-slate-400">
                   Belum ada hari kerja.
                 </td>
               </tr>
@@ -256,7 +275,7 @@ function TabelHarian({ L, hari, sd, mcPerJam, info, canInput }: { L: Line; hari:
           </tbody>
         </table>
       </div>
-      <p className="border-t border-slate-100 px-5 py-2.5 text-xs text-slate-500">Target bila M/c jam normal ≥ plan M/c. Pcs = normal + OT. Jam = M/c ÷ M/c per jam. * = plan hari itu diubah. Tidak target: Other job (M/c dipakai pekerjaan lain) atau Masalah (wajib PDCA).</p>
+      <p className="border-t border-slate-100 px-5 py-2.5 text-xs text-slate-500">Target bila M/c jam normal ≥ plan M/c. Pcs = normal + OT. Menit jalan = M/c normal × menit per M/c. Lost time = menit kerja − prepare/5S − menit jalan. * = plan hari itu diubah. Tidak target: Other job (M/c dipakai pekerjaan lain) atau Masalah (wajib PDCA).</p>
     </section>
   );
 }
@@ -289,6 +308,7 @@ export default async function BarelPage({ searchParams }: { searchParams: Promis
   const jamN = sumL((L) => jamDariMc(d.lines[L].r.mcReg, d.lines[L].setting?.mc_per_jam) ?? 0);
   const jamOt = sumL((L) => jamDariMc(d.lines[L].r.mcOt, d.lines[L].setting?.mc_per_jam) ?? 0);
   const jamPlan = sumL((L) => jamDariMc(d.lines[L].r.mcExecSd, d.lines[L].setting?.mc_per_jam) ?? 0);
+  const mnLoss = sumL((L) => d.lines[L].r.mnLoss);
   const tidakRows = LINES.flatMap((L) => d.lines[L].hari.filter((h) => h.tanggal <= sd && h.status === "tidak").map((h) => ({ h, s: info.get(`${h.tanggal}|${L}`)?.s ?? "sebab" })));
   const lossOf = (f: (s: TidakStatus) => boolean) => tidakRows.filter((x) => f(x.s)).reduce((a, x) => a + Math.max(0, x.h.execPcs - x.h.act), 0);
   const nMasalah = tidakRows.filter((x) => x.s === "belum" || x.s === "open" || x.s === "close").length;
@@ -345,13 +365,13 @@ export default async function BarelPage({ searchParams }: { searchParams: Promis
               <b className={achText(planSd ? act / planSd : null)}>{pct(planSd ? act / planSd : null)}</b> dari plan s/d {n0(planSd)} pcs
             </div>
           </Kpi>
-          <Kpi icon={ICO.clock} title="Jam kerja" tone="blue" help="Jam = M/c ÷ M/c per jam, dijumlah Kakeishiki + Jiki.">
+          <Kpi icon={ICO.clock} title="Jam kerja" tone="blue" help="Jam jalan = M/c × menit per M/c. Lost time tak terencana = menit kerja − prepare/5S − menit jalan.">
             <div className="text-[28px] font-bold leading-none">
               <CountUp value={jamN} decimals={1} /> <span className="text-sm font-semibold text-slate-500">jam normal</span>
             </div>
             <Bar v={jamPlan ? jamN / jamPlan : null} />
             <div className="text-xs text-slate-500">
-              Plan {n1(jamPlan)} jam · <b className={jamOt ? "text-amber-700" : ""}>OT {n1(jamOt)} jam</b>
+              Plan {n1(jamPlan)} jam · <b className={jamOt ? "text-amber-700" : ""}>OT {n1(jamOt)} jam</b> · <b className={mnLoss ? "text-rose-700" : "text-emerald-700"}>Lost time {n0(mnLoss)} mnt</b>
             </div>
           </Kpi>
           <Kpi icon={ICO.alert} title="Hari tidak target" tone="rose" help="Hari kerja dengan M/c jam normal di bawah plan, dipisah sebabnya. Loss = plan pcs − actual pcs hari itu.">
@@ -384,7 +404,7 @@ export default async function BarelPage({ searchParams }: { searchParams: Promis
         <div className="grid grid-cols-1 gap-5">
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
             {LINES.map((L) => (
-              <LineCard key={L} L={L} r={d.lines[L].r} hari={d.lines[L].hari} sd={sd} mcPerJam={d.lines[L].setting?.mc_per_jam} info={info} />
+              <LineCard key={L} L={L} r={d.lines[L].r} hari={d.lines[L].hari} sd={sd} mcPerJam={d.lines[L].setting?.mc_per_jam} lossHari={d.lines[L].setting?.loss_terencana ?? null} info={info} />
             ))}
           </div>
 

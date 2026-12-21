@@ -21,7 +21,36 @@ export const ALASAN_PLAN = [
 export const KATEGORI_4M = ["Man", "Machine", "Method", "Material", "Lainnya"] as const;
 
 export type TypeRow = { id: number; urut: number; type: string; d: string; qty_kakei: number | null; qty_jiki: number | null; aktif: boolean };
-export type Setting = { bulan: string; line: Line; plan_pcs: number; plan_mc_hari: number; kap_mc_hari: number | null; mc_per_jam: number | null; jam_normal: number | null };
+export type Setting = {
+  bulan: string;
+  line: Line;
+  plan_pcs: number;
+  plan_mc_hari: number;
+  kap_mc_hari: number | null;
+  mc_per_jam: number | null;
+  jam_normal: number | null;
+  /** Menit kerja normal per hari (480). */
+  menit_hari?: number | null;
+  /** Lost time terencana per hari: prepare + 5S (menit). */
+  loss_terencana?: number | null;
+};
+
+/** Menit per M/c = (menit kerja − lost time terencana) ÷ plan M/c per hari. Kakei (480−30)/150 = 3, Jiki (480−70)/82 = 5. */
+export function menitPerMc(s: Pick<Setting, "plan_mc_hari" | "mc_per_jam" | "menit_hari" | "loss_terencana"> | undefined | null): number | null {
+  if (!s) return null;
+  const menit = Number(s.menit_hari);
+  const loss = Number(s.loss_terencana ?? 0);
+  const mc = Number(s.plan_mc_hari);
+  if (s.loss_terencana != null && menit > 0 && mc > 0 && menit > loss) return (menit - loss) / mc;
+  const mpj = Number(s.mc_per_jam);
+  return mpj > 0 ? 60 / mpj : null;
+}
+
+/** Setting dengan mc_per_jam diturunkan dari menit (supaya semua hitungan jam konsisten). */
+export function normalSetting(s: Setting): Setting {
+  const m = menitPerMc(s);
+  return s.loss_terencana != null && m ? { ...s, mc_per_jam: 60 / m } : s;
+}
 export type PlanType = { line: Line; type_id: number; plan_pcs: number };
 export type Kal = { tanggal: string; status: "Kerja" | "Libur"; keterangan?: string | null };
 export type HasilRow = { tanggal: string; line: Line; type_id: number; mc_reg: number; mc_ot: number; qty_per_mc: number };
@@ -84,6 +113,11 @@ export type HariLine = {
   achExec: number | null;
   status: HariStatus;
   diubah: boolean;
+  /** Menit: lost time terencana (prepare + 5S), jalan (M/c normal × menit/M/c), lost time tak terencana, OT. Null bila belum ada input. */
+  mnRencana: number;
+  mnJalan: number;
+  mnLoss: number;
+  mnOt: number;
 };
 
 const nz = (v: number | null | undefined) => (v == null || !Number.isFinite(Number(v)) ? 0 : Number(v));
@@ -92,6 +126,9 @@ export function hariLine(bulan: string, line: Line, s: Setting | undefined, kal:
   const hk = kal.filter((k) => k.kerja).length;
   const planHarian = hk ? nz(s?.plan_pcs) / hk : 0;
   const planMcHari = nz(s?.plan_mc_hari);
+  const mpm = menitPerMc(s) ?? 0;
+  const menitHari = nz(s?.menit_hari) || 480;
+  const lossRencana = nz(s?.loss_terencana);
   const hByDay = new Map(harian.filter((h) => h.line === line).map((h) => [h.tanggal, h]));
   const agg = new Map<string, { mcReg: number; mcOt: number; pcsReg: number; pcsOt: number }>();
   for (const h of hasil) {
@@ -117,6 +154,10 @@ export function hariLine(bulan: string, line: Line, s: Setting | undefined, kal:
     else if (k.tanggal > asOf) status = "nanti";
     else if (a.mcReg + a.mcOt === 0) status = execMc > 0 ? "belum" : "libur";
     else status = a.mcReg >= execMc ? "target" : "tidak";
+    const ada = status === "target" || status === "tidak";
+    const mnJalan = a.mcReg * mpm;
+    const mnRencana = ada && k.kerja ? lossRencana : 0;
+    const mnLoss = ada && k.kerja && mpm > 0 ? Math.max(0, Math.round(menitHari - lossRencana - mnJalan)) : 0;
     return {
       tanggal: k.tanggal,
       kerja: k.kerja,
@@ -130,6 +171,10 @@ export function hariLine(bulan: string, line: Line, s: Setting | undefined, kal:
       achExec: execPcs > 0 ? act / execPcs : null,
       status,
       diubah,
+      mnRencana,
+      mnJalan,
+      mnLoss,
+      mnOt: a.mcOt * mpm,
     };
   });
 }
@@ -137,7 +182,8 @@ export function hariLine(bulan: string, line: Line, s: Setting | undefined, kal:
 export function ringkasLine(s: Setting | undefined, hari: HariLine[], asOf: string) {
   const sd = hari.filter((h) => h.tanggal <= asOf);
   const sum = (xs: HariLine[], f: (h: HariLine) => number) => xs.reduce((a, h) => a + f(h), 0);
-  const mcPerJam = nz(s?.mc_per_jam);
+  const mpm0 = menitPerMc(s);
+  const mcPerJam = mpm0 ? 60 / mpm0 : 0;
   const jam = (mc: number) => (mcPerJam > 0 ? mc / mcPerJam : 0);
   const mcPlanBulan = sum(hari, (h) => h.planMc);
   const mcExecBulan = sum(hari, (h) => h.execMc);
@@ -172,6 +218,11 @@ export function ringkasLine(s: Setting | undefined, hari: HariLine[], asOf: stri
     jamActual: jam(mcReg),
     jamOt: jam(mcOt),
     planDiturunkan: sum(hari, (h) => h.planPcs - h.execPcs),
+    mnRencana: sum(sd, (h) => h.mnRencana),
+    mnJalan: sum(sd, (h) => h.mnJalan),
+    mnLoss: sum(sd, (h) => h.mnLoss),
+    mnOt: sum(sd, (h) => h.mnOt),
+    menitPerMc: menitPerMc(s),
   };
 }
 export type RingkasLine = ReturnType<typeof ringkasLine>;

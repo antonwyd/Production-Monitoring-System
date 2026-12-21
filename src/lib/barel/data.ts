@@ -1,7 +1,7 @@
 import "server-only";
 import { HttpError } from "../auth";
 import { audit, del, sel, upd, ups } from "../db/supa";
-import { daysOfMonth, hariLine, type MasalahRingkas, kalender, LINES, masalahHari, qtyOf, rekapHarianType, rekapType, ringkasLine, tidakStatus, type TidakStatus, type Harian, type HasilRow, type Kal, type Line, type PlanType, type Setting, type TypeRow } from "./logic";
+import { daysOfMonth, hariLine, type MasalahRingkas, kalender, LINES, masalahHari, normalSetting, qtyOf, rekapHarianType, rekapType, ringkasLine, tidakStatus, type TidakStatus, type Harian, type HasilRow, type Kal, type Line, type PlanType, type Setting, type TypeRow } from "./logic";
 import type { LossHari } from "../press/data";
 
 const rangeOf = (bulan: string) => {
@@ -10,7 +10,8 @@ const rangeOf = (bulan: string) => {
 };
 
 export const daftarType = () => sel<TypeRow>("barel_type?order=urut,type,d&select=id,urut,type,d,qty_kakei,qty_jiki,aktif");
-export const settingBulan = (bulan: string) => sel<Setting>(`barel_bulan?bulan=eq.${bulan}&select=bulan,line,plan_pcs,plan_mc_hari,kap_mc_hari,mc_per_jam,jam_normal`);
+export const settingBulan = async (bulan: string) =>
+  (await sel<Setting>(`barel_bulan?bulan=eq.${bulan}&select=bulan,line,plan_pcs,plan_mc_hari,kap_mc_hari,mc_per_jam,jam_normal,menit_hari,loss_terencana`)).map(normalSetting);
 export const planType = (bulan: string) => sel<PlanType>(`barel_plan_type?bulan=eq.${bulan}&select=line,type_id,plan_pcs`);
 export const kalOverride = (bulan: string) => sel<Kal>(`barel_kalender?${rangeOf(bulan)}&select=tanggal,status,keterangan`);
 export const hasilBulan = (bulan: string) => sel<HasilRow>(`barel_hasil?${rangeOf(bulan)}&select=tanggal,line,type_id,mc_reg,mc_ot,qty_per_mc&limit=5000`);

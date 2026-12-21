@@ -3,12 +3,24 @@ import { useMemo, useState } from "react";
 import { dow, LINE_LABEL, LINES, type Line, type PlanType, type Setting, type TypeRow } from "@/lib/barel/logic";
 import { fmtDigits, n0, parseId } from "@/components/press/ui";
 
-type S = { plan_pcs: string; plan_mc_hari: string; kap_mc_hari: string; mc_per_jam: string; jam_normal: string };
+type S = { plan_pcs: string; plan_mc_hari: string; kap_mc_hari: string; mc_per_jam: string; jam_normal: string; menit_hari: string; loss_terencana: string };
 type Hari = { tanggal: string; kerja: boolean; override: boolean; ket: string | null };
 const HARI1 = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"];
 
 const fmt = (v: number | null | undefined, dec = false) => (v == null ? "" : dec ? String(v).replace(".", ",") : n0(v));
 const val = (s: string) => parseId(s);
+
+/** Menit per M/c = (menit kerja − lost time terencana) ÷ plan M/c per hari. */
+function menitMc(x: S): number | null {
+  const menit = val(x.menit_hari) ?? 0;
+  const loss = val(x.loss_terencana) ?? 0;
+  const mc = val(x.plan_mc_hari) ?? 0;
+  return menit > loss && mc > 0 ? (menit - loss) / mc : null;
+}
+const mcPerJamDari = (x: S) => {
+  const m = menitMc(x);
+  return m ? 60 / m : val(x.mc_per_jam);
+};
 
 export default function PlanBarel({
   bulan,
@@ -31,7 +43,7 @@ export default function PlanBarel({
     const s = {} as Record<Line, S>;
     for (const L of LINES) {
       const x = setting.find((y) => y.line === L);
-      s[L] = { plan_pcs: fmt(x?.plan_pcs), plan_mc_hari: fmt(x?.plan_mc_hari, true), kap_mc_hari: fmt(x?.kap_mc_hari, true), mc_per_jam: fmt(x?.mc_per_jam, true), jam_normal: fmt(x?.jam_normal, true) };
+      s[L] = { plan_pcs: fmt(x?.plan_pcs), plan_mc_hari: fmt(x?.plan_mc_hari, true), kap_mc_hari: fmt(x?.kap_mc_hari, true), mc_per_jam: fmt(x?.mc_per_jam, true), jam_normal: fmt(x?.jam_normal, true), menit_hari: fmt(x?.menit_hari ?? 480, true), loss_terencana: fmt(x?.loss_terencana ?? (L === "kakei" ? 30 : 70), true) };
     }
     const t = Object.fromEntries(
       types.map((ty) => [
@@ -71,8 +83,10 @@ export default function PlanBarel({
           plan_pcs: val(s[L].plan_pcs) ?? 0,
           plan_mc_hari: val(s[L].plan_mc_hari) ?? 0,
           kap_mc_hari: val(s[L].kap_mc_hari),
-          mc_per_jam: val(s[L].mc_per_jam),
+          mc_per_jam: mcPerJamDari(s[L]),
           jam_normal: val(s[L].jam_normal),
+          menit_hari: val(s[L].menit_hari),
+          loss_terencana: val(s[L].loss_terencana),
         })),
         // Plan Barrel = plan M/c harian dari plan bulanan; tidak ada plan per type.
         planType: [],
@@ -112,7 +126,8 @@ export default function PlanBarel({
     { k: "plan_pcs", l: "Plan bulanan (pcs)", dig: true },
     { k: "plan_mc_hari", l: "Plan M/c per hari" },
     { k: "kap_mc_hari", l: "Kapasitas M/c per hari" },
-    { k: "mc_per_jam", l: "M/c per jam" },
+    { k: "menit_hari", l: "Menit kerja per hari" },
+    { k: "loss_terencana", l: "Lost time terencana (prepare + 5S), menit" },
     { k: "jam_normal", l: "Jam normal sebulan" },
   ];
 
@@ -135,7 +150,7 @@ export default function PlanBarel({
                   </label>
                 ))}
               </div>
-              <dl className="mt-4 grid grid-cols-3 gap-3 rounded-xl bg-slate-50 p-3 text-sm">
+              <dl className="mt-4 grid grid-cols-3 gap-3 rounded-xl bg-slate-50 p-3 text-sm sm:grid-cols-5">
                 <div>
                   <dt className={lbl}>Hari kerja</dt>
                   <dd className="font-semibold tabular-nums">{hk}</dd>
@@ -147,6 +162,14 @@ export default function PlanBarel({
                 <div>
                   <dt className={lbl}>Plan M/c harian</dt>
                   <dd className="font-semibold tabular-nums">{n0(val(s[L].plan_mc_hari) ?? 0)}</dd>
+                </div>
+                <div>
+                  <dt className={lbl}>Menit jalan / hari</dt>
+                  <dd className="font-semibold tabular-nums">{n0(Math.max(0, (val(s[L].menit_hari) ?? 0) - (val(s[L].loss_terencana) ?? 0)))}</dd>
+                </div>
+                <div>
+                  <dt className={lbl}>Menit per M/c</dt>
+                  <dd className="font-semibold tabular-nums">{menitMc(s[L]) == null ? "–" : menitMc(s[L])!.toLocaleString("id-ID", { maximumFractionDigits: 2 })}</dd>
                 </div>
               </dl>
             </section>
