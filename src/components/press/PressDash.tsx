@@ -297,3 +297,116 @@ export function TabelMc({ rows, stok, sd }: { rows: RingkasMc[]; stok: StokMc[];
     </div>
   );
 }
+
+/* ---------------------- Qty per hari per mesin ---------------------- */
+
+const HARI1 = ["M", "S", "S", "R", "K", "J", "S"];
+const ribu = (v: number) => (v / 1000).toLocaleString("id-ID", { maximumFractionDigits: 1 });
+
+/**
+ * Qty harian per MC (ribu pcs). Hanya warna yang perlu: hijau muda = capai plan, merah muda = kurang,
+ * merah penuh = MC mati. Hari yang belum lewat dikosongkan.
+ */
+export function QtyHarianMc({ rows, days, sd }: { rows: RingkasMc[]; days: string[]; sd: string }) {
+  const tampil = days.filter((d) => d <= sd || rows.some((r) => r.hari.find((h) => h.tanggal === d)?.actual != null));
+  const libur = (d: string) => dow(d) === 0 || dow(d) === 6;
+  const tot = (i: number) => rows.reduce((a, r) => a + (r.hari[i].actual ?? 0), 0);
+  const totPlan = (i: number) => rows.reduce((a, r) => a + r.hari[i].plan, 0);
+  const idx = new Map(days.map((d, i) => [d, i]));
+  const sumAct = rows.reduce((a, r) => a + r.actualSd, 0);
+  const sumPlan = rows.reduce((a, r) => a + r.planSd, 0);
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full border-separate border-spacing-0 text-[12.5px] tabular-nums">
+        <thead>
+          <tr className="text-slate-500">
+            <th className="sticky left-0 z-10 min-w-[150px] border-b border-slate-200 bg-white py-2 pl-5 pr-3 text-left text-[11px] font-semibold uppercase tracking-[0.06em]">Mesin</th>
+            {tampil.map((d) => (
+              <th key={d} className={`min-w-[44px] border-b border-slate-200 px-0.5 py-1.5 text-center font-semibold ${libur(d) ? "bg-slate-50 text-slate-300" : ""}`}>
+                <div className="text-[10px] font-medium">{HARI1[dow(d)]}</div>
+                <div className="text-[13px] text-slate-700">{Number(d.slice(8))}</div>
+              </th>
+            ))}
+            <th className="border-b border-l border-slate-200 px-3 text-right text-[11px] font-semibold uppercase tracking-[0.06em]">Result</th>
+            <th className="border-b border-slate-200 px-3 text-right text-[11px] font-semibold uppercase tracking-[0.06em]">Plan s/d</th>
+            <th className="min-w-[120px] border-b border-slate-200 py-2 pl-3 pr-5 text-right text-[11px] font-semibold uppercase tracking-[0.06em]">Capai</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => {
+            const ach = r.planSd ? r.actualSd / r.planSd : null;
+            return (
+              <tr key={r.mesin.id} className="group">
+                <td className="sticky left-0 z-10 border-b border-slate-100 bg-white py-2 pl-5 pr-3 group-hover:bg-slate-50">
+                  <span className="font-bold text-slate-900">{r.mesin.kode}</span> <span className="text-slate-400">{r.type}</span>
+                </td>
+                {tampil.map((d) => {
+                  const h = r.hari[idx.get(d)!];
+                  const tip = `${r.mesin.kode} · ${Number(d.slice(8))}/${Number(d.slice(5, 7))} · plan ${n0(h.plan)} · result ${h.actual == null ? "-" : n0(h.actual)}${h.mati ? " · MC MATI" : ""}${h.penyebab ? ` · ${h.penyebab}` : ""}`;
+                  let cls = "text-slate-700";
+                  let isi: React.ReactNode = h.actual == null ? "" : h.actual === 0 ? "0" : ribu(h.actual);
+                  if (h.mati) {
+                    cls = "bg-rose-600 font-bold text-white";
+                    isi = "M";
+                  } else if (h.actual != null && h.plan > 0) cls = h.actual >= h.plan ? "bg-emerald-50 text-emerald-800" : "bg-rose-50 font-semibold text-rose-700";
+                  else if (h.actual == null && h.plan > 0 && d <= sd) {
+                    cls = "text-amber-500";
+                    isi = "·";
+                  }
+                  return (
+                    <td key={d} title={tip} className={`border-b border-slate-100 px-0.5 py-2 text-center ${libur(d) && !h.actual ? "bg-slate-50" : ""}`}>
+                      <span className={`inline-block min-w-[38px] rounded-md px-1 py-0.5 ${cls}`}>{isi}</span>
+                    </td>
+                  );
+                })}
+                <td className="border-b border-l border-slate-100 px-3 text-right font-semibold text-slate-900">{n0(r.actualSd)}</td>
+                <td className="border-b border-slate-100 px-3 text-right text-slate-400">{n0(r.planSd)}</td>
+                <td className="border-b border-slate-100 py-2 pl-3 pr-5">
+                  <div className="flex items-center justify-end gap-2">
+                    <div className="h-1.5 w-14 overflow-hidden rounded-full bg-slate-100">
+                      <div className={`h-full rounded-full ${achBg(ach)}`} style={{ width: `${Math.min(1, ach ?? 0) * 100}%` }} />
+                    </div>
+                    <b className={`w-12 text-right ${achText(ach)}`}>{pct(ach)}</b>
+                  </div>
+                </td>
+              </tr>
+            );
+          })}
+          <tr className="font-semibold">
+            <td className="sticky left-0 z-10 bg-slate-900 py-2.5 pl-5 pr-3 text-white">Total</td>
+            {tampil.map((d) => {
+              const i = idx.get(d)!;
+              const a = tot(i);
+              const p = totPlan(i);
+              const ada = rows.some((r) => r.hari[i].actual != null);
+              return (
+                <td key={d} title={`Plan ${n0(p)}`} className={`bg-slate-900 px-0.5 py-2.5 text-center ${ada ? (a >= p ? "text-emerald-300" : "text-rose-300") : "text-slate-500"}`}>
+                  {ada ? ribu(a) : ""}
+                </td>
+              );
+            })}
+            <td className="bg-slate-900 px-3 text-right text-white">{n0(sumAct)}</td>
+            <td className="bg-slate-900 px-3 text-right text-slate-400">{n0(sumPlan)}</td>
+            <td className={`bg-slate-900 py-2.5 pl-3 pr-5 text-right ${sumPlan && sumAct >= sumPlan ? "text-emerald-300" : "text-rose-300"}`}>{pct(sumPlan ? sumAct / sumPlan : null)}</td>
+          </tr>
+        </tbody>
+      </table>
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-1 px-5 py-3 text-xs text-slate-500">
+        <span>Angka dalam ribu pcs (24 = 24.000)</span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-3 w-5 rounded bg-emerald-50 ring-1 ring-emerald-200" /> capai plan
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-3 w-5 rounded bg-rose-50 ring-1 ring-rose-200" /> di bawah plan
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="grid h-3.5 w-5 place-items-center rounded bg-rose-600 text-[9px] font-bold text-white">M</span> MC mati
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <b className="text-amber-500">·</b> belum diinput
+        </span>
+        <span>Arahkan kursor ke angka untuk plan dan penyebab.</span>
+      </div>
+    </div>
+  );
+}

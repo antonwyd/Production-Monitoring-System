@@ -1,6 +1,5 @@
 import AppShell from "@/components/AppShell";
-import { McQtyHarian, TypeHarian } from "@/components/press/McHarian";
-import { Bar, GrafikHarian, GrafikKumulatif, ICO, Kpi, KpiAngka, Leg, TabelMc, type Harian } from "@/components/press/PressDash";
+import { Bar, GrafikHarian, QtyHarianMc, GrafikKumulatif, ICO, Kpi, KpiAngka, Leg, TabelMc, type Harian } from "@/components/press/PressDash";
 import { geserBulan, n0, namaBulan, Panel, pct, Stepper } from "@/components/press/ui";
 import { daftarMasalah } from "@/lib/press/pdca";
 import { requirePageRole } from "@/lib/auth";
@@ -14,7 +13,7 @@ export const dynamic = "force-dynamic";
 
 const nTgl = (d: string) => `${Number(d.slice(8))} ${namaBulan(d.slice(0, 7)).split(" ")[0]}`;
 
-export default async function PressPage({ searchParams }: { searchParams: Promise<{ bulan?: string; sd?: string; qty?: string }> }) {
+export default async function PressPage({ searchParams }: { searchParams: Promise<{ bulan?: string; sd?: string }> }) {
   const session = await requirePageRole(["leader", "manager", "admin", "ppic"]);
   const canInput = session.role === "leader" || session.role === "admin";
   if (!supaReady())
@@ -32,8 +31,6 @@ export default async function PressPage({ searchParams }: { searchParams: Promis
   const [{ uploads, rows }, masalah, stok] = await Promise.all([dashboard(bulan, sd), daftarMasalah(), stokPress(bulan, sd)]);
   const exec = uploads.at(-1);
   const bulanDepan = geserBulan(bulan, 1);
-  const tabQty = q.qty === "mc" ? "mc" : "type";
-  const url = (p: Record<string, string>) => `/press?${new URLSearchParams({ bulan, ...(q.sd ? { sd } : {}), ...(q.qty ? { qty: q.qty } : {}), ...p })}`;
 
   // ---- Angka utama ----
   const planSd = rows.reduce((a, r) => a + r.planSd, 0);
@@ -182,25 +179,9 @@ export default async function PressPage({ searchParams }: { searchParams: Promis
               <TabelMc rows={rows} stok={stok.rows} sd={sd} />
             </Panel>
 
-            {/* ---- Qty per hari ---- */}
-            <Panel
-              title="Qty per hari"
-              sub="Angka dalam ribu pcs. Merah = di bawah plan, M = MC mati."
-              right={
-                <nav className="flex rounded-lg bg-slate-100 p-0.5 text-sm" aria-label="Tampilan qty">
-                  {[
-                    ["type", "Per type"],
-                    ["mc", "Per MC"],
-                  ].map(([k, l]) => (
-                    <a key={k} href={url({ qty: k })} aria-current={tabQty === k ? "page" : undefined} className={`rounded-md px-3 py-1 font-medium ${tabQty === k ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800"}`}>
-                      {l}
-                    </a>
-                  ))}
-                </nav>
-              }
-              pad={false}
-            >
-              <div className="px-3 pb-4">{tabQty === "mc" ? <McQtyHarian rows={rows} days={days} sd={sd} /> : <TypeHarian rows={rows} days={days} sd={sd} />}</div>
+            {/* ---- Qty per hari per mesin ---- */}
+            <Panel title="Qty per hari per mesin" sub={`Result tiap MC per tanggal s/d ${nTgl(sd)}`} pad={false}>
+              <QtyHarianMc rows={rows} days={days} sd={sd} />
             </Panel>
           </div>
         )}
