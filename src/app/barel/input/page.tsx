@@ -19,8 +19,8 @@ export default async function BarelInputPage({ searchParams }: { searchParams: P
   const sudah = d?.hasil.length ? d.hasil.map((h) => h.diubah_oleh ?? h.diinput_oleh)[0] : null;
   return (
     <AppShell session={session} active="barel-input">
-      <div className="mx-auto max-w-[1100px] px-4 pb-6 pt-6 lg:px-8">
-        <BarelHeader active="input" canInput canPlan title="Input Harian" sub="Isi jumlah M/c per type untuk Kakeishiki dan Jiki. Lembur diisi di kolom Lembur. Actual pcs dihitung otomatis.">
+      <div className="w-full px-4 pb-6 pt-6 lg:px-6">
+        <BarelHeader active="input" canInput canPlan title="Input Harian">
           <Stepper label={namaTanggal(tanggal)} prev={`/barel/input?tanggal=${addDays(tanggal, -1)}`} next={tanggal < today ? `/barel/input?tanggal=${addDays(tanggal, 1)}` : null} />
           {tanggal !== today && (
             <a href="/barel/input" className="text-sm font-medium text-brand-600 hover:underline">
