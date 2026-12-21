@@ -1,0 +1,151 @@
+import "server-only";
+import { HttpError } from "../auth";
+import { audit, del, sel, upd, ups } from "../db/supa";
+import { daysOfMonth, hariLine, kalender, LINES, qtyOf, rekapType, ringkasLine, type Harian, type HasilRow, type Kal, type Line, type PlanType, type Setting, type TypeRow } from "./logic";
+
+const rangeOf = (bulan: string) => {
+  const d = daysOfMonth(bulan);
+  return `tanggal=gte.${d[0]}&tanggal=lte.${d.at(-1)}`;
+};
+
+export const daftarType = () => sel<TypeRow>("barel_type?order=urut,type,d&select=id,urut,type,d,qty_kakei,qty_jiki,aktif");
+export const settingBulan = (bulan: string) => sel<Setting>(`barel_bulan?bulan=eq.${bulan}&select=bulan,line,plan_pcs,plan_mc_hari,kap_mc_hari,mc_per_jam,jam_normal`);
+export const planType = (bulan: string) => sel<PlanType>(`barel_plan_type?bulan=eq.${bulan}&select=line,type_id,plan_pcs`);
+export const kalOverride = (bulan: string) => sel<Kal>(`barel_kalender?${rangeOf(bulan)}&select=tanggal,status,keterangan`);
+export const hasilBulan = (bulan: string) => sel<HasilRow>(`barel_hasil?${rangeOf(bulan)}&select=tanggal,line,type_id,mc_reg,mc_ot,qty_per_mc&limit=5000`);
+export const harianBulan = (bulan: string) => sel<Harian>(`barel_harian?${rangeOf(bulan)}&select=*`);
+
+export async function dashboard(bulan: string, asOf: string) {
+  const [types, setting, plan, kal, hasil, harian] = await Promise.all([daftarType(), settingBulan(bulan), planType(bulan), kalOverride(bulan), hasilBulan(bulan), harianBulan(bulan)]);
+  const k = kalender(bulan, kal);
+  const lines = Object.fromEntries(
+    LINES.map((line) => {
+      const s = setting.find((x) => x.line === line);
+      const hari = hariLine(bulan, line, s, k, hasil, harian, asOf);
+      return [line, { setting: s, hari, r: ringkasLine(s, hari, asOf) }];
+    }),
+  ) as Record<Line, { setting: Setting | undefined; hari: ReturnType<typeof hariLine>; r: ReturnType<typeof ringkasLine> }>;
+  return { types, kal: k, lines, harian, rekap: rekapType(types, plan, hasil, asOf), adaSetting: setting.length > 0 };
+}
+
+export async function dataInput(tanggal: string) {
+  const bulan = tanggal.slice(0, 7);
+  const dari = new Date(Date.parse(`${tanggal}T00:00:00Z`) - 31 * 864e5).toISOString().slice(0, 10);
+  const [types, setting, kal, hasil, harian, riwayat, plan] = await Promise.all([
+    daftarType(),
+    settingBulan(bulan),
+    kalOverride(bulan),
+    sel<HasilRow & { diinput_oleh: string; diubah_oleh: string | null }>(`barel_hasil?tanggal=eq.${tanggal}&select=tanggal,line,type_id,mc_reg,mc_ot,qty_per_mc,diinput_oleh,diubah_oleh`),
+    sel<Harian>(`barel_harian?tanggal=eq.${tanggal}&select=*`),
+    sel<HasilRow>(`barel_hasil?tanggal=gte.${dari}&tanggal=lt.${tanggal}&select=tanggal,line,type_id,mc_reg,mc_ot,qty_per_mc&order=tanggal.desc&limit=5000`),
+    planType(bulan),
+  ]);
+  const k = kalender(bulan, kal);
+  // Type yang "biasa dipakai" per line: ada plan bulan ini atau pernah diinput 31 hari terakhir. Sisanya dilipat.
+  const dipakai = Object.fromEntries(
+    LINES.map((line) => [line, [...new Set([...plan.filter((p) => p.line === line && Number(p.plan_pcs) > 0).map((p) => p.type_id), ...riwayat.filter((h) => h.line === line).map((h) => h.type_id)])]]),
+  ) as Record<Line, number[]>;
+  // Input terakhir sebelum tanggal ini per line, untuk tombol "Salin dari ...".
+  const sebelum = Object.fromEntries(
+    LINES.map((line) => {
+      const t = riwayat.find((h) => h.line === line)?.tanggal ?? null;
+      return [line, t ? { tanggal: t, rows: riwayat.filter((h) => h.line === line && h.tanggal === t).map((h) => ({ type_id: h.type_id, mc_reg: Number(h.mc_reg) })) } : null];
+    }),
+  ) as Record<Line, { tanggal: string; rows: { type_id: number; mc_reg: number }[] } | null>;
+  const hk = k.filter((x) => x.kerja).length;
+  const hariIni = k.find((x) => x.tanggal === tanggal);
+  const planHari = Object.fromEntries(
+    LINES.map((line) => {
+      const s = setting.find((x) => x.line === line);
+      return [line, { mc: hariIni?.kerja ? Number(s?.plan_mc_hari ?? 0) : 0, pcs: hariIni?.kerja && hk ? Number(s?.plan_pcs ?? 0) / hk : 0 }];
+    }),
+  ) as Record<Line, { mc: number; pcs: number }>;
+  return { types: types.filter((t) => t.aktif), hasil, harian, plan: planHari, kerja: !!hariIni?.kerja, adaSetting: setting.length > 0, dipakai, sebelum };
+}
+
+export type InputLine = {
+  line: Line;
+  rows: { type_id: number; mc_reg: number; mc_ot: number }[];
+  harian: Omit<Harian, "tanggal" | "line" | "diubah_oleh">;
+};
+
+export async function simpanInput(tanggal: string, lines: InputLine[], oleh: string) {
+  const types = new Map((await daftarType()).map((t) => [t.id, t]));
+  const lama = await sel<HasilRow & { diinput_oleh: string }>(`barel_hasil?tanggal=eq.${tanggal}&select=tanggal,line,type_id,mc_reg,mc_ot,qty_per_mc,diinput_oleh`);
+  const lamaBy = new Map(lama.map((h) => [`${h.line}|${h.type_id}`, h]));
+  const now = new Date().toISOString();
+  let n = 0;
+  for (const L of lines) {
+    const isi: unknown[] = [];
+    const hapus: number[] = [];
+    for (const r of L.rows) {
+      const t = types.get(r.type_id);
+      if (!t) throw new HttpError(422, "Ada type yang tidak dikenal. Muat ulang halaman.");
+      const ada = lamaBy.get(`${L.line}|${r.type_id}`);
+      if (r.mc_reg === 0 && r.mc_ot === 0) {
+        if (ada) hapus.push(r.type_id);
+        continue;
+      }
+      const qty = qtyOf(t, L.line);
+      if (!qty) throw new HttpError(422, `QTY per M/c untuk ${t.type} ${t.d} (${L.line === "kakei" ? "Kakeishiki" : "Jiki"}) belum diisi di Master.`);
+      // QTY lama dipertahankan kalau M/c tidak berubah, supaya riwayat tidak ikut berubah saat master diganti.
+      const sama = ada && Number(ada.mc_reg) === r.mc_reg && Number(ada.mc_ot) === r.mc_ot;
+      isi.push({
+        tanggal,
+        line: L.line,
+        type_id: r.type_id,
+        mc_reg: r.mc_reg,
+        mc_ot: r.mc_ot,
+        qty_per_mc: sama ? ada.qty_per_mc : qty,
+        diinput_oleh: ada?.diinput_oleh ?? oleh,
+        ...(ada ? { diubah_oleh: oleh, diubah_pada: now } : {}),
+      });
+    }
+    if (isi.length) await ups("barel_hasil", isi, "tanggal,line,type_id");
+    if (hapus.length) await del(`barel_hasil?tanggal=eq.${tanggal}&line=eq.${L.line}&type_id=in.(${hapus.join(",")})`);
+    await ups("barel_harian", [{ tanggal, line: L.line, ...L.harian, diubah_oleh: oleh, diubah_pada: now }], "tanggal,line");
+    if (lama.some((h) => h.line === L.line)) await audit(oleh, "barel_hasil", `${tanggal}|${L.line}`, "ubah input", lama.filter((h) => h.line === L.line), L.rows);
+    n += isi.length;
+  }
+  return n;
+}
+
+/** PDCA untuk satu hari tidak target (tanpa menyentuh angka M/c). */
+export async function simpanPdca(tanggal: string, line: Line, patch: Partial<Harian>, oleh: string) {
+  const [lama] = await sel<Harian>(`barel_harian?tanggal=eq.${tanggal}&line=eq.${line}&select=*`);
+  await ups("barel_harian", [{ ...(lama ?? {}), ...patch, tanggal, line, diubah_oleh: oleh, diubah_pada: new Date().toISOString() }], "tanggal,line");
+  await audit(oleh, "barel_harian", `${tanggal}|${line}`, "ubah PDCA", lama ?? null, patch);
+}
+
+export type SimpanPlan = {
+  bulan: string;
+  setting: Omit<Setting, "bulan">[];
+  planType: PlanType[];
+  qty: { id: number; qty_kakei: number | null; qty_jiki: number | null; aktif: boolean }[];
+  kalender: { tanggal: string; status: "Kerja" | "Libur" | "Default"; keterangan: string | null }[];
+};
+
+export async function simpanPlan(p: SimpanPlan, oleh: string) {
+  const now = new Date().toISOString();
+  const lama = await settingBulan(p.bulan);
+  await ups("barel_bulan", p.setting.map((s) => ({ ...s, bulan: p.bulan, diubah_oleh: oleh, diubah_pada: now })), "bulan,line");
+  if (p.planType.length) await ups("barel_plan_type", p.planType.map((x) => ({ ...x, bulan: p.bulan })), "bulan,line,type_id");
+  // id = identity "generated always", jadi diubah per baris (hanya baris yang berubah dikirim dari layar).
+  for (const q of p.qty) await upd(`barel_type?id=eq.${q.id}`, { qty_kakei: q.qty_kakei, qty_jiki: q.qty_jiki, aktif: q.aktif, diubah_oleh: oleh, diubah_pada: now });
+  const hapus = p.kalender.filter((k) => k.status === "Default").map((k) => k.tanggal);
+  const isi = p.kalender.filter((k) => k.status !== "Default").map((k) => ({ ...k, diubah_oleh: oleh }));
+  if (isi.length) await ups("barel_kalender", isi, "tanggal");
+  if (hapus.length) await del(`barel_kalender?tanggal=in.(${hapus.join(",")})`);
+  await audit(oleh, "barel_bulan", p.bulan, lama.length ? "ubah plan" : "plan baru", lama, p.setting);
+}
+
+export async function tambahType(type: string, d: string, oleh: string) {
+  const types = await daftarType();
+  const urut = Math.max(0, ...types.map((t) => t.urut)) + 1;
+  await ups("barel_type", [{ urut, type: type.trim(), d, aktif: true, diubah_oleh: oleh }], "type,d");
+}
+
+export async function dataPlan(bulan: string) {
+  const [types, setting, plan, kal] = await Promise.all([daftarType(), settingBulan(bulan), planType(bulan), kalOverride(bulan)]);
+  return { types, setting, plan, kal: kalender(bulan, kal) };
+}

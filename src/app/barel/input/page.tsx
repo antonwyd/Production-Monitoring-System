@@ -1,0 +1,38 @@
+import AppShell from "@/components/AppShell";
+import InputBarel from "@/components/barel/InputBarel";
+import { BarelHeader } from "@/components/barel/ui";
+import { namaTanggal, Pill, Stepper } from "@/components/press/ui";
+import { requirePageRole } from "@/lib/auth";
+import { addDays, isValidDate, todayJakarta } from "@/lib/dates";
+import { supaReady } from "@/lib/db/supa";
+import { dataInput } from "@/lib/barel/data";
+
+export const metadata = { title: "Barrel: Input Harian" };
+export const dynamic = "force-dynamic";
+
+export default async function BarelInputPage({ searchParams }: { searchParams: Promise<{ tanggal?: string }> }) {
+  const session = await requirePageRole(["leader", "admin"]);
+  const q = (await searchParams).tanggal;
+  const today = todayJakarta();
+  const tanggal = q && isValidDate(q) && q <= today ? q : today;
+  const d = supaReady() ? await dataInput(tanggal) : null;
+  const sudah = d?.hasil.length ? d.hasil.map((h) => h.diubah_oleh ?? h.diinput_oleh)[0] : null;
+  return (
+    <AppShell session={session} active="barel-input">
+      <div className="mx-auto max-w-[1100px] px-4 pb-6 pt-6 lg:px-8">
+        <BarelHeader active="input" canInput canPlan title="Input Harian" sub="Isi jumlah M/c per type untuk Kakeishiki dan Jiki. Lembur diisi di kolom Lembur. Actual pcs dihitung otomatis.">
+          <Stepper label={namaTanggal(tanggal)} prev={`/barel/input?tanggal=${addDays(tanggal, -1)}`} next={tanggal < today ? `/barel/input?tanggal=${addDays(tanggal, 1)}` : null} />
+          {tanggal !== today && (
+            <a href="/barel/input" className="text-sm font-medium text-brand-600 hover:underline">
+              Ke hari ini
+            </a>
+          )}
+          {d && !d.adaSetting && <Pill tone="amber">Plan bulan ini belum diisi</Pill>}
+          {d && d.adaSetting && !d.kerja && <Pill tone="slate">Hari libur (semua M/c dihitung tanpa plan)</Pill>}
+          {sudah && <Pill tone="emerald">Sudah diinput · {sudah}</Pill>}
+        </BarelHeader>
+        {d ? <InputBarel key={tanggal} tanggal={tanggal} types={d.types} hasil={d.hasil} harian={d.harian} plan={d.plan} dipakai={d.dipakai} sebelum={d.sebelum} /> : <div className="card p-6">Database produksi belum disambungkan.</div>}
+      </div>
+    </AppShell>
+  );
+}
