@@ -1,4 +1,5 @@
 import AppShell from "@/components/AppShell";
+import DownloadMenu from "@/components/report/DownloadMenu";
 import { Bar, GrafikHarian, QtyHarianMc, GrafikKumulatif, ICO, Kpi, KpiAngka, Leg, TabelMc, type Harian } from "@/components/press/PressDash";
 import { PressHeader, geserBulan, n0, namaBulan, Panel, pct, Stepper } from "@/components/press/ui";
 import { daftarMasalah } from "@/lib/press/pdca";
@@ -67,6 +68,7 @@ export default async function PressPage({ searchParams }: { searchParams: Promis
           actions={
             <>
               <Stepper label={namaBulan(bulan)} prev={`/press?bulan=${geserBulan(bulan, -1)}`} next={bulanDepan <= today.slice(0, 7) ? `/press?bulan=${bulanDepan}` : null} />
+              <DownloadMenu secondary links={[{ label: "Laporan Excel", hint: `Ringkasan, harian + grafik, qty per MC, stok & kirim, hasil input, PDCA · s/d ${nTgl(sd)}`, href: `/api/press/laporan.xlsx?bulan=${bulan}&sd=${sd}` }]} />
               {canInput && (
                 <a href="/press/input" className="btn-primary h-10 px-4 text-sm">
                   + Input hasil
