@@ -1,12 +1,15 @@
 import AppShell from "@/components/AppShell";
 import { BarelHeader } from "@/components/barel/ui";
 import GrafikBarel from "@/components/barel/GrafikBarel";
+import RekapHariType from "@/components/barel/RekapHariType";
+import { CountUp } from "@/components/Motion";
+import DownloadMenu from "@/components/report/DownloadMenu";
 import { geserBulan, n0, n1, namaBulan, pct, Stepper } from "@/components/press/ui";
 import { requirePageRole } from "@/lib/auth";
 import { addDays, todayJakarta } from "@/lib/dates";
 import { supaReady } from "@/lib/db/supa";
-import { dashboard } from "@/lib/barel/data";
-import { daysOfMonth, dow, jamDariMc, LINE_LABEL, LINES, masalahHari, tidakStatus, type Harian, type HariLine, type Line, type MasalahRingkas, type RingkasLine, type TidakStatus } from "@/lib/barel/logic";
+import { laporanBarel } from "@/lib/barel/data";
+import { dow, jamDariMc, LINE_LABEL, LINES, type Harian, type HariLine, type Line, type MasalahRingkas, type RingkasLine, type TidakStatus } from "@/lib/barel/logic";
 
 export const metadata = { title: "Barrel: Dashboard" };
 export const dynamic = "force-dynamic";
@@ -62,6 +65,42 @@ function Status({ h, L, info, canInput }: { h: HariLine; L: Line; info?: Info; c
   );
 }
 
+const ICO = {
+  box: "M21 8l-9-5-9 5 9 5 9-5zM3 8v8l9 5 9-5V8M12 13v8",
+  clock: "M12 7v5l3 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z",
+  alert: "M12 9v4M12 17h.01M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z",
+  check: "M9 11l3 3L22 4M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11",
+};
+/** Kartu KPI gaya dashboard QA: ikon dalam gelembung, judul huruf kapital, angka besar berjalan. */
+function Kpi({ icon, title, help, tone = "brand", children }: { icon: string; title: string; help: string; tone?: "brand" | "amber" | "blue" | "rose"; children: React.ReactNode }) {
+  const bubble = { brand: "bg-brand-50 text-brand-600", amber: "bg-amber-50 text-amber-700", blue: "bg-blue-50 text-blue-700", rose: "bg-rose-50 text-rose-600" }[tone];
+  return (
+    <div className="card lift anim-in flex flex-col gap-2 p-4" title={help}>
+      <div className="flex items-center gap-2.5">
+        <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg ${bubble}`}>
+          <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+            <path d={icon} />
+          </svg>
+        </span>
+        <span className="text-[13px] font-semibold uppercase tracking-wide text-slate-600">{title}</span>
+        <span className="ml-auto cursor-help text-xs text-slate-400" aria-label={help}>
+          ⓘ
+        </span>
+      </div>
+      {children}
+    </div>
+  );
+}
+/** Bar pencapaian yang "tumbuh" saat halaman tampil. */
+function Bar({ v }: { v: number | null }) {
+  const w = Math.max(0, Math.min(1, v ?? 0)) * 100;
+  return (
+    <div className="h-1.5 overflow-hidden rounded-full bg-slate-100">
+      <div className={`anim-bar h-full rounded-full ${v == null ? "bg-slate-300" : v >= 1 ? "bg-emerald-500" : v >= 0.9 ? "bg-amber-400" : "bg-rose-500"}`} style={{ width: `${w}%` }} />
+    </div>
+  );
+}
+
 /** Kartu ringkas per line: plan per hari, plan vs actual s/d, jumlah hari target. */
 function LineCard({ L, r, hari, sd, mcPerJam, info }: { L: Line; r: RingkasLine; hari: HariLine[]; sd: string; mcPerJam: number | null | undefined; info: Map<string, Info> }) {
   const kerja = hari.find((h) => h.kerja);
@@ -75,7 +114,7 @@ function LineCard({ L, r, hari, sd, mcPerJam, info }: { L: Line; r: RingkasLine;
   const ach = r.execSd > 0 ? r.act / r.execSd : null;
   const achMc = r.mcExecSd > 0 ? r.mcReg / r.mcExecSd : null;
   return (
-    <section className="card p-5">
+    <section className="card lift anim-in p-5">
       <div className="flex items-start justify-between gap-3">
         <div className="text-base font-bold text-slate-900">{LINE_LABEL[L]}</div>
         <div className="text-right text-xs text-slate-500">
@@ -85,14 +124,16 @@ function LineCard({ L, r, hari, sd, mcPerJam, info }: { L: Line; r: RingkasLine;
       <div className="mt-3 grid grid-cols-2 gap-3">
         <div className="rounded-xl bg-slate-50 px-4 py-3">
           <div className="text-xs font-medium text-slate-500">Achievement M/c (jam normal)</div>
-          <div className={`mt-0.5 text-3xl font-bold tabular-nums tracking-tight ${achText(achMc)}`}>{pct(achMc)}</div>
+          <div className={`mt-0.5 text-3xl font-bold tabular-nums tracking-tight ${achText(achMc)}`}>{achMc == null ? "–" : <CountUp value={achMc * 100} decimals={1} suffix="%" />}</div>
+          <Bar v={achMc} />
           <div className="text-xs tabular-nums text-slate-500">
             {n0(r.mcReg)} / {n0(r.mcExecSd)} M/c{r.mcOt > 0 && <span className="text-amber-700"> · OT +{n0(r.mcOt)}</span>}
           </div>
         </div>
         <div className="rounded-xl bg-slate-50 px-4 py-3">
           <div className="text-xs font-medium text-slate-500">Achievement pcs (normal + OT)</div>
-          <div className={`mt-0.5 text-3xl font-bold tabular-nums tracking-tight ${achText(ach)}`}>{pct(ach)}</div>
+          <div className={`mt-0.5 text-3xl font-bold tabular-nums tracking-tight ${achText(ach)}`}>{ach == null ? "–" : <CountUp value={ach * 100} decimals={1} suffix="%" />}</div>
+          <Bar v={ach} />
           <div className="text-xs tabular-nums text-slate-500">
             {n0(r.act)} / {n0(r.execSd)} pcs
           </div>
@@ -144,7 +185,7 @@ function LineCard({ L, r, hari, sd, mcPerJam, info }: { L: Line; r: RingkasLine;
 function TabelHarian({ L, hari, sd, mcPerJam, info, canInput }: { L: Line; hari: HariLine[]; sd: string; mcPerJam: number | null | undefined; info: Map<string, Info>; canInput: boolean }) {
   const rows = hari.filter((h) => h.tanggal <= sd && (h.kerja || h.mcReg + h.mcOt > 0));
   return (
-    <section className="card overflow-hidden">
+    <section className="card anim-in overflow-hidden">
       <div className="flex items-center justify-between px-5 pb-3 pt-4">
         <h2 className="text-base font-bold text-slate-900">{LINE_LABEL[L]} per hari</h2>
         <span className="text-xs text-slate-500">M/c = mesin{mcPerJam ? ` · 1 jam = ${n1(Number(mcPerJam))} M/c` : ""}</span>
@@ -220,7 +261,7 @@ function TabelHarian({ L, hari, sd, mcPerJam, info, canInput }: { L: Line; hari:
   );
 }
 
-export default async function BarelPage({ searchParams }: { searchParams: Promise<{ bulan?: string; sd?: string }> }) {
+export default async function BarelPage({ searchParams }: { searchParams: Promise<{ bulan?: string; sd?: string; rk?: string }> }) {
   const session = await requirePageRole(["leader", "manager", "admin", "ppic"]);
   const canInput = session.role === "leader" || session.role === "admin";
   const canPlan = canInput || session.role === "ppic";
@@ -233,23 +274,27 @@ export default async function BarelPage({ searchParams }: { searchParams: Promis
   const q = await searchParams;
   const today = todayJakarta();
   const bulan = q.bulan && /^\d{4}-\d{2}$/.test(q.bulan) ? q.bulan : addDays(today, -1).slice(0, 7);
-  const days = daysOfMonth(bulan);
-  const clamp = (d: string) => (d < days[0] ? days[0] : d > days.at(-1)! ? days.at(-1)! : d);
-  // Data s/d: tanggal terakhir yang sudah diinput.
-  const first = await dashboard(bulan, days.at(-1)!);
-  const terakhir = [...first.lines.kakei.hari, ...first.lines.jiki.hari].filter((h) => h.mcReg + h.mcOt > 0).map((h) => h.tanggal).sort().at(-1);
-  const sd = q.sd && /^\d{4}-\d{2}-\d{2}$/.test(q.sd) && q.sd.startsWith(bulan) ? q.sd : clamp(terakhir ?? addDays(today, -1));
-  const d = sd === days.at(-1) ? first : await dashboard(bulan, sd);
+  const sdQ = q.sd && /^\d{4}-\d{2}-\d{2}$/.test(q.sd) ? q.sd : "";
+  const d = await laporanBarel(bulan, sdQ, addDays(today, -1));
+  const sd = d.sd;
   const K = d.lines.kakei.r;
-  const hm = new Map(d.harian.map((h) => [`${h.tanggal}|${h.line}`, h]));
-  const info = new Map<string, Info>();
-  for (const L of LINES)
-    for (const h of d.lines[L].hari)
-      if (h.status === "tidak") {
-        const x = hm.get(`${h.tanggal}|${L}`);
-        const ms = masalahHari(h.tanggal, L, d.masalah);
-        info.set(`${h.tanggal}|${L}`, { s: tidakStatus(x, ms), x, ms });
-      }
+  const info = d.info as Map<string, Info>;
+  const rkLine: Line = q.rk === "jiki" ? "jiki" : "kakei";
+  const qs = (o: Record<string, string>) => `/barel?${new URLSearchParams({ bulan, ...(sdQ && { sd: sdQ }), rk: rkLine, ...o })}`;
+
+  // KPI gabungan Kakeishiki + Jiki.
+  const sumL = (f: (L: Line) => number) => LINES.reduce((a, L) => a + f(L), 0);
+  const act = sumL((L) => d.lines[L].r.act);
+  const planSd = sumL((L) => d.lines[L].r.execSd);
+  const jamN = sumL((L) => jamDariMc(d.lines[L].r.mcReg, d.lines[L].setting?.mc_per_jam) ?? 0);
+  const jamOt = sumL((L) => jamDariMc(d.lines[L].r.mcOt, d.lines[L].setting?.mc_per_jam) ?? 0);
+  const jamPlan = sumL((L) => jamDariMc(d.lines[L].r.mcExecSd, d.lines[L].setting?.mc_per_jam) ?? 0);
+  const tidakRows = LINES.flatMap((L) => d.lines[L].hari.filter((h) => h.tanggal <= sd && h.status === "tidak").map((h) => ({ h, s: info.get(`${h.tanggal}|${L}`)?.s ?? "sebab" })));
+  const lossOf = (f: (s: TidakStatus) => boolean) => tidakRows.filter((x) => f(x.s)).reduce((a, x) => a + Math.max(0, x.h.execPcs - x.h.act), 0);
+  const nMasalah = tidakRows.filter((x) => x.s === "belum" || x.s === "open" || x.s === "close").length;
+  const nOther = tidakRows.filter((x) => x.s === "other").length;
+  const pdcaOpen = new Set(d.masalah.filter((m) => m.status === "open").map((m) => m.id)).size;
+  const belumPdca = tidakRows.filter((x) => x.s === "belum").length;
 
   // Rekap per part: actual saja (normal + OT), tanpa plan.
   const rekap = d.rekap
@@ -274,12 +319,67 @@ export default async function BarelPage({ searchParams }: { searchParams: Promis
               )}
             </span>
           )}
-          {canInput && (
-            <a href="/barel/input" className="btn-primary ml-auto px-4 py-2 text-sm">
-              + Input hari ini
-            </a>
-          )}
+          <div className="ml-auto flex items-center gap-2">
+            <DownloadMenu
+              compact
+              links={[
+                { label: "Laporan Barrel (Excel)", hint: "Ringkasan + grafik, per hari, rekap type per hari, PDCA", href: `/api/barel/laporan.xlsx?bulan=${bulan}&sd=${sd}` },
+                { label: "Laporan Barrel (PDF)", hint: "Untuk rapat atau dikirim ke WhatsApp", href: `/api/barel/laporan.pdf?bulan=${bulan}&sd=${sd}` },
+              ]}
+            />
+            {canInput && (
+              <a href="/barel/input" className="btn-primary h-10 px-4 text-sm">
+                + Input hari ini
+              </a>
+            )}
+          </div>
         </BarelHeader>
+
+        <section className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <Kpi icon={ICO.box} title="Total produksi" help="Pcs actual Kakeishiki + Jiki (jam normal + overtime) s/d tanggal data.">
+            <div className="text-[28px] font-bold leading-none">
+              <CountUp value={act} /> <span className="text-sm font-semibold text-slate-500">pcs</span>
+            </div>
+            <Bar v={planSd ? act / planSd : null} />
+            <div className="text-xs text-slate-500">
+              <b className={achText(planSd ? act / planSd : null)}>{pct(planSd ? act / planSd : null)}</b> dari plan s/d {n0(planSd)} pcs
+            </div>
+          </Kpi>
+          <Kpi icon={ICO.clock} title="Jam kerja" tone="blue" help="Jam = M/c ÷ M/c per jam, dijumlah Kakeishiki + Jiki.">
+            <div className="text-[28px] font-bold leading-none">
+              <CountUp value={jamN} decimals={1} /> <span className="text-sm font-semibold text-slate-500">jam normal</span>
+            </div>
+            <Bar v={jamPlan ? jamN / jamPlan : null} />
+            <div className="text-xs text-slate-500">
+              Plan {n1(jamPlan)} jam · <b className={jamOt ? "text-amber-700" : ""}>OT {n1(jamOt)} jam</b>
+            </div>
+          </Kpi>
+          <Kpi icon={ICO.alert} title="Hari tidak target" tone="rose" help="Hari kerja dengan M/c jam normal di bawah plan, dipisah sebabnya. Loss = plan pcs − actual pcs hari itu.">
+            <div className="text-[28px] font-bold leading-none">
+              <CountUp value={tidakRows.length} /> <span className="text-sm font-semibold text-slate-500">hari</span>
+            </div>
+            <div className="mt-1 grid grid-cols-2 gap-2 text-xs">
+              <div className="rounded-lg bg-rose-50 px-2 py-1.5 text-rose-800">
+                <b>{nMasalah}</b> masalah
+                <div className="tabular-nums text-rose-700/80">loss {n0(lossOf((s) => s === "belum" || s === "open" || s === "close"))}</div>
+              </div>
+              <div className="rounded-lg bg-amber-50 px-2 py-1.5 text-amber-900">
+                <b>{nOther}</b> other job
+                <div className="tabular-nums text-amber-800/80">loss {n0(lossOf((s) => s === "other"))}</div>
+              </div>
+            </div>
+            {tidakRows.length - nMasalah - nOther > 0 && <div className="text-xs font-medium text-orange-700">{tidakRows.length - nMasalah - nOther} hari sebab belum diisi</div>}
+          </Kpi>
+          <Kpi icon={ICO.check} title="PDCA" tone="amber" help="Masalah Barrel yang masih Open, dan hari masalah yang belum dibuat PDCA-nya.">
+            <div className="text-[28px] font-bold leading-none">
+              <CountUp value={pdcaOpen} /> <span className="text-sm font-semibold text-slate-500">Open</span>
+            </div>
+            <div className={`text-xs ${belumPdca ? "font-semibold text-rose-700" : "text-slate-500"}`}>{belumPdca ? `${belumPdca} hari masalah belum dibuat PDCA` : "Semua hari masalah sudah ada PDCA"}</div>
+            <a href="/barel/pdca" className="mt-auto text-xs font-semibold text-brand-600 hover:underline">
+              Buka PDCA →
+            </a>
+          </Kpi>
+        </section>
 
         <div className="grid grid-cols-1 gap-5">
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
@@ -300,9 +400,11 @@ export default async function BarelPage({ searchParams }: { searchParams: Promis
             ))}
           </div>
 
-          <section className="card overflow-hidden">
+          <RekapHariType L={rkLine} rows={d.rekapHari[rkLine]} hari={d.lines[rkLine].hari} sd={sd} hrefLine={(l) => `${qs({ rk: l })}#rekap-hari`} />
+
+          <section className="card anim-in overflow-hidden">
             <div className="flex flex-wrap items-center justify-between gap-2 px-5 pb-3 pt-4">
-              <h2 className="text-base font-bold text-slate-900">Rekap per part</h2>
+              <h2 className="text-base font-bold text-slate-900">Rekap per part (bulan ini)</h2>
               <span className="text-xs text-slate-500">Actual pcs s/d {tgl(sd)}</span>
             </div>
             <div className="overflow-x-auto">

@@ -223,3 +223,30 @@ export function tidakStatus(h: Pick<Harian, "sebab"> | undefined, ms: MasalahRin
 
 /** Jam kerja dari M/c: M/c ÷ M/c per jam (rumus Time Required di Excel). */
 export const jamDariMc = (mc: number, mcPerJam: number | null | undefined) => (mcPerJam && Number(mcPerJam) > 0 ? mc / Number(mcPerJam) : null);
+
+/** Rekap type per hari satu line: pcs (normal + OT) per tanggal, hanya type yang ada hasilnya s/d asOf. */
+export type RekapHariType = { id: number; nama: string; d: string; hari: Record<string, { reg: number; ot: number; pcs: number; mc: number }>; reg: number; ot: number; pcs: number; mc: number };
+export function rekapHarianType(types: TypeRow[], hasil: HasilRow[], line: Line, asOf: string): RekapHariType[] {
+  const byId = new Map<number, RekapHariType>();
+  const tmap = new Map(types.map((t) => [t.id, t]));
+  for (const h of hasil) {
+    if (h.line !== line || h.tanggal > asOf) continue;
+    const t = tmap.get(h.type_id);
+    if (!t) continue;
+    let o = byId.get(t.id);
+    if (!o) byId.set(t.id, (o = { id: t.id, nama: t.type, d: t.d, hari: {}, reg: 0, ot: 0, pcs: 0, mc: 0 }));
+    const q = nz(h.qty_per_mc);
+    const reg = nz(h.mc_reg) * q;
+    const ot = nz(h.mc_ot) * q;
+    const x = (o.hari[h.tanggal] ??= { reg: 0, ot: 0, pcs: 0, mc: 0 });
+    x.reg += reg;
+    x.ot += ot;
+    x.pcs += reg + ot;
+    x.mc += nz(h.mc_reg) + nz(h.mc_ot);
+    o.reg += reg;
+    o.ot += ot;
+    o.pcs += reg + ot;
+    o.mc += nz(h.mc_reg) + nz(h.mc_ot);
+  }
+  return [...byId.values()].filter((o) => o.pcs > 0 || o.mc > 0).sort((a, b) => b.pcs - a.pcs);
+}

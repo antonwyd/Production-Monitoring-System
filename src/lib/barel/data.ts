@@ -1,7 +1,7 @@
 import "server-only";
 import { HttpError } from "../auth";
 import { audit, del, sel, upd, ups } from "../db/supa";
-import { daysOfMonth, hariLine, type MasalahRingkas, kalender, LINES, qtyOf, rekapType, ringkasLine, type Harian, type HasilRow, type Kal, type Line, type PlanType, type Setting, type TypeRow } from "./logic";
+import { daysOfMonth, hariLine, type MasalahRingkas, kalender, LINES, masalahHari, qtyOf, rekapHarianType, rekapType, ringkasLine, tidakStatus, type TidakStatus, type Harian, type HasilRow, type Kal, type Line, type PlanType, type Setting, type TypeRow } from "./logic";
 import type { LossHari } from "../press/data";
 
 const rangeOf = (bulan: string) => {
@@ -32,7 +32,7 @@ export async function dashboard(bulan: string, asOf: string) {
       return [line, { setting: s, hari, r: ringkasLine(s, hari, asOf) }];
     }),
   ) as Record<Line, { setting: Setting | undefined; hari: ReturnType<typeof hariLine>; r: ReturnType<typeof ringkasLine> }>;
-  return { types, kal: k, lines, harian, masalah, rekap: rekapType(types, plan, hasil, asOf), adaSetting: setting.length > 0 };
+  return { types, kal: k, lines, harian, masalah, hasil, rekap: rekapType(types, plan, hasil, asOf), adaSetting: setting.length > 0 };
 }
 
 export async function dataInput(tanggal: string) {
@@ -163,3 +163,25 @@ export async function lossLine(line: Line, bulan: string): Promise<LossHari[]> {
       return { tanggal: h.tanggal, plan: Math.round(h.execPcs), actual: Math.round(h.act), kurang: Math.max(0, Math.round(h.execPcs - h.act)), downtime_jam: null, kategori_4m: x?.kategori_4m ?? null, penyebab: x?.sebab === "Other job" ? `Other job: ${x?.other_jobs ?? ""}` : x?.masalah ?? null };
     });
 }
+
+/** Semua data laporan Barrel satu bulan s/d tanggal tertentu (dashboard, Excel, PDF). */
+export async function laporanBarel(bulan: string, sdMaks: string, fallback: string) {
+  const days = daysOfMonth(bulan);
+  const first = await dashboard(bulan, days.at(-1)!);
+  const terakhir = [...first.lines.kakei.hari, ...first.lines.jiki.hari].filter((h) => h.mcReg + h.mcOt > 0).map((h) => h.tanggal).sort().at(-1);
+  const clamp = (d: string) => (d < days[0] ? days[0] : d > days.at(-1)! ? days.at(-1)! : d);
+  const sd = clamp(sdMaks && sdMaks.startsWith(bulan) ? sdMaks : terakhir ?? fallback);
+  const d = sd === days.at(-1) ? first : await dashboard(bulan, sd);
+  const hm = new Map(d.harian.map((h) => [`${h.tanggal}|${h.line}`, h]));
+  const info = new Map<string, { s: TidakStatus; x?: Harian; ms: MasalahRingkas[] }>();
+  for (const L of LINES)
+    for (const h of d.lines[L].hari)
+      if (h.status === "tidak") {
+        const x = hm.get(`${h.tanggal}|${L}`);
+        const ms = masalahHari(h.tanggal, L, d.masalah);
+        info.set(`${h.tanggal}|${L}`, { s: tidakStatus(x, ms), x, ms });
+      }
+  const rekapHari = Object.fromEntries(LINES.map((L) => [L, rekapHarianType(d.types, d.hasil, L, sd)])) as Record<Line, ReturnType<typeof rekapHarianType>>;
+  return { ...d, bulan, sd, terakhir: terakhir ?? null, info, rekapHari };
+}
+export type LaporanBarel = Awaited<ReturnType<typeof laporanBarel>>;

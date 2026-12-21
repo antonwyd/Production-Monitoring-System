@@ -127,7 +127,7 @@ const Leg = ({ c, t, dash }: { c: string; t: string; dash?: boolean }) => (
 
 export default function GrafikBarel({ L, hari, sd }: { L: Line; hari: HariLine[]; sd: string }) {
   return (
-    <section className="card p-5">
+    <section className="card anim-in p-5">
       <h2 className="text-base font-bold text-slate-900">Grafik {LINE_LABEL[L]}</h2>
       <div className="mt-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
