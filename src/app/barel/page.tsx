@@ -1,12 +1,12 @@
 import AppShell from "@/components/AppShell";
 import { BarelHeader } from "@/components/barel/ui";
 import GrafikBarel from "@/components/barel/GrafikBarel";
-import { geserBulan, n0, namaBulan, pct, Stepper } from "@/components/press/ui";
+import { geserBulan, n0, n1, namaBulan, pct, Stepper } from "@/components/press/ui";
 import { requirePageRole } from "@/lib/auth";
 import { addDays, todayJakarta } from "@/lib/dates";
 import { supaReady } from "@/lib/db/supa";
 import { dashboard } from "@/lib/barel/data";
-import { daysOfMonth, dow, LINE_LABEL, LINES, type HariLine, type Line, type RingkasLine } from "@/lib/barel/logic";
+import { daysOfMonth, dow, jamDariMc, LINE_LABEL, LINES, masalahHari, tidakStatus, type Harian, type HariLine, type Line, type MasalahRingkas, type RingkasLine, type TidakStatus } from "@/lib/barel/logic";
 
 export const metadata = { title: "Barrel: Dashboard" };
 export const dynamic = "force-dynamic";
@@ -15,17 +15,63 @@ const HARI = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"];
 const tgl = (d: string) => `${Number(d.slice(8))}/${Number(d.slice(5, 7))}`;
 const achText = (v: number | null) => (v == null ? "text-slate-400" : v >= 1 ? "text-emerald-600" : "text-rose-600");
 
-/** Status satu hari: Target / Tidak / Belum input. */
-function Status({ h }: { h: HariLine }) {
+/** Info sebab tidak target per hari: Other job / Masalah (+ status PDCA). */
+type Info = { s: TidakStatus; x?: Harian; ms: MasalahRingkas[] };
+const jam = (v: number | null) => (v == null ? "–" : v ? n1(v) : "–");
+
+/** Status satu hari: Target / Tidak (Other job atau Masalah + PDCA) / Belum input. */
+function Status({ h, L, info, canInput }: { h: HariLine; L: Line; info?: Info; canInput: boolean }) {
   if (h.status === "target") return <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700">✓ Target</span>;
-  if (h.status === "tidak") return <span className="inline-flex items-center gap-1 rounded-md bg-rose-50 px-2 py-0.5 text-xs font-semibold text-rose-700">✕ Tidak</span>;
   if (h.status === "belum") return <span className="inline-flex rounded-md bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-700">Belum input</span>;
-  return <span className="text-xs text-slate-300">–</span>;
+  if (h.status !== "tidak") return <span className="text-xs text-slate-300">–</span>;
+  const s = info?.s ?? "sebab";
+  const chip = "inline-flex items-center gap-1 whitespace-nowrap rounded-md px-2 py-0.5 text-xs font-semibold";
+  if (s === "other")
+    return (
+      <span className={`${chip} bg-amber-50 text-amber-800 ring-1 ring-amber-200`} title={info?.x?.other_jobs ?? ""}>
+        ✕ Other job
+      </span>
+    );
+  if (s === "sebab")
+    return canInput ? (
+      <a href={`/barel/input?tanggal=${h.tanggal}`} className={`${chip} bg-white text-orange-700 ring-1 ring-orange-300 hover:bg-orange-50`}>
+        ✕ Isi sebab →
+      </a>
+    ) : (
+      <span className={`${chip} bg-orange-50 text-orange-700`}>✕ Sebab belum diisi</span>
+    );
+  const pdca =
+    s === "belum" ? (
+      canInput ? (
+        <a href={`/barel/pdca/baru?line=${L}&tanggal=${h.tanggal}`} className={`${chip} bg-rose-600 text-white hover:bg-rose-700`}>
+          Buat PDCA
+        </a>
+      ) : (
+        <span className={`${chip} bg-rose-100 text-rose-700`}>Belum PDCA</span>
+      )
+    ) : (
+      <a href={`/barel/pdca/${info!.ms[0].id}`} className={`${chip} ${s === "open" ? "bg-amber-100 text-amber-800" : "bg-emerald-100 text-emerald-800"} hover:underline`}>
+        PDCA {s === "open" ? "Open" : "Close"}
+      </a>
+    );
+  return (
+    <span className="inline-flex items-center gap-1">
+      <span className={`${chip} bg-rose-50 text-rose-700 ring-1 ring-rose-200`}>✕ Masalah</span>
+      {pdca}
+    </span>
+  );
 }
 
 /** Kartu ringkas per line: plan per hari, plan vs actual s/d, jumlah hari target. */
-function LineCard({ L, r, hari, sd }: { L: Line; r: RingkasLine; hari: HariLine[]; sd: string }) {
+function LineCard({ L, r, hari, sd, mcPerJam, info }: { L: Line; r: RingkasLine; hari: HariLine[]; sd: string; mcPerJam: number | null | undefined; info: Map<string, Info> }) {
   const kerja = hari.find((h) => h.kerja);
+  const jamPlan = jamDariMc(r.mcExecSd, mcPerJam);
+  const jamN = jamDariMc(r.mcReg, mcPerJam);
+  const jamOt = jamDariMc(r.mcOt, mcPerJam);
+  const tidak = hari.filter((h) => h.tanggal <= sd && h.status === "tidak").map((h) => info.get(`${h.tanggal}|${L}`)?.s ?? "sebab");
+  const nOther = tidak.filter((x) => x === "other").length;
+  const nMasalah = tidak.filter((x) => x === "belum" || x === "open" || x === "close").length;
+  const nSebab = tidak.filter((x) => x === "sebab").length;
   const ach = r.execSd > 0 ? r.act / r.execSd : null;
   const achMc = r.mcExecSd > 0 ? r.mcReg / r.mcExecSd : null;
   return (
@@ -52,7 +98,7 @@ function LineCard({ L, r, hari, sd }: { L: Line; r: RingkasLine; hari: HariLine[
           </div>
         </div>
       </div>
-      <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 text-sm sm:grid-cols-4">
+      <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 text-sm sm:grid-cols-3">
         <div>
           <dt className="text-xs text-slate-500">Plan s/d</dt>
           <dd className="font-semibold tabular-nums text-slate-900">{n0(r.execSd)}</dd>
@@ -69,10 +115,24 @@ function LineCard({ L, r, hari, sd }: { L: Line; r: RingkasLine; hari: HariLine[
           <dt className="text-xs text-slate-500">Pcs overtime</dt>
           <dd className={`font-semibold tabular-nums ${r.actOt ? "text-amber-700" : "text-slate-400"}`}>{n0(r.actOt)}</dd>
         </div>
+        <div>
+          <dt className="text-xs text-slate-500">Jam kerja normal</dt>
+          <dd className="font-semibold tabular-nums text-slate-900">
+            {jamN != null ? `${n1(jamN)} jam` : "–"}
+            {jamPlan != null && <span className="font-normal text-slate-500"> / plan {n1(jamPlan)}</span>}
+          </dd>
+        </div>
+        <div>
+          <dt className="text-xs text-slate-500">Jam overtime</dt>
+          <dd className={`font-semibold tabular-nums ${jamOt ? "text-amber-700" : "text-slate-400"}`}>{jamOt != null ? `${n1(jamOt)} jam` : "–"}</dd>
+        </div>
       </dl>
       <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-100 pt-3 text-xs">
         <span className="rounded-md bg-emerald-50 px-2 py-1 font-semibold text-emerald-700">{r.hariTarget} hari target</span>
-        <span className={`rounded-md px-2 py-1 font-semibold ${r.hariTidak ? "bg-rose-50 text-rose-700" : "bg-slate-50 text-slate-400"}`}>{r.hariTidak} hari tidak target</span>
+        {nOther > 0 && <span className="rounded-md bg-amber-50 px-2 py-1 font-semibold text-amber-800">{nOther} hari other job</span>}
+        {nMasalah > 0 && <span className="rounded-md bg-rose-50 px-2 py-1 font-semibold text-rose-700">{nMasalah} hari masalah</span>}
+        {nSebab > 0 && <span className="rounded-md bg-orange-50 px-2 py-1 font-semibold text-orange-700">{nSebab} hari sebab belum diisi</span>}
+        {r.hariTidak === 0 && <span className="rounded-md bg-slate-50 px-2 py-1 font-semibold text-slate-400">0 hari tidak target</span>}
         {r.hariBelum > 0 && <span className="rounded-md bg-amber-50 px-2 py-1 font-semibold text-amber-700">{r.hariBelum} hari belum input</span>}
         <span className="ml-auto self-center text-slate-400">s/d {tgl(sd)}</span>
       </div>
@@ -81,16 +141,16 @@ function LineCard({ L, r, hari, sd }: { L: Line; r: RingkasLine; hari: HariLine[
 }
 
 /** Tabel harian satu line: plan vs actual (normal & overtime), status. */
-function TabelHarian({ L, hari, sd }: { L: Line; hari: HariLine[]; sd: string }) {
+function TabelHarian({ L, hari, sd, mcPerJam, info, canInput }: { L: Line; hari: HariLine[]; sd: string; mcPerJam: number | null | undefined; info: Map<string, Info>; canInput: boolean }) {
   const rows = hari.filter((h) => h.tanggal <= sd && (h.kerja || h.mcReg + h.mcOt > 0));
   return (
     <section className="card overflow-hidden">
       <div className="flex items-center justify-between px-5 pb-3 pt-4">
         <h2 className="text-base font-bold text-slate-900">{LINE_LABEL[L]} per hari</h2>
-        <span className="text-xs text-slate-500">M/c = mesin</span>
+        <span className="text-xs text-slate-500">M/c = mesin{mcPerJam ? ` · 1 jam = ${n1(Number(mcPerJam))} M/c` : ""}</span>
       </div>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[560px] text-sm">
+        <table className="w-full min-w-[820px] text-sm">
           <thead>
             <tr className="border-t border-slate-200 bg-slate-50 text-xs text-slate-500">
               <th className="px-3 pb-1 pt-2.5 text-left font-medium" rowSpan={2}>
@@ -102,6 +162,9 @@ function TabelHarian({ L, hari, sd }: { L: Line; hari: HariLine[]; sd: string })
               <th className="border-l border-slate-200 px-3 pb-1 pt-2.5 text-center font-medium" colSpan={3}>
                 Actual
               </th>
+              <th className="border-l border-slate-200 px-3 pb-1 pt-2.5 text-center font-medium" colSpan={2}>
+                Jam kerja
+              </th>
               <th className="border-l border-slate-200 px-3 pb-1 pt-2.5 text-center font-medium" rowSpan={2}>
                 Status
               </th>
@@ -112,6 +175,8 @@ function TabelHarian({ L, hari, sd }: { L: Line; hari: HariLine[]; sd: string })
               <th className="border-l border-slate-200 px-3 pb-2 text-right font-medium">M/c normal</th>
               <th className="px-3 pb-2 text-right font-medium">M/c OT</th>
               <th className="px-3 pb-2 text-right font-medium">pcs</th>
+              <th className="border-l border-slate-200 px-3 pb-2 text-right font-medium">Normal</th>
+              <th className="px-3 pb-2 text-right font-medium">OT</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
@@ -133,14 +198,16 @@ function TabelHarian({ L, hari, sd }: { L: Line; hari: HariLine[]; sd: string })
                 <td className={`border-l border-slate-100 px-3 py-2 text-right font-semibold tabular-nums ${h.status === "tidak" ? "text-rose-700" : "text-slate-900"}`}>{h.mcReg ? n0(h.mcReg) : "–"}</td>
                 <td className={`px-3 py-2 text-right tabular-nums ${h.mcOt ? "font-semibold text-amber-700" : "text-slate-300"}`}>{h.mcOt ? n0(h.mcOt) : "–"}</td>
                 <td className="px-3 py-2 text-right tabular-nums text-slate-700">{h.act ? n0(h.act) : "–"}</td>
-                <td className="border-l border-slate-100 px-3 py-2 text-center">
-                  <Status h={h} />
+                <td className="border-l border-slate-100 px-3 py-2 text-right tabular-nums text-slate-700">{jam(jamDariMc(h.mcReg, mcPerJam))}</td>
+                <td className={`px-3 py-2 text-right tabular-nums ${h.mcOt ? "font-semibold text-amber-700" : "text-slate-300"}`}>{jam(jamDariMc(h.mcOt, mcPerJam))}</td>
+                <td className="border-l border-slate-100 px-3 py-2">
+                  <Status h={h} L={L} info={info.get(`${h.tanggal}|${L}`)} canInput={canInput} />
                 </td>
               </tr>
             ))}
             {!rows.length && (
               <tr>
-                <td colSpan={7} className="px-3 py-8 text-center text-slate-400">
+                <td colSpan={9} className="px-3 py-8 text-center text-slate-400">
                   Belum ada hari kerja.
                 </td>
               </tr>
@@ -148,7 +215,7 @@ function TabelHarian({ L, hari, sd }: { L: Line; hari: HariLine[]; sd: string })
           </tbody>
         </table>
       </div>
-      <p className="border-t border-slate-100 px-5 py-2.5 text-xs text-slate-500">Target bila M/c jam normal ≥ plan M/c. Pcs = normal + OT. * = plan hari itu diubah.</p>
+      <p className="border-t border-slate-100 px-5 py-2.5 text-xs text-slate-500">Target bila M/c jam normal ≥ plan M/c. Pcs = normal + OT. Jam = M/c ÷ M/c per jam. * = plan hari itu diubah. Tidak target: Other job (M/c dipakai pekerjaan lain) atau Masalah (wajib PDCA).</p>
     </section>
   );
 }
@@ -174,6 +241,15 @@ export default async function BarelPage({ searchParams }: { searchParams: Promis
   const sd = q.sd && /^\d{4}-\d{2}-\d{2}$/.test(q.sd) && q.sd.startsWith(bulan) ? q.sd : clamp(terakhir ?? addDays(today, -1));
   const d = sd === days.at(-1) ? first : await dashboard(bulan, sd);
   const K = d.lines.kakei.r;
+  const hm = new Map(d.harian.map((h) => [`${h.tanggal}|${h.line}`, h]));
+  const info = new Map<string, Info>();
+  for (const L of LINES)
+    for (const h of d.lines[L].hari)
+      if (h.status === "tidak") {
+        const x = hm.get(`${h.tanggal}|${L}`);
+        const ms = masalahHari(h.tanggal, L, d.masalah);
+        info.set(`${h.tanggal}|${L}`, { s: tidakStatus(x, ms), x, ms });
+      }
 
   // Rekap per part: actual saja (normal + OT), tanpa plan.
   const rekap = d.rekap
@@ -208,7 +284,7 @@ export default async function BarelPage({ searchParams }: { searchParams: Promis
         <div className="grid grid-cols-1 gap-5">
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
             {LINES.map((L) => (
-              <LineCard key={L} L={L} r={d.lines[L].r} hari={d.lines[L].hari} sd={sd} />
+              <LineCard key={L} L={L} r={d.lines[L].r} hari={d.lines[L].hari} sd={sd} mcPerJam={d.lines[L].setting?.mc_per_jam} info={info} />
             ))}
           </div>
 
@@ -218,9 +294,9 @@ export default async function BarelPage({ searchParams }: { searchParams: Promis
             ))}
           </div>
 
-          <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
+          <div className="grid grid-cols-1 gap-5">
             {LINES.map((L) => (
-              <TabelHarian key={L} L={L} hari={d.lines[L].hari} sd={sd} />
+              <TabelHarian key={L} L={L} hari={d.lines[L].hari} sd={sd} mcPerJam={d.lines[L].setting?.mc_per_jam} info={info} canInput={canInput} />
             ))}
           </div>
 

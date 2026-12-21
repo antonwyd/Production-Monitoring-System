@@ -4,7 +4,7 @@ import { QA_HOME_BY_ROLE, requirePageRole, type Session } from "@/lib/auth";
 import { REPORT_HOME } from "@/lib/features";
 import { supaReady } from "@/lib/db/supa";
 import { dashboard as barelDashboard } from "@/lib/barel/data";
-import { pdcaStatus } from "@/lib/barel/logic";
+import { masalahHari, tidakStatus } from "@/lib/barel/logic";
 import { dashboard as pressDashboard } from "@/lib/press/data";
 import { buildToday } from "@/lib/views";
 import { addDays, todayJakarta } from "@/lib/dates";
@@ -36,13 +36,18 @@ async function infoBarel(sd: string): Promise<Info> {
   const plan = d.lines.kakei.r.execSd + d.lines.jiki.r.execSd;
   if (!plan) return null;
   const hm = new Map(d.harian.map((h) => [`${h.tanggal}|${h.line}`, h]));
-  const pdca = (["kakei", "jiki"] as const)
-    .flatMap((L) => d.lines[L].hari.filter((h) => h.status === "tidak").map((h) => pdcaStatus(hm.get(`${h.tanggal}|${L}`))))
-    .filter((x) => x === "belum").length;
+  const st = (["kakei", "jiki"] as const).flatMap((L) =>
+    d.lines[L].hari.filter((h) => h.status === "tidak").map((h) => tidakStatus(hm.get(`${h.tanggal}|${L}`), masalahHari(h.tanggal, L, d.masalah))),
+  );
+  const pdca = st.filter((x) => x === "belum").length;
+  const sebab = st.filter((x) => x === "sebab").length;
+  const open = d.masalah.filter((m) => m.status === "open").length;
   const belum = d.lines.kakei.r.hariBelum + d.lines.jiki.r.hariBelum;
   const alerts: Alert[] = [];
   if (belum) alerts.push({ tone: "warn", sec: "Barrel", text: `${belum} hari kerja belum diinput`, href: "/barel/input" });
-  if (pdca) alerts.push({ tone: "bad", sec: "Barrel", text: `${pdca} hari tidak target, PDCA belum diisi`, href: "/barel/pdca" });
+  if (sebab) alerts.push({ tone: "warn", sec: "Barrel", text: `${sebab} hari tidak target, sebab belum diisi`, href: "/barel" });
+  if (pdca) alerts.push({ tone: "bad", sec: "Barrel", text: `${pdca} hari ada masalah, PDCA belum dibuat`, href: "/barel/pdca" });
+  if (open) alerts.push({ tone: "warn", sec: "Barrel", text: `${open} PDCA masih Open`, href: "/barel/pdca" });
   return { stats: [{ label: "Achv bulan ini", value: pct(act / plan), tone: achTone(act / plan) }, { label: "Actual", value: `${nShort(act)} pcs` }], alerts };
 }
 

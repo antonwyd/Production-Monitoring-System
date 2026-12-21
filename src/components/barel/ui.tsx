@@ -1,4 +1,4 @@
-import type { HariStatus, PdcaStatus } from "@/lib/barel/logic";
+import type { HariStatus } from "@/lib/barel/logic";
 
 type TabKey = "dash" | "input" | "plan" | "pdca";
 const TABS: { k: TabKey; href: string; label: string; who: "all" | "input" | "plan" }[] = [
@@ -45,17 +45,6 @@ export const HARI_CLS: Record<HariStatus, string> = {
   nanti: "bg-white text-slate-300 ring-1 ring-inset ring-slate-100",
 };
 export const HARI_LABEL: Record<HariStatus, string> = { target: "Target", tidak: "Tidak target", belum: "Belum input", libur: "Libur", nanti: "-" };
-
-export const PDCA_CLS: Record<PdcaStatus, string> = {
-  belum: "bg-amber-50 text-amber-800 ring-amber-200",
-  open: "bg-sky-50 text-sky-700 ring-sky-200",
-  close: "bg-emerald-50 text-emerald-700 ring-emerald-200",
-};
-export const PDCA_LABEL: Record<PdcaStatus, string> = { belum: "Belum diisi", open: "Open", close: "Close" };
-
-export function PdcaChip({ s }: { s: PdcaStatus }) {
-  return <span className={`inline-flex items-center whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold ring-1 ring-inset ${PDCA_CLS[s]}`}>{PDCA_LABEL[s]}</span>;
-}
 
 /** Warna achievement seperti Excel: hijau >= 100%, kuning 90-99%, merah < 90%. */
 export const achCls = (v: number | null) => (v == null ? "text-slate-400" : v >= 1 ? "text-emerald-700" : v >= 0.9 ? "text-amber-700" : "text-rose-700");

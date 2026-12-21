@@ -14,7 +14,7 @@ type F = Omit<Masalah, "id" | "proses" | "status" | "ditutup_oleh" | "ditutup_pa
 type McOpt = { id: number; kode: string };
 
 const KOSONG: F = {
-  mesin_id: null, judul: "", kategori_4m: null, prioritas: "Medium", tanggal_mulai: "", tanggal_akhir: null, downtime_jam: null, dampak_pcs: null, pic: null,
+  mesin_id: null, line: null, judul: "", kategori_4m: null, prioritas: "Medium", tanggal_mulai: "", tanggal_akhir: null, downtime_jam: null, dampak_pcs: null, pic: null,
   why1: null, why2: null, why3: null, why4: null, why5: null, akar_masalah: null,
   do_pelaksanaan: null, do_tanggal: null, do_bukti: null,
   check_sebelum: null, check_sesudah: null, check_nilai_sebelum: null, check_nilai_sesudah: null, check_satuan: null, check_hasil: null, check_efektif: null,
@@ -36,8 +36,12 @@ type Save = { s: "idle" } | { s: "saving" } | { s: "saved"; at: string } | { s: 
 
 export default function PdcaWorkspace(props: {
   masalah?: Masalah; tindakan?: Tindakan[]; catatan?: Catatan[]; mesin: McOpt[]; loss?: LossHari[]; awal?: Partial<Masalah>; hak: Hak; today: string; stepAwal?: StepKey;
+  /** Section pemilik PDCA. Barrel memakai line (Kakeishiki/Jiki) sebagai pengganti MC. */
+  proses?: "press" | "barel";
 }) {
   const { mesin, loss = [], hak, today } = props;
+  const proses = props.proses ?? "press";
+  const isBarel = proses === "barel";
   const baru = !props.masalah;
   const [m, setM] = useState<Masalah | undefined>(props.masalah);
   const [tin, setTin] = useState<Tindakan[]>(props.tindakan ?? []);
@@ -127,10 +131,10 @@ export default function PdcaWorkspace(props: {
     setErr(null);
     setBusy(true);
     try {
-      const res = await fetch("/api/press/pdca", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(f) });
+      const res = await fetch("/api/press/pdca", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...f, proses }) });
       const j = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(j.error ?? "Gagal membuat masalah.");
-      window.location.href = `/press/pdca/${j.id}?step=why`;
+      window.location.href = `/${proses}/pdca/${j.id}?step=why`;
     } catch (e) {
       setErr(e instanceof Error ? e.message : "Gagal.");
       setBusy(false);
@@ -149,7 +153,7 @@ export default function PdcaWorkspace(props: {
     }
   };
 
-  const kodeMc = mesin.find((x) => x.id === f.mesin_id)?.kode;
+  const kodeMc = isBarel ? (f.line === "kakei" ? "Kakeishiki" : f.line === "jiki" ? "Jiki" : undefined) : mesin.find((x) => x.id === f.mesin_id)?.kode;
   const arahan = cat.filter((c) => c.jenis === "arahan");
   const histori = cat.filter((c) => c.jenis !== "arahan");
 
@@ -232,9 +236,18 @@ export default function PdcaWorkspace(props: {
             {step === "identifikasi" && (
               <>
                 <Field l="Judul masalah *">
-                  <input className={`${inp} h-10`} placeholder="Contoh: Punch dies MC07 patah, MC stop" {...txt("judul")} />
+                  <input className={`${inp} h-10`} placeholder={isBarel ? "Contoh: Barrel MC 3 bocor, mesin stop 3 jam" : "Contoh: Punch dies MC07 patah, MC stop"} {...txt("judul")} />
                 </Field>
                 <div className="grid gap-4 sm:grid-cols-2">
+                  {isBarel ? (
+                    <Field l="Line">
+                      <select className={`${inp} h-10`} value={f.line ?? ""} disabled={ro} onChange={(e) => set("line", e.target.value || null)}>
+                        <option value="">Umum (semua line)</option>
+                        <option value="kakei">Kakeishiki</option>
+                        <option value="jiki">Jiki</option>
+                      </select>
+                    </Field>
+                  ) : (
                   <Field l="MC">
                     <select className={`${inp} h-10`} value={f.mesin_id ?? ""} disabled={ro} onChange={(e) => set("mesin_id", e.target.value ? Number(e.target.value) : null)}>
                       <option value="">Umum (tidak per MC)</option>
@@ -243,6 +256,7 @@ export default function PdcaWorkspace(props: {
                       ))}
                     </select>
                   </Field>
+                  )}
                   <Field l="PIC utama *">
                     <input className={`${inp} h-10`} placeholder="Penanggung jawab masalah" {...txt("pic")} />
                   </Field>
@@ -268,7 +282,7 @@ export default function PdcaWorkspace(props: {
                     <NumField value={f.dampak_pcs} int disabled={ro} onChange={(v) => set("dampak_pcs", v)} />
                   </Field>
                 </div>
-                {loss.length > 0 && <LossTable loss={loss} />}
+                {loss.length > 0 && <LossTable loss={loss} unit={isBarel ? "line" : "MC"} />}
               </>
             )}
 
@@ -535,11 +549,11 @@ function SaveInfo({ save, baru, ro, onRetry }: { save: Save; baru: boolean; ro: 
     );
   return <span className="text-xs text-slate-400">Perubahan tersimpan otomatis</span>;
 }
-function LossTable({ loss }: { loss: LossHari[] }) {
+function LossTable({ loss, unit = "MC" }: { loss: LossHari[]; unit?: string }) {
   return (
     <details className="rounded-xl bg-slate-50 p-3 text-sm ring-1 ring-slate-200/70">
       <summary className="cursor-pointer font-medium text-slate-700">
-        Data loss harian MC ini ({loss.length} hari, kurang {n0(loss.reduce((a, b) => a + b.kurang, 0))} pcs)
+        Data loss harian {unit} ini ({loss.length} hari, kurang {n0(loss.reduce((a, b) => a + b.kurang, 0))} pcs)
       </summary>
       <div className="mt-2 overflow-x-auto">
         <table className="w-full min-w-[460px] text-xs">

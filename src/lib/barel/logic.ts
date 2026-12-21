@@ -43,6 +43,8 @@ export type Harian = {
   stop_jam: number | null;
   status_line: string | null;
   safety: string | null;
+  /** Sebab hari tidak target: Other job (tidak perlu PDCA) atau Masalah (wajib PDCA). */
+  sebab?: "Other job" | "Masalah" | null;
   diubah_oleh?: string | null;
 };
 
@@ -194,9 +196,30 @@ export function rekapType(types: TypeRow[], plan: PlanType[], hasil: HasilRow[],
   return out;
 }
 
-export type PdcaStatus = "belum" | "open" | "close";
-/** Status PDCA untuk hari tidak target (sheet PDCA kolom T). */
-export function pdcaStatus(h: Pick<Harian, "kategori_4m" | "masalah" | "tindakan" | "hasil_cek"> | undefined): PdcaStatus {
-  if (!h || !h.kategori_4m || !h.masalah?.trim() || !h.tindakan?.trim()) return "belum";
-  return h.hasil_cek === "Efektif" ? "close" : "open";
+
+export const SEBAB = ["Other job", "Masalah"] as const;
+export type Sebab = (typeof SEBAB)[number];
+
+/** PDCA (tabel masalah) yang menyangkut satu line pada satu tanggal. */
+export type MasalahRingkas = { id: number; line: string | null; tanggal_mulai: string; tanggal_akhir: string | null; status: "open" | "close"; judul: string };
+export function masalahHari(tanggal: string, line: Line, ms: MasalahRingkas[]) {
+  return ms.filter((m) => (m.line == null || m.line === line) && m.tanggal_mulai <= tanggal && tanggal <= (m.tanggal_akhir ?? m.tanggal_mulai));
 }
+
+/**
+ * Status hari tidak target:
+ *  - "sebab"  : sebab belum diisi (Other job / Masalah)
+ *  - "other"  : karena other job, tidak perlu PDCA
+ *  - "belum"  : karena masalah, PDCA belum dibuat
+ *  - "open" / "close": PDCA masalah sudah ada
+ */
+export type TidakStatus = "sebab" | "other" | "belum" | "open" | "close";
+export function tidakStatus(h: Pick<Harian, "sebab"> | undefined, ms: MasalahRingkas[]): TidakStatus {
+  if (!h?.sebab) return "sebab";
+  if (h.sebab === "Other job") return "other";
+  if (!ms.length) return "belum";
+  return ms.some((m) => m.status === "open") ? "open" : "close";
+}
+
+/** Jam kerja dari M/c: M/c ÷ M/c per jam (rumus Time Required di Excel). */
+export const jamDariMc = (mc: number, mcPerJam: number | null | undefined) => (mcPerJam && Number(mcPerJam) > 0 ? mc / Number(mcPerJam) : null);

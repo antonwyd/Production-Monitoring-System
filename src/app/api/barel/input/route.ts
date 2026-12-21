@@ -23,6 +23,7 @@ const Harian = z.object({
   stop_jam: z.number().finite().min(0).max(24).nullable(),
   status_line: txt(200),
   safety: txt(200),
+  sebab: z.enum(["Other job", "Masalah"]).nullable().optional(),
 });
 const Body = z.object({
   tanggal: z.string(),

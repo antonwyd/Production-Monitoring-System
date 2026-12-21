@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import fx from "./fixtures/barel-des-2026.json";
-import { hariLine, kalender, pdcaStatus, rekapType, ringkasLine, type HasilRow, type Kal, type Line, type Setting, type TypeRow } from "@/lib/barel/logic";
+import { hariLine, jamDariMc, kalender, masalahHari, rekapType, tidakStatus, ringkasLine, type HasilRow, type Kal, type Line, type Setting, type TypeRow } from "@/lib/barel/logic";
 
 // Data asli dari "LAPORAN HARIAN BAREL NOV 2026 - v6.xlsx" (bulan Desember 2026, data s/d 18 Des).
 const bulan = fx.setting.bulan;
@@ -44,8 +44,19 @@ describe("Barrel vs Excel Desember 2026", () => {
   it("rekap per type + status PDCA", () => {
     const r = rekapType(types, [], hasil, asOf);
     expect(r.reduce((a, x) => a + x.act.kakei + x.act.jiki, 0)).toBe(fx.expected.kakei_act + fx.expected.jiki_act);
-    expect(pdcaStatus(undefined)).toBe("belum");
-    expect(pdcaStatus({ kategori_4m: "Machine", masalah: "x", tindakan: "y", hasil_cek: null })).toBe("open");
-    expect(pdcaStatus({ kategori_4m: "Machine", masalah: "x", tindakan: "y", hasil_cek: "Efektif" })).toBe("close");
+  });
+  it("sebab tidak target & status PDCA", () => {
+    const ms = [
+      { id: 1, line: "kakei", tanggal_mulai: "2026-12-09", tanggal_akhir: "2026-12-11", status: "open" as const, judul: "a" },
+      { id: 2, line: null, tanggal_mulai: "2026-12-18", tanggal_akhir: null, status: "close" as const, judul: "b" },
+    ];
+    expect(tidakStatus(undefined, [])).toBe("sebab");
+    expect(tidakStatus({ sebab: "Other job" }, [])).toBe("other");
+    expect(tidakStatus({ sebab: "Masalah" }, [])).toBe("belum");
+    expect(tidakStatus({ sebab: "Masalah" }, masalahHari("2026-12-10", "kakei", ms))).toBe("open");
+    expect(masalahHari("2026-12-10", "jiki", ms)).toHaveLength(0);
+    expect(tidakStatus({ sebab: "Masalah" }, masalahHari("2026-12-18", "jiki", ms))).toBe("close");
+    expect(jamDariMc(150, 17.5)).toBeCloseTo(8.571, 2);
+    expect(jamDariMc(150, null)).toBeNull();
   });
 });

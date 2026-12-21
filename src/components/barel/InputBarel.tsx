@@ -1,11 +1,12 @@
 "use client";
 import { useMemo, useState } from "react";
-import { ALASAN_PLAN, KATEGORI_4M, LINE_LABEL, LINES, qtyOf, type Harian, type HasilRow, type Line, type TypeRow } from "@/lib/barel/logic";
+import { ALASAN_PLAN, LINE_LABEL, LINES, qtyOf, type Harian, type HasilRow, type Line, type TypeRow } from "@/lib/barel/logic";
 import { n0, parseId, pct } from "@/components/press/ui";
 import { achCls } from "./ui";
 
 type Cell = { reg: string; ot: string };
 type Catatan = {
+  sebab: "" | "Other job" | "Masalah";
   ubah: boolean;
   exec_mc: string;
   alasan_plan: string;
@@ -34,6 +35,7 @@ const clean = (s: string) => s.replace(/[^\d,]/g, "");
 
 function initCatatan(h: Harian | undefined): Catatan {
   return {
+    sebab: h?.sebab ?? "",
     ubah: h?.exec_mc != null,
     exec_mc: h?.exec_mc != null ? String(h.exec_mc) : "",
     alasan_plan: h?.alasan_plan ?? "",
@@ -110,7 +112,8 @@ export default function InputBarel({
     const execPcs = c.ubah && plan[L].mc > 0 ? (execMc * plan[L].pcs) / plan[L].mc : plan[L].pcs;
     const diisi = mcReg + mcOt > 0;
     const tidak = diisi && mcReg < execMc;
-    const pdcaKurang = tidak && (!c.kategori_4m || !c.masalah.trim() || !c.tindakan.trim());
+    // Hari tidak target wajib diberi sebab: Other job (jelaskan) atau Masalah (lalu dibuat PDCA).
+    const pdcaKurang = tidak && (!c.sebab || (c.sebab === "Other job" ? !c.other_jobs.trim() : !c.masalah.trim()));
     return { mcReg, mcOt, pcs, execMc, execPcs, diisi, tidak, pdcaKurang, ach: execPcs > 0 ? pcs / execPcs : null };
   };
   const H = { kakei: hitung("kakei"), jiki: hitung("jiki") };
@@ -183,6 +186,7 @@ export default function InputBarel({
               stop_jam: x.stop_jam.trim() === "" ? null : num(x.stop_jam),
               status_line: t(x.status_line),
               safety: t(x.safety),
+              sebab: H[L].tidak ? x.sebab || null : null,
             },
           };
         }),
@@ -192,7 +196,11 @@ export default function InputBarel({
       if (!r.ok) throw new Error(j.error || "Gagal menyimpan.");
       setSaved(JSON.stringify({ cells, cat }));
       const pd = LINES.filter((L) => H[L].pdcaKurang).map((L) => LINE_LABEL[L]);
-      setMsg({ ok: true, t: `Tersimpan.${pd.length ? ` ${pd.join(" & ")} tidak target: lengkapi PDCA (4M, masalah, tindakan).` : ""}` });
+      const ms = LINES.filter((L) => H[L].tidak && cat[L].sebab === "Masalah").map((L) => LINE_LABEL[L]);
+      setMsg({
+        ok: true,
+        t: `Tersimpan.${pd.length ? ` ${pd.join(" & ")} tidak target: pilih sebabnya.` : ""}${ms.length ? ` ${ms.join(" & ")} ada masalah: buat PDCA di menu PDCA.` : ""}`,
+      });
     } catch (e) {
       setMsg({ ok: false, t: (e as Error).message });
     } finally {
@@ -218,7 +226,7 @@ export default function InputBarel({
             <div className="text-sm font-semibold">{LINE_LABEL[L]}</div>
             <div className={`mt-0.5 text-xs ${line === L ? "text-white/80" : "text-slate-500"}`}>
               {H[L].diisi ? `${n0(H[L].mcReg)}${H[L].mcOt ? ` + ${n0(H[L].mcOt)} OT` : ""} M/c · ${pct(H[L].ach)}` : "Belum diisi"}
-              {H[L].pdcaKurang && " · PDCA"}
+              {H[L].pdcaKurang && " · isi sebab"}
             </div>
           </button>
         ))}
@@ -325,43 +333,44 @@ export default function InputBarel({
         )}
       </section>
 
-      {/* PDCA bila tidak target */}
+      {/* Sebab tidak target: Other job atau Masalah */}
       {h.tidak && (
         <section className="card border-l-4 border-rose-400 p-4">
-          <div className="text-sm font-semibold text-rose-800">Tidak target: {n0(h.mcReg)} dari {n0(h.execMc)} M/c. Isi PDCA</div>
-          <p className="mt-0.5 text-xs text-slate-500">Wajib 4M, masalah dan tindakan. Hasil cek dan standarisasi bisa dilengkapi nanti di menu PDCA.</p>
-          <div className="mt-3 grid gap-3 sm:grid-cols-2">
-            <div>
-              <label className={lbl}>Kategori 4M</label>
-              <div className="flex flex-wrap gap-1.5">
-                {KATEGORI_4M.map((k) => (
-                  <button key={k} type="button" onClick={() => setC({ kategori_4m: c.kategori_4m === k ? "" : k })} className={`rounded-full px-3 py-1.5 text-sm ring-1 ${c.kategori_4m === k ? "bg-brand-600 text-white ring-brand-600" : "bg-white text-slate-700 ring-slate-300"}`}>
-                    {k}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div>
-              <label className={lbl}>PIC</label>
-              <input className={txt} value={c.pic} onChange={(e) => setC({ pic: e.target.value })} />
-            </div>
-            <div>
-              <label className={lbl}>Masalah (apa yang terjadi)</label>
-              <textarea rows={2} className={txt} value={c.masalah} onChange={(e) => setC({ masalah: e.target.value })} />
-            </div>
-            <div>
-              <label className={lbl}>Akar masalah (why-why)</label>
-              <textarea rows={2} className={txt} value={c.akar_masalah} onChange={(e) => setC({ akar_masalah: e.target.value })} />
-            </div>
-            <div>
-              <label className={lbl}>Tindakan perbaikan</label>
-              <textarea rows={2} className={txt} value={c.tindakan} onChange={(e) => setC({ tindakan: e.target.value })} />
-            </div>
-            <div>
-              <label className={lbl}>Target selesai</label>
-              <input type="date" className={txt} value={c.target_selesai} onChange={(e) => setC({ target_selesai: e.target.value })} />
-            </div>
+          <div className="text-sm font-semibold text-rose-800">
+            Tidak target: {n0(h.mcReg)} dari {n0(h.execMc)} M/c. Apa sebabnya?
           </div>
+          <div className="mt-3 grid grid-cols-2 gap-2 sm:max-w-md">
+            {(["Other job", "Masalah"] as const).map((k) => (
+              <button
+                key={k}
+                type="button"
+                onClick={() => setC({ sebab: c.sebab === k ? "" : k })}
+                className={`rounded-xl px-3 py-2.5 text-left text-sm ring-1 transition ${c.sebab === k ? (k === "Masalah" ? "bg-rose-600 text-white ring-rose-600" : "bg-amber-500 text-white ring-amber-500") : "bg-white text-slate-700 ring-slate-300 hover:bg-slate-50"}`}
+              >
+                <div className="font-semibold">{k}</div>
+                <div className={`text-xs ${c.sebab === k ? "text-white/80" : "text-slate-500"}`}>{k === "Other job" ? "Operator/M/c dipakai pekerjaan lain" : "Ada problem, wajib PDCA"}</div>
+              </button>
+            ))}
+          </div>
+          {c.sebab === "Other job" && (
+            <div className="mt-3">
+              <label className={lbl}>Other job apa? *</label>
+              <input className={txt} placeholder="Contoh: support QA sortir 2 orang" value={c.other_jobs} onChange={(e) => setC({ other_jobs: e.target.value })} />
+            </div>
+          )}
+          {c.sebab === "Masalah" && (
+            <div className="mt-3">
+              <label className={lbl}>Masalah singkat *</label>
+              <input className={txt} placeholder="Contoh: Barrel MC 3 bocor, stop 3 jam" value={c.masalah} onChange={(e) => setC({ masalah: e.target.value })} />
+              <p className="mt-1.5 text-xs text-slate-500">
+                Setelah disimpan, uraikan masalahnya di{" "}
+                <a className="font-semibold text-brand-600 underline" href={`/barel/pdca/baru?line=${line}&tanggal=${tanggal}`}>
+                  PDCA
+                </a>{" "}
+                (4M, 5 Why, action plan, sampai Close).
+              </p>
+            </div>
+          )}
         </section>
       )}
 
@@ -369,10 +378,6 @@ export default function InputBarel({
       <section className="card p-4">
         <div className="text-sm font-semibold text-slate-900">Catatan harian · {LINE_LABEL[line]}</div>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
-          <div>
-            <label className={lbl}>Other jobs</label>
-            <input className={txt} value={c.other_jobs} onChange={(e) => setC({ other_jobs: e.target.value })} />
-          </div>
           <div>
             <label className={lbl}>Stop time (jam)</label>
             <input inputMode="decimal" className={txt} value={c.stop_jam} onChange={(e) => setC({ stop_jam: clean(e.target.value) })} />

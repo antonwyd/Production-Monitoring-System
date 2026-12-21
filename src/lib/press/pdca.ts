@@ -2,11 +2,10 @@ import "server-only";
 import { audit, del, ins, sel, upd } from "../db/supa";
 import { EDITABLE, kurangLangkah, syaratTutup, tahap, targetAkhir, type Catatan, type Masalah, type Tindakan } from "./pdca-logic";
 
-const P = "press";
 
 export type MasalahLengkap = Masalah & { tindakan: Tindakan[] };
 
-export async function daftarMasalah(): Promise<MasalahLengkap[]> {
+export async function daftarMasalah(P: string = "press"): Promise<MasalahLengkap[]> {
   const [ms, ts] = await Promise.all([
     sel<Masalah>(`masalah?proses=eq.${P}&order=id.desc&limit=2000`),
     sel<Tindakan>(`masalah_tindakan?order=masalah_id.asc,urut.asc&limit=10000`),
@@ -17,7 +16,7 @@ export async function daftarMasalah(): Promise<MasalahLengkap[]> {
 }
 
 export async function getMasalah(id: number): Promise<{ m: Masalah; tindakan: Tindakan[]; catatan: Catatan[] } | null> {
-  const [m] = await sel<Masalah>(`masalah?id=eq.${id}&proses=eq.${P}`);
+  const [m] = await sel<Masalah>(`masalah?id=eq.${id}`);
   if (!m) return null;
   const [tindakan, catatan] = await Promise.all([
     sel<Tindakan>(`masalah_tindakan?masalah_id=eq.${id}&order=urut.asc,id.asc`),
@@ -47,7 +46,7 @@ async function catatTahap(id: number, sebelum: string, oleh: string, peran: stri
   return d;
 }
 
-export async function buatMasalah(p: Patch & { judul: string; tanggal_mulai: string }, oleh: string, peran: string) {
+export async function buatMasalah(p: Patch & { judul: string; tanggal_mulai: string }, oleh: string, peran: string, P: "press" | "barel" = "press") {
   const [m] = await ins<Masalah>("masalah", [{ ...bersih(p), proses: P, status: "open", dibuat_oleh: oleh }]);
   await audit(oleh, "masalah", String(m.id), "buat", null, p);
   await log(m.id, oleh, peran, `Masalah dibuat. Status: ${tahap(m, [])}`);

@@ -9,6 +9,8 @@ export type Masalah = {
   id: number;
   proses: string;
   mesin_id: number | null;
+  /** Barrel: kakei / jiki. */
+  line?: string | null;
   judul: string;
   kategori_4m: string | null;
   prioritas: Prioritas;
@@ -76,6 +78,7 @@ export type Catatan = {
 
 /** Kolom yang boleh diubah lewat form (selain status/persetujuan). */
 export const EDITABLE = [
+  "line",
   "mesin_id", "judul", "kategori_4m", "prioritas", "tanggal_mulai", "tanggal_akhir", "downtime_jam", "dampak_pcs", "pic",
   "why1", "why2", "why3", "why4", "why5", "akar_masalah",
   "do_pelaksanaan", "do_tanggal", "do_bukti",

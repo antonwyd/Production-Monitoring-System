@@ -1,7 +1,8 @@
 import "server-only";
 import { HttpError } from "../auth";
 import { audit, del, sel, upd, ups } from "../db/supa";
-import { daysOfMonth, hariLine, kalender, LINES, qtyOf, rekapType, ringkasLine, type Harian, type HasilRow, type Kal, type Line, type PlanType, type Setting, type TypeRow } from "./logic";
+import { daysOfMonth, hariLine, type MasalahRingkas, kalender, LINES, qtyOf, rekapType, ringkasLine, type Harian, type HasilRow, type Kal, type Line, type PlanType, type Setting, type TypeRow } from "./logic";
+import type { LossHari } from "../press/data";
 
 const rangeOf = (bulan: string) => {
   const d = daysOfMonth(bulan);
@@ -15,8 +16,14 @@ export const kalOverride = (bulan: string) => sel<Kal>(`barel_kalender?${rangeOf
 export const hasilBulan = (bulan: string) => sel<HasilRow>(`barel_hasil?${rangeOf(bulan)}&select=tanggal,line,type_id,mc_reg,mc_ot,qty_per_mc&limit=5000`);
 export const harianBulan = (bulan: string) => sel<Harian>(`barel_harian?${rangeOf(bulan)}&select=*`);
 
+/** PDCA Barrel yang menyentuh bulan ini (ringkas, untuk status hari). */
+export const masalahBulan = (bulan: string) => {
+  const d = daysOfMonth(bulan);
+  return sel<MasalahRingkas>(`masalah?proses=eq.barel&tanggal_mulai=lte.${d.at(-1)}&or=(tanggal_akhir.gte.${d[0]},and(tanggal_akhir.is.null,tanggal_mulai.gte.${d[0]}))&select=id,line,tanggal_mulai,tanggal_akhir,status,judul&order=id.desc`);
+};
+
 export async function dashboard(bulan: string, asOf: string) {
-  const [types, setting, plan, kal, hasil, harian] = await Promise.all([daftarType(), settingBulan(bulan), planType(bulan), kalOverride(bulan), hasilBulan(bulan), harianBulan(bulan)]);
+  const [types, setting, plan, kal, hasil, harian, masalah] = await Promise.all([daftarType(), settingBulan(bulan), planType(bulan), kalOverride(bulan), hasilBulan(bulan), harianBulan(bulan), masalahBulan(bulan)]);
   const k = kalender(bulan, kal);
   const lines = Object.fromEntries(
     LINES.map((line) => {
@@ -25,7 +32,7 @@ export async function dashboard(bulan: string, asOf: string) {
       return [line, { setting: s, hari, r: ringkasLine(s, hari, asOf) }];
     }),
   ) as Record<Line, { setting: Setting | undefined; hari: ReturnType<typeof hariLine>; r: ReturnType<typeof ringkasLine> }>;
-  return { types, kal: k, lines, harian, rekap: rekapType(types, plan, hasil, asOf), adaSetting: setting.length > 0 };
+  return { types, kal: k, lines, harian, masalah, rekap: rekapType(types, plan, hasil, asOf), adaSetting: setting.length > 0 };
 }
 
 export async function dataInput(tanggal: string) {
@@ -111,11 +118,6 @@ export async function simpanInput(tanggal: string, lines: InputLine[], oleh: str
 }
 
 /** PDCA untuk satu hari tidak target (tanpa menyentuh angka M/c). */
-export async function simpanPdca(tanggal: string, line: Line, patch: Partial<Harian>, oleh: string) {
-  const [lama] = await sel<Harian>(`barel_harian?tanggal=eq.${tanggal}&line=eq.${line}&select=*`);
-  await ups("barel_harian", [{ ...(lama ?? {}), ...patch, tanggal, line, diubah_oleh: oleh, diubah_pada: new Date().toISOString() }], "tanggal,line");
-  await audit(oleh, "barel_harian", `${tanggal}|${line}`, "ubah PDCA", lama ?? null, patch);
-}
 
 export type SimpanPlan = {
   bulan: string;
@@ -148,4 +150,16 @@ export async function tambahType(type: string, d: string, oleh: string) {
 export async function dataPlan(bulan: string) {
   const [types, setting, plan, kal] = await Promise.all([daftarType(), settingBulan(bulan), planType(bulan), kalOverride(bulan)]);
   return { types, setting, plan, kal: kalender(bulan, kal) };
+}
+
+/** Hari tidak target satu line dalam satu bulan (konteks PDCA, format sama dengan loss Press). */
+export async function lossLine(line: Line, bulan: string): Promise<LossHari[]> {
+  const d = await dashboard(bulan, daysOfMonth(bulan).at(-1)!);
+  const H = new Map(d.harian.filter((h) => h.line === line).map((h) => [h.tanggal, h]));
+  return d.lines[line].hari
+    .filter((h) => h.status === "tidak")
+    .map((h) => {
+      const x = H.get(h.tanggal);
+      return { tanggal: h.tanggal, plan: Math.round(h.execPcs), actual: Math.round(h.act), kurang: Math.max(0, Math.round(h.execPcs - h.act)), downtime_jam: null, kategori_4m: x?.kategori_4m ?? null, penyebab: x?.sebab === "Other job" ? `Other job: ${x?.other_jobs ?? ""}` : x?.masalah ?? null };
+    });
 }
