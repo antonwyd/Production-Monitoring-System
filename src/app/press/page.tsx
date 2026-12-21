@@ -1,5 +1,6 @@
 import AppShell from "@/components/AppShell";
 import { geserBulan, heatCls, Meter, n0, n1, namaBulan, nShort, Panel, pct, Pill, PressHeader, STATUS_DOT, STATUS_TEXT, Stepper } from "@/components/press/ui";
+import { McBoard, McJamChart, McPlanActualChart } from "@/components/press/McViz";
 import { daftarMasalah } from "@/lib/press/pdca";
 import { requirePageRole } from "@/lib/auth";
 import { addDays, formatDateTimeId, todayJakarta } from "@/lib/dates";
@@ -27,7 +28,8 @@ export default async function PressPage({ searchParams }: { searchParams: Promis
   const bulan = q.bulan && /^\d{4}-\d{2}$/.test(q.bulan) ? q.bulan : kemarin.slice(0, 7);
   const days = daysOfMonth(bulan);
   const sd = q.sd && /^\d{4}-\d{2}-\d{2}$/.test(q.sd) && q.sd.startsWith(bulan) ? q.sd : kemarin < days[0] ? days[0] : kemarin > days.at(-1)! ? days.at(-1)! : kemarin;
-  const [{ uploads, rows, hasil }, masalah] = await Promise.all([dashboard(bulan, sd), daftarMasalah()]);
+  const [{ uploads, rows, hasil, proses }, masalah] = await Promise.all([dashboard(bulan, sd), daftarMasalah()]);
+  const jamHari = Number(proses.jam_normal) || 8;
   const openPer = new Map<number, number>();
   for (const m of masalah) if (m.status === "open" && m.mesin_id) openPer.set(m.mesin_id, (openPer.get(m.mesin_id) ?? 0) + 1);
   const pdcaBulan = new Set(masalah.filter((m) => m.mesin_id && m.tanggal_mulai.startsWith(bulan)).map((m) => m.mesin_id));
@@ -56,7 +58,12 @@ export default async function PressPage({ searchParams }: { searchParams: Promis
   const hariCount = { on: 0, over: 0, loss: 0, belum: 0 };
   for (const r of rows) for (const h of r.hari) if (h.tanggal <= sd && h.status in hariCount) hariCount[h.status as keyof typeof hariCount]++;
   const hariTotal = hariCount.on + hariCount.over + hariCount.loss + hariCount.belum;
-  const materialKg = hasil.filter((h) => h.tanggal <= sd).reduce((a, h) => a + (h.material_kg ?? 0), 0);
+  const jamN = rows.reduce((a, r) => a + r.jamNormal, 0);
+  const jamOt = rows.reduce((a, r) => a + r.jamOt, 0);
+  const mcOt = rows.filter((r) => r.jamOt > 0).length;
+  const hariMati = rows.reduce((a, r) => a + r.hariMati, 0);
+  const matiSekarang = rows.filter((r) => r.terakhir?.mc === "mati");
+  const runningSekarang = rows.filter((r) => r.terakhir?.mc === "running");
 
   // ---- Kumulatif harian ----
   const perHari = days.map((d) => ({
@@ -197,14 +204,42 @@ export default async function PressPage({ searchParams }: { searchParams: Promis
                   <div className="text-xs text-slate-500">{T.capMc ? `${T.capMc} MC: plan melebihi std pcs/jam × 8 jam` : "Semua plan di bawah kapasitas"}</div>
                 </Panel>
                 <Panel>
-                  <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">NG material</div>
-                  <div className="mt-1 text-3xl font-semibold text-slate-900">
-                    {n1(T.ng)}
-                    <span className="ml-1 text-sm font-normal text-slate-500">kg</span>
+                  <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">Jam kerja MC s/d</div>
+                  <div className="mt-1 text-3xl font-semibold tabular-nums text-slate-900">
+                    {n1(jamN)}
+                    <span className="ml-1 text-sm font-normal text-slate-500">jam normal</span>
                   </div>
-                  <div className="text-xs text-slate-500">{materialKg ? `${pct(T.ng / materialKg)} dari ${n0(materialKg)} kg material` : "Material masuk belum diisi"}</div>
+                  <div className="text-xs text-slate-500">
+                    <b className={jamOt ? "text-amber-700" : ""}>OT {n1(jamOt)} jam</b>
+                    {mcOt > 0 && ` · ${mcOt} MC lembur`}
+                    {hariMati > 0 && <b className="text-rose-700"> · {hariMati} hari-MC mati</b>}
+                  </div>
                 </Panel>
               </div>
+            </div>
+
+            {/* ---- Kondisi MC (input terakhir) ---- */}
+            <Panel
+              title="Kondisi MC"
+              sub={`Status di input terakhir s/d ${Number(sd.slice(8))} ${namaBulan(bulan).split(" ")[0]}. Tanggal oranye = belum diinput hari itu.`}
+              right={
+                <div className="flex flex-wrap gap-2 text-xs font-semibold">
+                  <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-emerald-700 ring-1 ring-emerald-200">● {runningSekarang.length} running</span>
+                  <span className={`rounded-full px-2.5 py-1 ring-1 ${matiSekarang.length ? "bg-rose-50 text-rose-700 ring-rose-200" : "bg-slate-50 text-slate-500 ring-slate-200"}`}>● {matiSekarang.length} mati</span>
+                </div>
+              }
+            >
+              <McBoard rows={rows} sd={sd} />
+            </Panel>
+
+            {/* ---- Grafik per MC ---- */}
+            <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
+              <Panel title="Plan vs actual per MC" sub={`Kumulatif s/d ${Number(sd.slice(8))} ${namaBulan(bulan).split(" ")[0]}`}>
+                <McPlanActualChart rows={rows} />
+              </Panel>
+              <Panel title="Jam kerja per MC" sub="Jam normal + overtime dari input harian">
+                <McJamChart rows={rows} jamHari={jamHari} />
+              </Panel>
             </div>
 
             {/* ---- Baris 2: grafik + penyebab ---- */}
@@ -266,17 +301,18 @@ export default async function PressPage({ searchParams }: { searchParams: Promis
             {/* ---- Baris 3: per MC ---- */}
             <Panel title="Per mesin" sub="Diurutkan dari kekurangan terbesar" pad={false}>
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[880px] text-sm">
+                <table className="w-full min-w-[1080px] text-sm">
                   <thead>
                     <tr className="border-y border-slate-100 bg-slate-50/60 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                       <th className="py-2.5 pl-5 pr-2">Mesin</th>
-                      <th className="w-[26%] px-2">Actual vs plan s/d</th>
+                      <th className="px-2">Operator</th>
+                      <th className="w-[22%] px-2">Actual vs plan s/d</th>
                       <th className="px-2 text-right">Actual</th>
                       <th className="px-2 text-right">Plan s/d</th>
                       <th className="px-2 text-right">Selisih</th>
                       <th className="px-2 text-center">Hari On / Over / Loss</th>
                       <th className="px-2 text-right">Kapasitas/hari</th>
-                      <th className="py-2.5 pl-2 pr-5 text-right">NG kg</th>
+                      <th className="py-2.5 pl-2 pr-5 text-right">Jam normal / OT</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -300,6 +336,7 @@ export default async function PressPage({ searchParams }: { searchParams: Promis
                       ["bg-sky-100", "Over"],
                       ["bg-rose-100", "Loss"],
                       ["bg-rose-300", "Loss < 85%"],
+                      ["bg-rose-700", "M = MC mati"],
                       ["bg-amber-50 ring-1 ring-amber-200", "Belum diinput"],
                     ] as const
                   ).map(([c, l]) => (
@@ -337,10 +374,10 @@ export default async function PressPage({ searchParams }: { searchParams: Promis
                           return (
                             <td key={h.tanggal} className="p-0">
                               <div
-                                title={`${r.mesin.kode} · ${h.tanggal}\nPlan ${n0(h.plan)} · Actual ${n0(h.actual)}${p != null ? ` (${pct(p)})` : ""}${h.capIssue ? "\nPlan melebihi kapasitas" : ""}`}
-                                className={`relative grid h-7 w-8 place-items-center rounded-md tabular-nums ${heatCls(h.status, p)}`}
+                                title={`${r.mesin.kode} · ${h.tanggal}${h.mati ? " · MC MATI" : ""}\nPlan ${n0(h.plan)} · Actual ${n0(h.actual)}${p != null ? ` (${pct(p)})` : ""}${h.operator ? `\nOperator ${h.operator}` : ""}${h.jam != null ? `\nJam ${n1(h.jam)}${h.ot ? ` + OT ${n1(h.ot)}` : ""}` : ""}${h.capIssue ? "\nPlan melebihi kapasitas" : ""}`}
+                                className={`relative grid h-7 w-8 place-items-center rounded-md tabular-nums ${h.mati ? "bg-rose-700 font-bold text-white" : heatCls(h.status, p)}`}
                               >
-                                {p != null ? Math.round(p * 100) : h.status === "belum" ? "·" : ""}
+                                {h.mati ? "M" : p != null ? Math.round(p * 100) : h.status === "belum" ? "·" : ""}
                                 {h.capIssue && <span className="absolute right-0.5 top-0.5 h-1.5 w-1.5 rounded-full bg-purple-500" />}
                               </div>
                             </td>
@@ -369,7 +406,7 @@ function McRow({ r, open, perluPdca, bulan }: { r: RingkasMc; open: number; perl
           <span className="font-semibold">{r.mesin.kode}</span> <span className="text-xs">{r.mesin.jenis ?? ""}</span>
           <div className="text-xs">{r.type || "-"}</div>
         </td>
-        <td className="px-2 text-xs" colSpan={7}>
+        <td className="px-2 text-xs" colSpan={8}>
           Tidak ada plan bulan ini
         </td>
       </tr>
@@ -400,6 +437,16 @@ function McRow({ r, open, perluPdca, bulan }: { r: RingkasMc; open: number; perl
         )}
       </td>
       <td className="px-2">
+        <div className="font-medium text-slate-800">{r.operator ?? <span className="text-slate-300">-</span>}</div>
+        {r.terakhir && (
+          <span className={`mt-0.5 inline-flex items-center gap-1 text-[11px] font-semibold ${r.terakhir.mc === "mati" ? "text-rose-700" : "text-emerald-700"}`}>
+            <span className={`h-1.5 w-1.5 rounded-full ${r.terakhir.mc === "mati" ? "bg-rose-600" : "bg-emerald-500"}`} />
+            {r.terakhir.mc === "mati" ? "Mati" : "Running"}
+            {r.hariMati > 0 && <span className="font-normal text-slate-500">· {r.hariMati}× mati</span>}
+          </span>
+        )}
+      </td>
+      <td className="px-2">
         <div className="flex items-center gap-3">
           <div className="flex-1">
             <Meter ratio={r.ach} s={r.status} />
@@ -424,7 +471,10 @@ function McRow({ r, open, perluPdca, bulan }: { r: RingkasMc; open: number; perl
         {r.capacityHari == null ? <span className="text-xs text-amber-700">std belum diisi</span> : n0(r.capacityHari)}
         {r.hariCap > 0 && <div className="text-[11px] font-medium text-purple-700">{r.hariCap} hari lewat kapasitas</div>}
       </td>
-      <td className="py-3 pl-2 pr-5 text-right tabular-nums text-slate-600">{n1(r.ngKg)}</td>
+      <td className="py-3 pl-2 pr-5 text-right tabular-nums text-slate-600">
+        <b className="text-slate-900">{n1(r.jamNormal)}</b>
+        <span className={r.jamOt ? "font-semibold text-amber-700" : "text-slate-300"}> / {n1(r.jamOt)}</span>
+      </td>
     </tr>
   );
 }

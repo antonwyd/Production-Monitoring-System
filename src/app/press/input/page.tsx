@@ -17,8 +17,8 @@ export default async function PressInputPage({ searchParams }: { searchParams: P
   const d = supaReady() ? await dataInput(tanggal) : null;
   return (
     <AppShell session={session} active="press-input">
-      <div className="mx-auto max-w-[1440px] px-4 pb-6 pt-6 lg:px-8">
-        <PressHeader active="input" canInput title="Input Hasil Harian" sub="Diisi leader Press setiap hari: barang jadi (pcs), material masuk (kg), dan jam jalan. Penyebab wajib bila tidak tepat 100%.">
+      <div className="w-full px-4 pb-6 pt-6 lg:px-6">
+        <PressHeader active="input" canInput title="Input Hasil Harian" sub="Diisi leader Press setiap hari per MC: type, operator, status MC (running / mati), qty, jam kerja normal dan overtime. Penyebab wajib bila MC mati atau tidak tepat plan.">
           <Stepper label={namaTanggal(tanggal)} prev={`/press/input?tanggal=${addDays(tanggal, -1)}`} next={tanggal < today ? `/press/input?tanggal=${addDays(tanggal, 1)}` : null} />
           {tanggal !== today && (
             <a href="/press/input" className="text-sm font-medium text-brand-600 hover:underline">

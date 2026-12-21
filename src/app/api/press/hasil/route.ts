@@ -5,7 +5,6 @@ import { isValidDate } from "@/lib/dates";
 import { simpanHasil } from "@/lib/press/data";
 import { KATEGORI_4M } from "@/lib/press/logic";
 
-const num = z.number().finite().min(0).nullable();
 const Body = z.object({
   tanggal: z.string(),
   rows: z
@@ -15,8 +14,10 @@ const Body = z.object({
         type: z.string().max(40).nullable(),
         plan: z.number().min(0),
         pcs_ok: z.number().int().min(0),
-        material_kg: num,
         jam_jalan: z.number().min(0).max(24).nullable(),
+        jam_ot: z.number().min(0).max(24).nullable(),
+        operator: z.string().max(60).nullable(),
+        mc_status: z.enum(["running", "mati"]),
         penyebab: z.string().max(500).nullable(),
         kategori_4m: z.enum(KATEGORI_4M).nullable(),
         catatan: z.string().max(500).nullable(),
@@ -30,11 +31,11 @@ export async function POST(req: Request) {
     const s = await requireApiRole(["leader", "admin"]);
     const b = Body.parse(await readJson(req));
     if (!isValidDate(b.tanggal)) throw new HttpError(400, "Tanggal tidak valid.");
-    const kurang = b.rows.filter((r) => r.pcs_ok !== r.plan && !(r.plan === 0 && r.pcs_ok === 0) && !r.penyebab?.trim());
-    if (kurang.length) throw new HttpError(422, `Penyebab wajib diisi untuk MC yang hasilnya tidak sama dengan plan (${kurang.length} MC).`);
+    const kurang = b.rows.filter((r) => (r.mc_status === "mati" || (r.pcs_ok !== r.plan && !(r.plan === 0 && r.pcs_ok === 0))) && !r.penyebab?.trim());
+    if (kurang.length) throw new HttpError(422, `Penyebab wajib diisi untuk MC mati atau yang hasilnya tidak sama dengan plan (${kurang.length} MC).`);
     const n = await simpanHasil(
       b.tanggal,
-      b.rows.map(({ plan: _p, ...r }) => ({ ...r, penyebab: r.penyebab?.trim() || null, catatan: r.catatan?.trim() || null })),
+      b.rows.map(({ plan: _p, ...r }) => ({ ...r, penyebab: r.penyebab?.trim() || null, catatan: r.catatan?.trim() || null, operator: r.operator?.trim() || null })),
       s.name,
     );
     return Response.json({ ok: true, saved: n });

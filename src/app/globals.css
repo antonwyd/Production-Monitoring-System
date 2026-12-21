@@ -140,3 +140,11 @@ html:not([data-lang="ja"]) .lang-id, html[data-lang="ja"] .lang-ja { background:
 .lang-light { border-color: #cbd5e1; }
 .lang-light .lang-id, .lang-light .lang-ja { color: #475569; }
 html:not([data-lang="ja"]) .lang-light .lang-id, html[data-lang="ja"] .lang-light .lang-ja { color: #fff; }
+
+/* Press: MC mati berkedip pelan supaya langsung terlihat di papan kondisi MC. */
+@keyframes mc-mati {
+  0%, 100% { box-shadow: 0 0 0 1px rgb(225 29 72 / 0.55), 0 0 0 0 rgb(225 29 72 / 0.25); }
+  50% { box-shadow: 0 0 0 1px rgb(225 29 72 / 0.9), 0 0 0 5px rgb(225 29 72 / 0); }
+}
+.mc-mati { animation: mc-mati 1.8s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .mc-mati { animation: none; } }

@@ -12,7 +12,7 @@ export async function prosesPress(): Promise<Proses> {
   return p ?? { kode: P, nama: "Press", jam_normal: 8 };
 }
 
-export const daftarMesin = () => sel<Mesin>(`mesin?proses=eq.${P}&order=kode&select=id,kode,jenis,type_utama,std_pcs_jam,berat_pcs_gram,aktif`);
+export const daftarMesin = () => sel<Mesin>(`mesin?proses=eq.${P}&order=kode&select=id,kode,jenis,type_utama,std_pcs_jam,berat_pcs_gram,aktif,operator`);
 
 export const daftarUpload = (bulan: string) =>
   sel<Upload>(`plan_upload?proses=eq.${P}&bulan=eq.${bulan}&order=revisi.asc&select=id,bulan,revisi,alasan,nama_file,diunggah_oleh,diunggah_pada`);
@@ -30,7 +30,7 @@ async function planCells(uploadId: number): Promise<PlanCell[]> {
 export async function hasilBulan(bulan: string): Promise<Hasil[]> {
   const days = daysOfMonth(bulan);
   return sel<Hasil>(
-    `hasil_harian?proses=eq.${P}&tanggal=gte.${days[0]}&tanggal=lte.${days.at(-1)}&select=mesin_id,tanggal,type,pcs_ok,material_kg,jam_jalan,penyebab,kategori_4m,catatan,diinput_oleh&limit=5000`,
+    `hasil_harian?proses=eq.${P}&tanggal=gte.${days[0]}&tanggal=lte.${days.at(-1)}&select=mesin_id,tanggal,type,pcs_ok,material_kg,jam_jalan,jam_ot,operator,mc_status,penyebab,kategori_4m,catatan,diinput_oleh&limit=5000`,
   );
 }
 
@@ -88,10 +88,10 @@ export async function dataPlan(bulan: string) {
   return { jam: Number(proses.jam_normal) || 8, mesin: mesin.filter((m) => m.aktif), uploads, cells };
 }
 
-export type InputHasil = { mesin_id: number; type: string | null; pcs_ok: number; material_kg: number | null; jam_jalan: number | null; penyebab: string | null; kategori_4m: string | null; catatan: string | null };
+export type InputHasil = { mesin_id: number; type: string | null; pcs_ok: number; jam_jalan: number | null; jam_ot: number | null; operator: string | null; mc_status: "running" | "mati"; penyebab: string | null; kategori_4m: string | null; catatan: string | null };
 
 export async function simpanHasil(tanggal: string, rows: InputHasil[], oleh: string) {
-  const lama = await sel<Hasil & { id: number }>(`hasil_harian?proses=eq.${P}&tanggal=eq.${tanggal}&select=id,mesin_id,pcs_ok,material_kg,jam_jalan,penyebab,kategori_4m,catatan,type,tanggal,diinput_oleh`);
+  const lama = await sel<Hasil & { id: number }>(`hasil_harian?proses=eq.${P}&tanggal=eq.${tanggal}&select=id,mesin_id,pcs_ok,material_kg,jam_jalan,jam_ot,operator,mc_status,penyebab,kategori_4m,catatan,type,tanggal,diinput_oleh`);
   const byMc = new Map(lama.map((h) => [h.mesin_id, h]));
   const now = new Date().toISOString();
   const data = rows.map((r) => {
@@ -112,7 +112,7 @@ export async function simpanHasil(tanggal: string, rows: InputHasil[], oleh: str
   return data.length;
 }
 
-export async function simpanMesin(id: number, patch: Partial<Pick<Mesin, "jenis" | "type_utama" | "std_pcs_jam" | "berat_pcs_gram" | "aktif">>, oleh: string) {
+export async function simpanMesin(id: number, patch: Partial<Pick<Mesin, "jenis" | "type_utama" | "std_pcs_jam" | "berat_pcs_gram" | "aktif" | "operator">>, oleh: string) {
   const [lama] = await sel<Mesin>(`mesin?id=eq.${id}`);
   const [baru] = await upd<Mesin>(`mesin?id=eq.${id}`, { ...patch, diubah_oleh: oleh, diubah_pada: new Date().toISOString() });
   await audit(oleh, "mesin", String(id), "ubah master", lama, patch);
@@ -131,7 +131,7 @@ export async function dataInput(tanggal: string) {
   const [mesin, uploads, hasil] = await Promise.all([
     daftarMesin(),
     daftarUpload(bulan),
-    sel<Hasil>(`hasil_harian?proses=eq.${P}&tanggal=eq.${tanggal}&select=mesin_id,tanggal,type,pcs_ok,material_kg,jam_jalan,penyebab,kategori_4m,catatan,diinput_oleh`),
+    sel<Hasil>(`hasil_harian?proses=eq.${P}&tanggal=eq.${tanggal}&select=mesin_id,tanggal,type,pcs_ok,material_kg,jam_jalan,jam_ot,operator,mc_status,penyebab,kategori_4m,catatan,diinput_oleh`),
   ]);
   const exec = uploads.at(-1);
   const plan = exec ? await sel<PlanCell>(`plan_harian?upload_id=eq.${exec.id}&tanggal=eq.${tanggal}&select=mesin_id,tanggal,qty,type`) : [];
