@@ -2,7 +2,7 @@ import { z } from "zod";
 import { handle, readJson } from "@/lib/api";
 import { HttpError, requireApiRole } from "@/lib/auth";
 import { isValidDate } from "@/lib/dates";
-import { simpanHasil } from "@/lib/press/data";
+import { simpanHasil, simpanKirim } from "@/lib/press/data";
 import { KATEGORI_4M } from "@/lib/press/logic";
 
 const Body = z.object({
@@ -24,6 +24,8 @@ const Body = z.object({
       }),
     )
     .max(100),
+  /** Out to Barrel per MC hari itu (qty 0 = hapus). */
+  kirim: z.array(z.object({ mesin_id: z.number().int(), type: z.string().max(40).nullable(), qty: z.number().int().min(0).max(100_000_000) })).max(100).default([]),
 });
 
 export async function POST(req: Request) {
@@ -38,6 +40,7 @@ export async function POST(req: Request) {
       b.rows.map(({ plan: _p, ...r }) => ({ ...r, penyebab: r.penyebab?.trim() || null, catatan: r.catatan?.trim() || null, operator: r.operator?.trim() || null })),
       s.name,
     );
-    return Response.json({ ok: true, saved: n });
+    const k = b.kirim.length ? await simpanKirim(b.tanggal, b.kirim, s.name) : 0;
+    return Response.json({ ok: true, saved: n, kirim: k });
   });
 }

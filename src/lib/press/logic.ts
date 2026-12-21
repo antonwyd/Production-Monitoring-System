@@ -44,7 +44,7 @@ export function ngKg(materialKg: number | null | undefined, pcsOk: number, berat
   return Math.max(0, materialKg - (pcsOk * beratGram) / 1000);
 }
 
-export type Mesin = { id: number; kode: string; jenis: string | null; type_utama: string | null; std_pcs_jam: number | null; berat_pcs_gram: number | null; aktif: boolean; operator?: string | null };
+export type Mesin = { id: number; kode: string; jenis: string | null; type_utama: string | null; std_pcs_jam: number | null; berat_pcs_gram: number | null; aktif: boolean; operator?: string | null; jam_plan_hari?: number | null };
 export type McStatus = "running" | "mati";
 export type Hasil = {
   mesin_id: number;

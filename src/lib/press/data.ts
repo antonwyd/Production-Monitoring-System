@@ -1,7 +1,8 @@
 import "server-only";
-import { audit, ins, sel, upd, ups } from "../db/supa";
+import { audit, del, ins, sel, upd, ups } from "../db/supa";
 import { daysOfMonth, ringkas, type Hasil, type Mesin, type PlanCell } from "./logic";
 import type { ParsedPlan } from "./planXlsx";
+import { basisTerawal, stokBulanan, stokSebelum, type HasilPcs, type Kirim, type StokAwal } from "./stok";
 
 const P = "press";
 type Proses = { kode: string; nama: string; jam_normal: number };
@@ -12,7 +13,7 @@ export async function prosesPress(): Promise<Proses> {
   return p ?? { kode: P, nama: "Press", jam_normal: 8 };
 }
 
-export const daftarMesin = () => sel<Mesin>(`mesin?proses=eq.${P}&order=kode&select=id,kode,jenis,type_utama,std_pcs_jam,berat_pcs_gram,aktif,operator`);
+export const daftarMesin = () => sel<Mesin>(`mesin?proses=eq.${P}&order=kode&select=id,kode,jenis,type_utama,std_pcs_jam,berat_pcs_gram,aktif,operator,jam_plan_hari`);
 
 export const daftarUpload = (bulan: string) =>
   sel<Upload>(`plan_upload?proses=eq.${P}&bulan=eq.${bulan}&order=revisi.asc&select=id,bulan,revisi,alasan,nama_file,diunggah_oleh,diunggah_pada`);
@@ -112,7 +113,7 @@ export async function simpanHasil(tanggal: string, rows: InputHasil[], oleh: str
   return data.length;
 }
 
-export async function simpanMesin(id: number, patch: Partial<Pick<Mesin, "jenis" | "type_utama" | "std_pcs_jam" | "berat_pcs_gram" | "aktif" | "operator">>, oleh: string) {
+export async function simpanMesin(id: number, patch: Partial<Pick<Mesin, "jenis" | "type_utama" | "std_pcs_jam" | "berat_pcs_gram" | "aktif" | "operator" | "jam_plan_hari">>, oleh: string) {
   const [lama] = await sel<Mesin>(`mesin?id=eq.${id}`);
   const [baru] = await upd<Mesin>(`mesin?id=eq.${id}`, { ...patch, diubah_oleh: oleh, diubah_pada: new Date().toISOString() });
   await audit(oleh, "mesin", String(id), "ubah master", lama, patch);
@@ -134,8 +135,10 @@ export async function dataInput(tanggal: string) {
     sel<Hasil>(`hasil_harian?proses=eq.${P}&tanggal=eq.${tanggal}&select=mesin_id,tanggal,type,pcs_ok,material_kg,jam_jalan,jam_ot,operator,mc_status,penyebab,kategori_4m,catatan,diinput_oleh`),
   ]);
   const exec = uploads.at(-1);
-  const plan = exec ? await sel<PlanCell>(`plan_harian?upload_id=eq.${exec.id}&tanggal=eq.${tanggal}&select=mesin_id,tanggal,qty,type`) : [];
-  return { mesin: mesin.filter((m) => m.aktif), plan, hasil, revisi: exec?.revisi ?? null };
+  const [plan, st] = await Promise.all([exec ? sel<PlanCell>(`plan_harian?upload_id=eq.${exec.id}&tanggal=eq.${tanggal}&select=mesin_id,tanggal,qty,type`) : Promise.resolve([] as PlanCell[]), stokPress(bulan, tanggal)]);
+  /** Stok tiap MC sebelum hari ini + kirim ke Barrel hari ini. */
+  const stok = st.rows.map((r) => ({ mesin_id: r.mesin.id, sebelum: stokSebelum(r, tanggal), kirim: r.hari.find((h) => h.tanggal === tanggal)?.kirim ?? 0 }));
+  return { mesin: mesin.filter((m) => m.aktif), plan, hasil, revisi: exec?.revisi ?? null, stok };
 }
 
 /** Downtime hari itu = jam normal - jam MC jalan (kalau jam jalan diisi). */
@@ -153,4 +156,64 @@ export async function lossMesin(mesinId: number, bulan: string): Promise<LossHar
   return r.hari
     .filter((h) => h.status === "loss" && h.actual != null)
     .map((h) => ({ tanggal: h.tanggal, plan: h.plan, actual: h.actual!, kurang: h.plan - h.actual!, downtime_jam: dt(jam, H.get(h.tanggal)?.jam_jalan), kategori_4m: H.get(h.tanggal)?.kategori_4m ?? null, penyebab: H.get(h.tanggal)?.penyebab ?? null }));
+}
+
+/* ---------------- Stok & kirim ke Barrel (Excel Control Daily Production Press) ---------------- */
+
+async function semua<T>(path: string): Promise<T[]> {
+  const out: T[] = [];
+  for (let off = 0; ; off += 1000) {
+    const part = await sel<T>(`${path}&limit=1000&offset=${off}`);
+    out.push(...part);
+    if (part.length < 1000) return out;
+  }
+}
+
+async function planExec(bulan: string): Promise<{ plan: PlanCell[]; revisi: number | null }> {
+  const uploads = await daftarUpload(bulan);
+  const exec = uploads.at(-1);
+  return { plan: exec ? await planCells(exec.id) : [], revisi: exec?.revisi ?? null };
+}
+
+/** Tabel stok per MC (First Stock, Plan, Result, Out to Barrel, Last Stock, Running Time). */
+export async function stokPress(bulan: string, asOf: string) {
+  const days = daysOfMonth(bulan);
+  const awal = await sel<StokAwal>(`press_stok_awal?bulan=lte.${bulan}&select=bulan,mesin_id,type,qty`);
+  const dari = `${basisTerawal(bulan, awal)}-01`;
+  const sampai = days.at(-1)!;
+  const [mesin, { plan, revisi }, hasil, kirim] = await Promise.all([
+    daftarMesin(),
+    planExec(bulan),
+    semua<HasilPcs>(`hasil_harian?proses=eq.${P}&tanggal=gte.${dari}&tanggal=lte.${sampai}&select=mesin_id,tanggal,pcs_ok,jam_jalan,jam_ot,type&order=tanggal`),
+    semua<Kirim>(`press_kirim?tanggal=gte.${dari}&tanggal=lte.${sampai}&select=tanggal,mesin_id,type,qty,tujuan,catatan,diinput_oleh&order=tanggal`),
+  ]);
+  const rows = stokBulanan(bulan, asOf, mesin, plan, awal, hasil, kirim);
+  return { rows, revisi, kirimBulan: kirim.filter((k) => k.tanggal.startsWith(bulan)), adaOpname: awal.some((a) => a.bulan === bulan) };
+}
+
+/** Simpan Out to Barrel satu tanggal (qty 0 = hapus). */
+export async function simpanKirim(tanggal: string, rows: { mesin_id: number; type: string | null; qty: number }[], oleh: string) {
+  const lama = await sel<Kirim>(`press_kirim?tanggal=eq.${tanggal}&select=tanggal,mesin_id,type,qty`);
+  const L = new Map(lama.map((k) => [k.mesin_id, k]));
+  const isi = rows.filter((r) => r.qty > 0);
+  const hapus = rows.filter((r) => r.qty <= 0 && L.has(r.mesin_id));
+  const berubah = isi.filter((r) => Number(L.get(r.mesin_id)?.qty ?? 0) !== r.qty || (L.get(r.mesin_id)?.type ?? null) !== r.type);
+  if (berubah.length) await ups("press_kirim", berubah.map((r) => ({ tanggal, mesin_id: r.mesin_id, type: r.type, qty: Math.round(r.qty), tujuan: "Barrel", diinput_oleh: oleh, diinput_pada: new Date().toISOString() })), "tanggal,mesin_id");
+  for (const r of hapus) await del(`press_kirim?tanggal=eq.${tanggal}&mesin_id=eq.${r.mesin_id}`);
+  for (const r of [...berubah, ...hapus]) {
+    const a = L.get(r.mesin_id);
+    if (a) await audit(oleh, "press_kirim", `${tanggal}|${r.mesin_id}`, r.qty > 0 ? "ubah kirim ke Barrel" : "hapus kirim ke Barrel", a, r);
+  }
+  return berubah.length + hapus.length;
+}
+
+/** Stok awal bulan (stock opname). qty null = hapus (kembali ikut stok akhir bulan lalu). */
+export async function simpanStokAwal(bulan: string, rows: { mesin_id: number; type: string | null; qty: number | null }[], oleh: string) {
+  const lama = await sel<StokAwal>(`press_stok_awal?bulan=eq.${bulan}&select=bulan,mesin_id,type,qty`);
+  const L = new Map(lama.map((a) => [a.mesin_id, a]));
+  const isi = rows.filter((r) => r.qty != null && r.qty >= 0);
+  if (isi.length) await ups("press_stok_awal", isi.map((r) => ({ bulan, mesin_id: r.mesin_id, type: r.type, qty: Math.round(r.qty!), diinput_oleh: oleh, diinput_pada: new Date().toISOString() })), "bulan,mesin_id");
+  for (const r of rows.filter((r) => r.qty == null && L.has(r.mesin_id))) await del(`press_stok_awal?bulan=eq.${bulan}&mesin_id=eq.${r.mesin_id}`);
+  await audit(oleh, "press_stok_awal", bulan, "stok awal (opname)", lama, rows);
+  return rows.length;
 }

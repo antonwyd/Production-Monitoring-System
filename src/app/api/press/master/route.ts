@@ -14,6 +14,7 @@ const Body = z.union([
     std_pcs_jam: z.number().min(0).nullable(),
     berat_pcs_gram: z.number().min(0).nullable().optional(),
     operator: z.string().max(60).nullable().optional(),
+    jam_plan_hari: z.number().min(0).max(24).nullable().optional(),
     aktif: z.boolean(),
   }),
 ]);

@@ -6,7 +6,8 @@ import { daftarMasalah } from "@/lib/press/pdca";
 import { requirePageRole } from "@/lib/auth";
 import { addDays, formatDateTimeId, todayJakarta } from "@/lib/dates";
 import { supaReady } from "@/lib/db/supa";
-import { dashboard } from "@/lib/press/data";
+import { dashboard, stokPress } from "@/lib/press/data";
+import { perType } from "@/lib/press/stok";
 import { daysOfMonth, KATEGORI_4M, STATUS_LABEL, type RingkasMc } from "@/lib/press/logic";
 
 export const metadata = { title: "Press: Plan vs Actual · PPCIMS" };
@@ -27,7 +28,9 @@ export default async function PressPage({ searchParams }: { searchParams: Promis
   const bulan = q.bulan && /^\d{4}-\d{2}$/.test(q.bulan) ? q.bulan : kemarin.slice(0, 7);
   const days = daysOfMonth(bulan);
   const sd = q.sd && /^\d{4}-\d{2}-\d{2}$/.test(q.sd) && q.sd.startsWith(bulan) ? q.sd : kemarin < days[0] ? days[0] : kemarin > days.at(-1)! ? days.at(-1)! : kemarin;
-  const [{ uploads, rows, hasil, proses }, masalah] = await Promise.all([dashboard(bulan, sd), daftarMasalah()]);
+  const [{ uploads, rows, hasil, proses }, masalah, stok] = await Promise.all([dashboard(bulan, sd), daftarMasalah(), stokPress(bulan, sd)]);
+  const stokT = stok.rows.reduce((a, r) => ({ awal: a.awal + r.awal, result: a.result + r.result, kirim: a.kirim + r.kirim, akhir: a.akhir + r.akhir }), { awal: 0, result: 0, kirim: 0, akhir: 0 });
+  const stokType = perType(stok.rows);
   const jamHari = Number(proses.jam_normal) || 8;
   const openPer = new Map<number, number>();
   for (const m of masalah) if (m.status === "open" && m.mesin_id) openPer.set(m.mesin_id, (openPer.get(m.mesin_id) ?? 0) + 1);
@@ -216,6 +219,51 @@ export default async function PressPage({ searchParams }: { searchParams: Promis
                 </Panel>
               </div>
             </div>
+
+            {/* ---- Stok & kirim ke Barrel (Excel Control Daily Production) ---- */}
+            <Panel
+              title="Stok & kirim ke Barrel"
+              sub="Last stock = first stock + result − out to Barrel"
+              right={
+                <a href={`/press/stok?bulan=${bulan}`} className="text-sm font-medium text-brand-600 hover:underline">
+                  Lihat detail per MC →
+                </a>
+              }
+            >
+              <div className="grid grid-cols-1 gap-5 lg:grid-cols-[auto_1fr] lg:items-center">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-2 tabular-nums">
+                  {[
+                    { t: "Stok awal", v: stokT.awal, c: "text-slate-700" },
+                    { op: "+" },
+                    { t: "Result", v: stokT.result, c: "text-emerald-700" },
+                    { op: "−" },
+                    { t: "Kirim ke Barrel", v: stokT.kirim, c: "text-violet-700" },
+                    { op: "=" },
+                    { t: "Stok akhir", v: stokT.akhir, c: stokT.akhir < 0 ? "text-rose-600" : "text-slate-900", big: true },
+                  ].map((x, i) =>
+                    "op" in x ? (
+                      <span key={i} className="text-xl font-light text-slate-300">
+                        {x.op}
+                      </span>
+                    ) : (
+                      <div key={i} className={x.big ? "rounded-xl bg-slate-900 px-4 py-2 text-white" : ""}>
+                        <div className={`text-[11px] font-medium ${x.big ? "text-slate-300" : "text-slate-500"}`}>{x.t}</div>
+                        <div className={`font-semibold ${x.big ? "text-2xl text-white" : `text-xl ${x.c}`}`}>{n0(x.v ?? 0)}</div>
+                      </div>
+                    ),
+                  )}
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {stokType.map((t) => (
+                    <div key={t.type} className="min-w-[120px] flex-1 rounded-xl bg-slate-50 px-3 py-2 ring-1 ring-slate-200/70">
+                      <div className="text-xs font-semibold text-slate-700">{t.type}</div>
+                      <div className={`text-base font-semibold tabular-nums ${t.akhir < 0 ? "text-rose-600" : "text-slate-900"}`}>{n0(t.akhir)}</div>
+                      <div className="text-[11px] text-violet-700">{t.kirim ? `kirim ${nShort(t.kirim)}` : "belum kirim"}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </Panel>
 
             {/* ---- Kondisi MC (input terakhir) ---- */}
             <Panel

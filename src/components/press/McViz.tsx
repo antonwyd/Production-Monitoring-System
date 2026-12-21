@@ -127,7 +127,7 @@ export function McPlanActualChart({ rows }: { rows: RingkasMc[] }) {
 
 /** Grafik jam kerja MC per mesin: normal + overtime, dibanding jam tersedia (hari plan × jam normal). */
 export function McJamChart({ rows, jamHari }: { rows: RingkasMc[]; jamHari: number }) {
-  const data = rows.map((r) => ({ r, tersedia: r.hari.filter((h) => h.plan > 0 && h.actual != null).length * jamHari })).filter((x) => x.r.jamNormal + x.r.jamOt > 0 || x.tersedia > 0);
+  const data = rows.map((r) => ({ r, tersedia: r.hari.filter((h) => h.plan > 0 && h.actual != null).length * Number(r.mesin.jam_plan_hari ?? jamHari) })).filter((x) => x.r.jamNormal + x.r.jamOt > 0 || x.tersedia > 0);
   const max = Math.max(1, ...data.map((x) => Math.max(x.tersedia, x.r.jamNormal + x.r.jamOt)));
   if (!data.length) return <p className="py-6 text-center text-sm text-slate-400">Jam kerja belum diisi.</p>;
   return (
@@ -156,7 +156,7 @@ export function McJamChart({ rows, jamHari }: { rows: RingkasMc[]; jamHari: numb
           <span className="h-2 w-5 rounded bg-amber-400" /> Overtime
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-3 w-0.5 bg-slate-700" /> Jam tersedia (hari ada plan × {jamHari} jam)
+          <span className="h-3 w-0.5 bg-slate-700" /> Jam tersedia (hari ada plan × running time standar MC, default {jamHari} jam)
         </span>
       </div>
     </div>

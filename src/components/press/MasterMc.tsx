@@ -3,7 +3,7 @@ import { useState } from "react";
 import type { Mesin } from "@/lib/press/logic";
 import { n0 } from "./ui";
 
-type R = { id: number; kode: string; jenis: string; type_utama: string; std: string; operator: string; aktif: boolean; dirty: boolean };
+type R = { id: number; kode: string; jenis: string; type_utama: string; std: string; jamPlan: string; operator: string; aktif: boolean; dirty: boolean };
 const toNum = (s: string) => {
   const t = s.replace(/\./g, "").replace(",", ".").trim();
   return t === "" ? null : Number(t);
@@ -12,7 +12,7 @@ const JENIS = ["SD", "J", "KT"];
 
 export default function MasterMc({ mesin, jam }: { mesin: Mesin[]; jam: number }) {
   const [rows, setRows] = useState<R[]>(
-    mesin.map((m) => ({ id: m.id, kode: m.kode, jenis: m.jenis ?? "", type_utama: m.type_utama ?? "", std: m.std_pcs_jam != null ? n0(m.std_pcs_jam) : "", operator: m.operator ?? "", aktif: m.aktif, dirty: false })),
+    mesin.map((m) => ({ id: m.id, kode: m.kode, jenis: m.jenis ?? "", type_utama: m.type_utama ?? "", std: m.std_pcs_jam != null ? n0(m.std_pcs_jam) : "", jamPlan: m.jam_plan_hari != null ? String(m.jam_plan_hari).replace(".", ",") : "", operator: m.operator ?? "", aktif: m.aktif, dirty: false })),
   );
   const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
   const [baru, setBaru] = useState("");
@@ -30,7 +30,7 @@ export default function MasterMc({ mesin, jam }: { mesin: Mesin[]; jam: number }
     setBusy(true);
     try {
       const d = rows.filter((r) => r.dirty);
-      for (const r of d) await post({ id: r.id, jenis: r.jenis || null, type_utama: r.type_utama || null, std_pcs_jam: toNum(r.std), operator: r.operator.trim() || null, aktif: r.aktif });
+      for (const r of d) await post({ id: r.id, jenis: r.jenis || null, type_utama: r.type_utama || null, std_pcs_jam: toNum(r.std), jam_plan_hari: r.jamPlan.trim() ? Number(r.jamPlan.replace(",", ".")) || null : null, operator: r.operator.trim() || null, aktif: r.aktif });
       setRows((rs) => rs.map((r) => ({ ...r, dirty: false })));
       setMsg({ ok: true, t: `Tersimpan ${d.length} MC.` });
     } catch (e) {
@@ -42,7 +42,7 @@ export default function MasterMc({ mesin, jam }: { mesin: Mesin[]; jam: number }
   async function tambah() {
     try {
       const j = await post({ tambah: baru });
-      setRows((rs) => [...rs, { id: j.mesin.id, kode: j.mesin.kode, jenis: "", type_utama: "", std: "", operator: "", aktif: true, dirty: false }]);
+      setRows((rs) => [...rs, { id: j.mesin.id, kode: j.mesin.kode, jenis: "", type_utama: "", std: "", jamPlan: "", operator: "", aktif: true, dirty: false }]);
       setBaru("");
       setMsg({ ok: true, t: `${j.mesin.kode} ditambahkan.` });
     } catch (e) {
@@ -64,6 +64,7 @@ export default function MasterMc({ mesin, jam }: { mesin: Mesin[]; jam: number }
               <th className="px-2">Type utama</th>
               <th className="w-[140px] px-2 text-right">Std pcs/jam</th>
               <th className="px-2 text-right">Kapasitas/hari</th>
+              <th className="w-[120px] px-2 text-right" title="Running time standar per hari kerja (seperti Excel)">Running time/hari</th>
               <th className="w-[170px] px-2">Operator tetap</th>
               <th className="py-2.5 pl-2 pr-5 text-center">Aktif</th>
             </tr>
@@ -92,6 +93,12 @@ export default function MasterMc({ mesin, jam }: { mesin: Mesin[]; jam: number }
                     <input inputMode="numeric" className={`${cell} text-right tabular-nums ${!std && r.aktif ? "border-amber-300 bg-amber-50" : ""}`} value={r.std} onChange={(e) => set(i, { std: e.target.value.replace(/[^\d]/g, "") ? Number(e.target.value.replace(/[^\d]/g, "")).toLocaleString("id-ID") : "" })} />
                   </td>
                   <td className="px-2 text-right tabular-nums text-slate-500">{std ? n0(std * jam) : "-"}</td>
+                  <td className="px-2">
+                    <div className="flex items-center gap-1">
+                      <input inputMode="decimal" className={`${cell} text-right tabular-nums`} placeholder={String(jam)} value={r.jamPlan} onChange={(e) => set(i, { jamPlan: e.target.value.replace(/[^\d.,]/g, "") })} />
+                      <span className="text-xs text-slate-400">jam</span>
+                    </div>
+                  </td>
                   <td className="px-2">
                     <input className={cell} placeholder="Nama operator" value={r.operator} onChange={(e) => set(i, { operator: e.target.value })} />
                   </td>
