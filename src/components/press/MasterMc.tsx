@@ -10,7 +10,7 @@ const toNum = (s: string) => {
 };
 const JENIS = ["SD", "J", "KT"];
 
-export default function MasterMc({ mesin, jam }: { mesin: Mesin[]; jam: number }) {
+export default function MasterMc({ mesin, jam, operatorPress = [] }: { mesin: Mesin[]; jam: number; operatorPress?: string[] }) {
   const [rows, setRows] = useState<R[]>(
     mesin.map((m) => ({ id: m.id, kode: m.kode, jenis: m.jenis ?? "", type_utama: m.type_utama ?? "", std: m.std_pcs_jam != null ? n0(m.std_pcs_jam) : "", jamPlan: m.jam_plan_hari != null ? String(m.jam_plan_hari).replace(".", ",") : "", operator: m.operator ?? "", aktif: m.aktif, dirty: false })),
   );
@@ -100,7 +100,14 @@ export default function MasterMc({ mesin, jam }: { mesin: Mesin[]; jam: number }
                     </div>
                   </td>
                   <td className="px-2">
-                    <input className={cell} placeholder="Nama operator" value={r.operator} onChange={(e) => set(i, { operator: e.target.value })} />
+                    <select className={cell} value={r.operator} onChange={(e) => set(i, { operator: e.target.value })}>
+                      <option value="">Pilih operator</option>
+                      {[...new Set([...operatorPress, r.operator].filter(Boolean))].map((o) => (
+                        <option key={o} value={o}>
+                          {o}
+                        </option>
+                      ))}
+                    </select>
                   </td>
                   <td className="py-2 pl-2 pr-5 text-center">
                     <button

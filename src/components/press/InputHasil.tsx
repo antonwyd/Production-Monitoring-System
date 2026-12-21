@@ -35,7 +35,7 @@ const jamWib = (iso: string | null) => (iso ? new Date(iso).toLocaleTimeString("
  * Input hasil harian Press: pilih MC di kiri, isi di kanan, simpan per MC.
  * Bisa edit dan hapus data MC yang sudah tersimpan.
  */
-export default function InputHasil({ tanggal, mesin, plan, hasil, stok = [] }: { tanggal: string; mesin: Mesin[]; plan: PlanCell[]; hasil: Hasil[]; revisi: number | null; stok?: Stok[] }) {
+export default function InputHasil({ tanggal, mesin, plan, hasil, stok = [], operatorPress = [] }: { tanggal: string; mesin: Mesin[]; plan: PlanCell[]; hasil: Hasil[]; revisi: number | null; stok?: Stok[]; operatorPress?: string[] }) {
   const init = useMemo<Row[]>(
     () =>
       mesin.map((m) => {
@@ -63,7 +63,7 @@ export default function InputHasil({ tanggal, mesin, plan, hasil, stok = [] }: {
       }),
     [mesin, plan, hasil, stok],
   );
-  const operators = useMemo(() => [...new Set([...mesin.map((m) => m.operator), ...hasil.map((h) => h.operator)].filter((x): x is string => !!x?.trim()))].sort(), [mesin, hasil]);
+  const operators = useMemo(() => [...new Set([...operatorPress, ...mesin.map((m) => m.operator), ...hasil.map((h) => h.operator)].filter((x): x is string => !!x?.trim()))].sort((a, b) => a.localeCompare(b, "id")), [operatorPress, mesin, hasil]);
 
   const [rows, setRows] = useState(init);
   /** Snapshot terakhir yang tersimpan per MC (untuk tanda "berubah" dan tombol Batal). */
@@ -238,12 +238,6 @@ export default function InputHasil({ tanggal, mesin, plan, hasil, stok = [] }: {
 
   return (
     <div>
-      <datalist id="press-operator">
-        {operators.map((o) => (
-          <option key={o} value={o} />
-        ))}
-      </datalist>
-
       {/* Progres hari ini */}
       <div className="card mb-4 flex flex-wrap items-center gap-x-8 gap-y-3 p-4 md:p-5">
         <div className="min-w-[220px] flex-1">
@@ -419,7 +413,14 @@ export default function InputHasil({ tanggal, mesin, plan, hasil, stok = [] }: {
               <Langkah no={2} judul="Operator dan type">
                 <div className="grid gap-3 sm:grid-cols-2">
                   <Field label="Operator">
-                    <input list="press-operator" className="input" placeholder="Nama operator" value={r.operator} onChange={(e) => set(sel, { operator: e.target.value })} />
+                    <select className="input" value={r.operator} onChange={(e) => set(sel, { operator: e.target.value })}>
+                      <option value="">Pilih operator</option>
+                      {[...new Set([...operators, r.operator].filter(Boolean))].map((o) => (
+                        <option key={o} value={o}>
+                          {o}
+                        </option>
+                      ))}
+                    </select>
                   </Field>
                   <Field label="Type yang diproduksi">
                     <input className="input" placeholder="mis. 6203-J" value={r.type} onChange={(e) => set(sel, { type: e.target.value })} />
