@@ -1,5 +1,6 @@
 import AppShell from "@/components/AppShell";
 import { BarelHeader } from "@/components/barel/ui";
+import GrafikBarel from "@/components/barel/GrafikBarel";
 import { geserBulan, n0, namaBulan, pct, Stepper } from "@/components/press/ui";
 import { requirePageRole } from "@/lib/auth";
 import { addDays, todayJakarta } from "@/lib/dates";
@@ -208,6 +209,12 @@ export default async function BarelPage({ searchParams }: { searchParams: Promis
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
             {LINES.map((L) => (
               <LineCard key={L} L={L} r={d.lines[L].r} hari={d.lines[L].hari} sd={sd} />
+            ))}
+          </div>
+
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+            {LINES.map((L) => (
+              <GrafikBarel key={L} L={L} hari={d.lines[L].hari} sd={sd} />
             ))}
           </div>
 
