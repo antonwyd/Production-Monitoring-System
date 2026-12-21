@@ -215,7 +215,7 @@ export default function InputHasil({ tanggal, mesin, plan, hasil }: { tanggal: s
       </div>
 
       {/* HP */}
-      <div className="grid gap-3 lg:hidden">
+      <div className="grid grid-cols-1 gap-3 lg:hidden">
         {tampil.map(({ r, i, a, st, wajib, ng }) => (
           <div key={r.mesin.id} className="relative overflow-hidden rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70">
             <span className={`absolute inset-y-0 left-0 w-1 ${STATUS_DOT[st]}`} />

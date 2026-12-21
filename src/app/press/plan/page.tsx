@@ -19,7 +19,7 @@ export default async function PressPlanPage({ searchParams }: { searchParams: Pr
   const uploads = d?.uploads ?? [];
   const exec = uploads.at(-1);
   return (
-    <AppShell session={session} active="press">
+    <AppShell session={session} active="press-plan">
       <div className="mx-auto max-w-[1600px] px-4 pb-6 pt-6 lg:px-8">
         <PressHeader
           active="plan"

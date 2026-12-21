@@ -22,7 +22,7 @@ export default async function PdcaPage({ searchParams }: { searchParams: Promise
   const canEdit = session.role === "leader" || session.role === "admin";
   if (!supaReady())
     return (
-      <AppShell session={session} active="press">
+      <AppShell session={session} active="press-pdca">
         <div className="p-6">Database produksi belum disambungkan.</div>
       </AppShell>
     );
@@ -91,7 +91,7 @@ export default async function PdcaPage({ searchParams }: { searchParams: Promise
   const href = (k: string, v: string) => `/press/pdca?${new URLSearchParams({ ...Object.fromEntries(Object.entries(q).filter(([, x]) => x)), [k]: v }).toString()}`;
 
   return (
-    <AppShell session={session} active="press">
+    <AppShell session={session} active="press-pdca">
       <div className="mx-auto max-w-[1440px] px-4 pb-16 pt-6 lg:px-8">
         <PressHeader active="pdca" canInput={canEdit} title="Masalah & PDCA" sub="Masalah penyebab loss / downtime dianalisa dengan 5 Why sampai root cause, lalu diperbaiki dengan Plan–Do–Check–Act sampai Closed.">
           {canEdit && (

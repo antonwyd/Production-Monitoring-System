@@ -72,7 +72,7 @@ export default function PdcaBarel({ items, canEdit }: { items: PdcaItem[]; canEd
   const lbl = "mb-1 block text-xs font-semibold text-slate-600";
 
   return (
-    <div className="grid gap-4">
+    <div className="grid grid-cols-1 gap-4">
       <div className="flex flex-wrap gap-2">
         {(["semua", "belum", "open", "close"] as const).map((k) => (
           <button key={k} type="button" onClick={() => setFilter(k)} className={`rounded-full px-3 py-1.5 text-sm ring-1 ${filter === k ? "bg-slate-900 text-white ring-slate-900" : "bg-white text-slate-700 ring-slate-200"}`}>

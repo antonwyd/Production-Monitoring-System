@@ -154,7 +154,7 @@ export default function PdcaWorkspace(props: {
   const histori = cat.filter((c) => c.jenis !== "arahan");
 
   return (
-    <div className="grid gap-5">
+    <div className="grid grid-cols-1 gap-5">
       {/* Ringkasan masalah */}
       <section className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70 sm:p-5">
         <div className="flex flex-wrap items-start gap-3">
@@ -275,7 +275,7 @@ export default function PdcaWorkspace(props: {
             {step === "why" && (
               <>
                 <p className="text-sm text-slate-600">Tanyakan <b>“kenapa?”</b> berulang-ulang. Setiap jawaban menjadi pertanyaan berikutnya, sampai ketemu penyebab yang bisa diperbaiki.</p>
-                <ol className="grid gap-3">
+                <ol className="grid grid-cols-1 gap-3">
                   {WHYS.map((k, i) => {
                     const prev = i === 0 ? f.judul : (f[WHYS[i - 1]] as string | null);
                     return (
@@ -592,7 +592,7 @@ function PlanStep({ m, tin, ro, hak, busy, today, kurangPlan, kurangSebelum, aks
     <>
       <p className="text-sm text-slate-600">Satu masalah boleh punya beberapa tindakan. Setiap tindakan wajib punya PIC dan target selesai.</p>
       {tin.length === 0 && <Note tone="slate">Belum ada action plan. Tambahkan di bawah.</Note>}
-      <ol className="grid gap-3">
+      <ol className="grid grid-cols-1 gap-3">
         {tin.map((t, i) => (
           <TindakanRow key={t.id} no={i + 1} t={t} ro={ro} today={today} bolehHapus={!approved} onSave={(d) => simpanRow(t.id, d)} onHapus={() => aksi({ aksi: "tindakan_hapus", tid: t.id })} />
         ))}
@@ -784,7 +784,7 @@ function CloseStep({ m, gab, tin, hak, busy, aksi }: { m?: Masalah; gab: Masalah
   const syarat = syaratTutup(gab, tin);
   if (m?.status === "close")
     return (
-      <div className="grid gap-3">
+      <div className="grid grid-cols-1 gap-3">
         <Note tone="emerald">
           ✓ Masalah <b>Closed</b>. Disetujui oleh <b>{m.ditutup_oleh}</b>
           {m.ditutup_pada ? ` pada ${waktu(m.ditutup_pada)}` : ""}.
@@ -800,7 +800,7 @@ function CloseStep({ m, gab, tin, hak, busy, aksi }: { m?: Masalah; gab: Masalah
       </div>
     );
   return (
-    <div className="grid gap-3">
+    <div className="grid grid-cols-1 gap-3">
       <div className={lbl}>Syarat Close</div>
       <ul className="grid gap-1.5 text-sm">
         {(

@@ -27,7 +27,7 @@ export default async function BarelPlanPage({ searchParams }: { searchParams: Pr
     }
   }
   return (
-    <AppShell session={session} active="barel">
+    <AppShell session={session} active="barel-plan">
       <div className="mx-auto max-w-[1240px] px-4 pb-6 pt-6 lg:px-8">
         <BarelHeader active="plan" canInput={session.role !== "ppic"} canPlan title="Plan & Master" sub="Pengganti sheet MASTER: plan bulanan, plan M/c per hari, jam normal, hari libur, dan QTY per M/c tiap type.">
           <Stepper label={namaBulan(bulan)} prev={`/barel/plan?bulan=${geserBulan(bulan, -1)}`} next={`/barel/plan?bulan=${geserBulan(bulan, 1)}`} />

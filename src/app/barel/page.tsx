@@ -98,9 +98,9 @@ export default async function BarelPage({ searchParams }: { searchParams: Promis
           )}
         </BarelHeader>
 
-        <div className="grid gap-5">
+        <div className="grid grid-cols-1 gap-5">
           {/* Ringkas: hari terakhir + yang perlu ditindaklanjuti */}
-          <div className="grid gap-3 lg:grid-cols-12">
+          <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
             <div className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-2xl bg-slate-900 px-5 py-4 text-white lg:col-span-8">
               <div className="text-xs font-semibold uppercase tracking-wider text-white/60">Hari terakhir</div>
               {lastDay.map(({ L, h }) => (
@@ -136,7 +136,7 @@ export default async function BarelPage({ searchParams }: { searchParams: Promis
           </div>
 
           {/* A. performance */}
-          <div className="grid gap-5 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
             <KpiCard title="Total Barrel" act={T.act} plan={T.execSd} planBulan={T.planBulan} jam={`${n1(T.jamPlan)} / ${n1(T.jamAct)} jam`} ot={T.jamOt} otPcs={T.actOt} big />
             {LINES.map((L) => {
               const r = d.lines[L].r;
@@ -145,7 +145,7 @@ export default async function BarelPage({ searchParams }: { searchParams: Promis
           </div>
 
           {/* B. trend */}
-          <div className="grid gap-5 lg:grid-cols-12">
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
             <Panel className="lg:col-span-7" title="Achievement harian vs plan" sub="Per hari kerja. Garis = 100%. Hijau ≥ 100%, kuning 90–99%, merah < 90%.">
               <DailyBars lines={d.lines} days={days} sd={sd} />
             </Panel>
@@ -155,7 +155,7 @@ export default async function BarelPage({ searchParams }: { searchParams: Promis
           </div>
 
           {/* C. PDCA + type di bawah plan */}
-          <div className="grid gap-5 lg:grid-cols-12">
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
             <Panel
               className="lg:col-span-5"
               title="Hari tidak capai target"

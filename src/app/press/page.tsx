@@ -229,7 +229,7 @@ export default async function PressPage({ searchParams }: { searchParams: Promis
                 <CumChart cum={cum} perHari={perHari} />
               </Panel>
               <Panel className="lg:col-span-4" title="Penyebab loss (4M)" sub={lostTotal ? `${n0(lostTotal)} pcs hilang dari plan` : "Belum ada loss"}>
-                <div className="grid gap-3">
+                <div className="grid grid-cols-1 gap-3">
                   {m4.map((x) => (
                     <div key={x.k}>
                       <div className="flex justify-between text-sm">

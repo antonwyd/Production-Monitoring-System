@@ -120,7 +120,7 @@ export default function PlanBarel({
     <div className="grid gap-5 pb-24">
       {dariBulan && <div className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-200">Bulan ini belum ada plan. Angka di bawah disalin dari {dariBulan}; periksa lalu klik Simpan.</div>}
 
-      <div className="grid gap-5 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         {LINES.map((L) => {
           const plan = val(s[L].plan_pcs) ?? 0;
           const selisih = plan - totPlanType(L);
@@ -129,7 +129,7 @@ export default function PlanBarel({
               <div className="text-sm font-semibold text-slate-900">{LINE_LABEL[L]}</div>
               <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3">
                 {F.map((f) => (
-                  <label key={f.k} className="grid gap-1">
+                  <label key={f.k} className="grid grid-cols-1 gap-1">
                     <span className={lbl}>{f.l}</span>
                     <input inputMode="decimal" className={inp} value={s[L][f.k]} onChange={(e) => setS((x) => ({ ...x, [L]: { ...x[L], [f.k]: f.dig ? fmtDigits(e.target.value) : dec(e.target.value) } }))} />
                   </label>

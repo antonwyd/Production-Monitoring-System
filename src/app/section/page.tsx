@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import AppShell from "@/components/AppShell";
+import HomeTopBar from "@/components/HomeTopBar";
 import { QA_HOME_BY_ROLE, requirePageRole, type Session } from "@/lib/auth";
 import { REPORT_HOME } from "@/lib/features";
 import { supaReady } from "@/lib/db/supa";
@@ -135,7 +135,8 @@ export default async function SectionPage() {
   const sdLabel = new Date(`${sd}T12:00:00+07:00`).toLocaleDateString("id-ID", { weekday: "short", day: "numeric", month: "short", timeZone: "Asia/Jakarta" });
 
   return (
-    <AppShell session={session} active="section">
+    <div className="min-h-screen anim-page">
+      <HomeTopBar name={session.name} role={{ operator: "Operator", leader: "Leader", manager: "Manajemen", admin: "Admin", ppic: "PPIC" }[r]} />
       <div className="mx-auto max-w-[1240px] px-4 pb-12 pt-5 lg:px-8 lg:pt-7">
         {/* Hero */}
         <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-white via-white to-brand-50 ring-1 ring-slate-200">
@@ -282,6 +283,6 @@ export default async function SectionPage() {
           </section>
         </div>
       </div>
-    </AppShell>
+    </div>
   );
 }

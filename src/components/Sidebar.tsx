@@ -38,7 +38,18 @@ function Icon({ name }: { name: string }) {
 
 export const SB_KEY = "qa:sidebar";
 
-export default function Sidebar({ groups, active, user }: { groups: NavGroup[]; active: string; user: { name: string; role: string } }) {
+type Bottom = { key: string; href: string; label: string; icon: string } | null;
+const BOTTOM: Record<string, { items: Bottom[]; plus: string }> = {
+  qa: { items: [{ key: "hari-ini", href: "/hari-ini", label: "Home", icon: "dash" }, { key: "production-report", href: REPORT_HOME, label: "Report", icon: "report" }, null, { key: "report:ng-type", href: "/reports/ng-type", label: "Kualitas", icon: "quality" }], plus: "/" },
+  barel: { items: [{ key: "section", href: "/section", label: "Modul", icon: "grid" }, { key: "barel", href: "/barel", label: "Dashboard", icon: "dash" }, null, { key: "barel-pdca", href: "/barel/pdca", label: "PDCA", icon: "check" }], plus: "/barel/input" },
+  press: { items: [{ key: "section", href: "/section", label: "Modul", icon: "grid" }, { key: "press", href: "/press", label: "Dashboard", icon: "dash" }, null, { key: "press-pdca", href: "/press/pdca", label: "PDCA", icon: "check" }], plus: "/press/input" },
+};
+
+export default function Sidebar({ groups, active, user, section = "qa", sectionLabel = "QA" }: { groups: NavGroup[]; active: string; user: { name: string; role: string }; section?: string; sectionLabel?: string }) {
+  const hasModul = groups.some((g) => g.items.some((it) => it.key === "section"));
+  const base = BOTTOM[section] ?? BOTTOM.qa;
+  const bolehInput = section === "qa" || groups.some((g) => g.items.some((it) => it.key === `${section}-input`));
+  const bottom = bolehInput ? base : { ...base, items: base.items.map((it) => it ?? { key: `${section}-plan`, href: `/${section}/plan`, label: "Plan", icon: "today" }) };
   const [open, setOpen] = useState(false);
   const [mini, setMini] = useState(false);
   useEffect(() => {
@@ -120,8 +131,9 @@ export default function Sidebar({ groups, active, user }: { groups: NavGroup[]; 
   );
 
   const brand = (
-    <Link href="/hari-ini" className="sb-brand relative flex items-center px-5 pb-5 pt-6">
+    <Link href={hasModul ? "/section" : "/hari-ini"} className="sb-brand relative flex flex-col items-start gap-3 px-5 pb-4 pt-6" title="Kembali ke Pilih Modul">
       <img src="/logo-tki-dark.png" alt="PT. Takai Seiki Indonesia" className="h-auto w-full max-w-[11.5rem]" />
+      <span className="sb-hide rounded-md bg-white/10 px-2.5 py-1 text-xs font-semibold uppercase tracking-wider text-white ring-1 ring-white/15">Modul {sectionLabel}</span>
     </Link>
   );
 
@@ -157,24 +169,19 @@ export default function Sidebar({ groups, active, user }: { groups: NavGroup[]; 
           </svg>
         </button>
         <img src="/logo-tki.png" alt="PT. Takai Seiki Indonesia" className="h-7 w-auto" />
-        <span className="font-bold tracking-tight">QA Production</span>
+        <span className="font-bold tracking-tight">{section === "qa" ? "QA Production" : sectionLabel}</span>
         <LangSwitch className="lang-light ml-auto" />
       </header>
       {/* HP: menu bawah */}
       <nav className="no-print fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 items-end border-t border-slate-200 bg-white/95 px-2 pb-[calc(6px+env(safe-area-inset-bottom))] pt-1.5 backdrop-blur lg:hidden">
-        {[
-          { key: "hari-ini", href: "/hari-ini", label: "Home", icon: "dash" },
-          { key: "production-report", href: REPORT_HOME, label: "Report", icon: "report" },
-          null,
-          { key: "report:ng-type", href: "/reports/ng-type", label: "Kualitas", icon: "quality" },
-        ].map((it, i) =>
+        {bottom.items.map((it, i) =>
           it ? (
             <Link key={it.key} href={it.href} className={`flex flex-col items-center gap-0.5 py-1 text-[11px] font-medium transition-colors ${it.key === active ? "text-brand-600" : "text-slate-500"}`}>
               <Icon name={it.icon} />
               {it.label}
             </Link>
           ) : (
-            <a key={i} href="/" aria-label="Form member" className="-mt-6 flex flex-col items-center gap-0.5 text-[11px] font-medium text-slate-500">
+            <a key={i} href={bottom.plus} aria-label="Input" className="-mt-6 flex flex-col items-center gap-0.5 text-[11px] font-medium text-slate-500">
               <span className="flex h-12 w-12 items-center justify-center rounded-full bg-brand-600 text-white shadow-lg shadow-brand-600/40 transition active:scale-95">
                 <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round">
                   <path d="M12 5v14M5 12h14" />
