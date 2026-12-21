@@ -25,7 +25,7 @@ export default async function PdcaDetail({ params, searchParams }: { params: Pro
   const hak = hakDari(session.role);
   return (
     <AppShell session={session} active="press-pdca">
-      <div className="mx-auto max-w-[1440px] px-4 pb-10 pt-6 lg:px-8">
+      <div className="w-full px-4 pb-10 pt-6 lg:px-6">
         <PressHeader active="pdca" canInput={hak.edit} title={`Masalah #${d.m.id}`} sub={<a href="/press/pdca" className="font-medium text-brand-600 hover:underline">← Kembali ke daftar masalah</a>} />
         <PdcaWorkspace masalah={d.m} tindakan={d.tindakan} catatan={d.catatan} mesin={mesin.map((x) => ({ id: x.id, kode: x.kode }))} loss={loss} hak={hak} today={todayJakarta()} stepAwal={step} />
       </div>

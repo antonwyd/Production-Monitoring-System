@@ -174,9 +174,9 @@ export function ringkasLine(s: Setting | undefined, hari: HariLine[], asOf: stri
 }
 export type RingkasLine = ReturnType<typeof ringkasLine>;
 
-/** Rekap per type: plan bulanan vs actual s/d tanggal, per line. */
+/** Rekap per type: actual s/d tanggal per line (normal + lembur). Plan per type tidak dipakai lagi (plan Barrel = plan M/c harian). */
 export function rekapType(types: TypeRow[], plan: PlanType[], hasil: HasilRow[], asOf: string) {
-  const out = types.map((t) => ({ t, plan: { kakei: 0, jiki: 0 }, act: { kakei: 0, jiki: 0 }, mc: { kakei: 0, jiki: 0 } }));
+  const out = types.map((t) => ({ t, plan: { kakei: 0, jiki: 0 }, act: { kakei: 0, jiki: 0 }, reg: { kakei: 0, jiki: 0 }, ot: { kakei: 0, jiki: 0 }, mc: { kakei: 0, jiki: 0 } }));
   const byId = new Map(out.map((o) => [o.t.id, o]));
   for (const p of plan) {
     const o = byId.get(p.type_id);
@@ -187,6 +187,8 @@ export function rekapType(types: TypeRow[], plan: PlanType[], hasil: HasilRow[],
     const o = byId.get(h.type_id);
     if (!o) continue;
     o.act[h.line] += (nz(h.mc_reg) + nz(h.mc_ot)) * nz(h.qty_per_mc);
+    o.reg[h.line] += nz(h.mc_reg) * nz(h.qty_per_mc);
+    o.ot[h.line] += nz(h.mc_ot) * nz(h.qty_per_mc);
     o.mc[h.line] += nz(h.mc_reg) + nz(h.mc_ot);
   }
   return out;

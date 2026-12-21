@@ -57,7 +57,6 @@ export default function PlanBarel({
 
   const isKerja = (h: Hari) => (k[h.tanggal] === "Default" ? (dow(h.tanggal) === 0 || dow(h.tanggal) === 6 ? false : true) : k[h.tanggal] === "Kerja");
   const hk = kal.filter(isKerja).length;
-  const totPlanType = (L: Line) => types.reduce((a, ty) => a + (val(L === "kakei" ? t[ty.id].pk : t[ty.id].pj) ?? 0), 0);
 
   async function simpan() {
     setMsg(null);
@@ -73,9 +72,8 @@ export default function PlanBarel({
           mc_per_jam: val(s[L].mc_per_jam),
           jam_normal: val(s[L].jam_normal),
         })),
-        planType: types.flatMap((ty) =>
-          LINES.map((L) => ({ line: L, type_id: ty.id, plan_pcs: val(L === "kakei" ? t[ty.id].pk : t[ty.id].pj) ?? 0 })),
-        ),
+        // Plan Barrel = plan M/c harian dari plan bulanan; tidak ada plan per type.
+        planType: [],
         qty: types
           .filter((ty) => {
             const x = t[ty.id];
@@ -123,7 +121,6 @@ export default function PlanBarel({
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         {LINES.map((L) => {
           const plan = val(s[L].plan_pcs) ?? 0;
-          const selisih = plan - totPlanType(L);
           return (
             <section key={L} className="card p-5">
               <div className="text-sm font-semibold text-slate-900">{LINE_LABEL[L]}</div>
@@ -141,12 +138,12 @@ export default function PlanBarel({
                   <dd className="font-semibold tabular-nums">{hk}</dd>
                 </div>
                 <div>
-                  <dt className={lbl}>Plan harian</dt>
+                  <dt className={lbl}>Plan pcs harian</dt>
                   <dd className="font-semibold tabular-nums">{n0(hk ? plan / hk : 0)}</dd>
                 </div>
                 <div>
-                  <dt className={lbl}>Selisih vs plan per type</dt>
-                  <dd className={`font-semibold tabular-nums ${Math.abs(selisih) > 0.5 ? "text-amber-700" : "text-emerald-700"}`}>{n0(selisih)}</dd>
+                  <dt className={lbl}>Plan M/c harian</dt>
+                  <dd className="font-semibold tabular-nums">{n0(val(s[L].plan_mc_hari) ?? 0)}</dd>
                 </div>
               </dl>
             </section>
@@ -186,7 +183,7 @@ export default function PlanBarel({
       <section className="card overflow-hidden">
         <div className="flex flex-wrap items-end justify-between gap-3 px-5 pt-4">
           <div>
-            <div className="text-sm font-semibold text-slate-900">Daftar type, QTY per M/c dan plan per type</div>
+            <div className="text-sm font-semibold text-slate-900">Daftar part & QTY per M/c</div>
             <p className="mt-0.5 text-xs text-slate-500">QTY per M/c dipakai untuk menghitung actual pcs. Baris merah = QTY belum diisi untuk line itu.</p>
           </div>
           <div className="flex items-center gap-2">
@@ -201,15 +198,13 @@ export default function PlanBarel({
           </div>
         </div>
         <div className="mt-3 overflow-x-auto">
-          <table className="w-full min-w-[760px] text-sm">
+          <table className="w-full min-w-[520px] text-sm">
             <thead>
               <tr className="border-y border-slate-100 bg-slate-50/60 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                 <th className="py-2 pl-5 pr-2">Type</th>
                 <th className="px-2">D</th>
                 <th className="px-2 text-right">QTY/M/c Kakei</th>
                 <th className="px-2 text-right">QTY/M/c Jiki</th>
-                <th className="px-2 text-right">Plan Kakei (pcs)</th>
-                <th className="px-2 text-right">Plan Jiki (pcs)</th>
                 <th className="py-2 pl-2 pr-5 text-center">Aktif</th>
               </tr>
             </thead>
@@ -221,7 +216,7 @@ export default function PlanBarel({
                   <tr key={ty.id} className={`border-b border-slate-50 ${x.aktif ? "" : "opacity-50"}`}>
                     <td className="whitespace-nowrap py-1.5 pl-5 pr-2 font-medium text-slate-800">{ty.type}</td>
                     <td className="px-2 text-slate-500">{ty.d}</td>
-                    {(["qk", "qj", "pk", "pj"] as const).map((f) => (
+                    {(["qk", "qj"] as const).map((f) => (
                       <td key={f} className="px-2 py-1">
                         <input inputMode="numeric" className={`${inp} ${(f === "qk" || f === "qj") && !x[f] ? "border-rose-200 bg-rose-50/60" : ""}`} value={x[f]} onChange={(e) => set({ [f]: fmtDigits(e.target.value) })} />
                       </td>
@@ -232,21 +227,13 @@ export default function PlanBarel({
                   </tr>
                 );
               })}
-              <tr className="bg-slate-50/60 font-semibold">
-                <td className="py-2 pl-5" colSpan={4}>
-                  Total plan per type
-                </td>
-                <td className="px-2 text-right tabular-nums">{n0(totPlanType("kakei"))}</td>
-                <td className="px-2 text-right tabular-nums">{n0(totPlanType("jiki"))}</td>
-                <td />
-              </tr>
             </tbody>
           </table>
         </div>
       </section>
 
       <div className="fixed inset-x-0 bottom-16 z-30 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur lg:bottom-0 lg:left-[var(--sb-w)]">
-        <div className="mx-auto flex max-w-[1240px] items-center gap-3">
+        <div className="flex w-full items-center gap-3">
           <div className="min-w-0 flex-1 text-sm">{msg ? <span className={msg.ok ? "text-emerald-700" : "text-rose-700"}>{msg.t}</span> : <span className="text-slate-500">Perubahan plan tercatat di riwayat (siapa dan kapan).</span>}</div>
           <button type="button" disabled={busy || !berubah} onClick={simpan} className="btn-primary min-w-[120px] disabled:opacity-50">
             {busy ? "Menyimpan…" : berubah ? "Simpan" : "Tersimpan"}

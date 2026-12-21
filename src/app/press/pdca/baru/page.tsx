@@ -43,7 +43,7 @@ export default async function PdcaBaru({ searchParams }: { searchParams: Promise
 
   return (
     <AppShell session={session} active="press-pdca">
-      <div className="mx-auto max-w-[1440px] px-4 pb-10 pt-6 lg:px-8">
+      <div className="w-full px-4 pb-10 pt-6 lg:px-6">
         <PressHeader active="pdca" canInput title="Masalah baru" sub={<><a href="/press/pdca" className="font-medium text-brand-600 hover:underline">← Kembali ke daftar masalah</a>{mc ? ` · Data loss ${mc.kode} ${namaBulan(bulan)} sudah diisikan dari input harian, silakan periksa.` : ""}</>} />
         <PdcaWorkspace mesin={mesin.map((x) => ({ id: x.id, kode: x.kode }))} loss={loss} awal={awal} hak={{ edit: true, setujuiPlan: false, close: false, catatan: false, arahan: false, admin: session.role === "admin" }} today={today} />
       </div>

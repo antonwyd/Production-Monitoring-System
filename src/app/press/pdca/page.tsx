@@ -92,7 +92,7 @@ export default async function PdcaPage({ searchParams }: { searchParams: Promise
 
   return (
     <AppShell session={session} active="press-pdca">
-      <div className="mx-auto max-w-[1440px] px-4 pb-16 pt-6 lg:px-8">
+      <div className="w-full px-4 pb-16 pt-6 lg:px-6">
         <PressHeader active="pdca" canInput={canEdit} title="Masalah & PDCA" sub="Masalah penyebab loss / downtime dianalisa dengan 5 Why sampai root cause, lalu diperbaiki dengan Plan–Do–Check–Act sampai Closed.">
           {canEdit && (
             <a href="/press/pdca/baru" className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-brand-600 px-4 text-sm font-semibold text-white shadow-sm hover:bg-brand-700">

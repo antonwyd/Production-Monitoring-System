@@ -97,7 +97,7 @@ export default async function PressPage({ searchParams }: { searchParams: Promis
 
   return (
     <AppShell session={session} active="press">
-      <div className="mx-auto max-w-[1440px] px-4 pb-16 pt-6 lg:px-8">
+      <div className="w-full px-4 pb-16 pt-6 lg:px-6">
         <PressHeader active="dash" canInput={canInput} title="Plan vs Actual" sub="Hasil produksi Press dibanding Execution Plan PPIC. On Target = tepat 100%.">
           <Stepper label={namaBulan(bulan)} prev={`/press?bulan=${geserBulan(bulan, -1)}`} next={bulanDepan <= todayJakarta().slice(0, 7) ? `/press?bulan=${bulanDepan}` : null} />
           <Pill>Data s/d {Number(sd.slice(8))} {namaBulan(bulan).split(" ")[0]}</Pill>

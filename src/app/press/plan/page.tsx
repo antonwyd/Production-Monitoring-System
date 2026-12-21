@@ -20,7 +20,7 @@ export default async function PressPlanPage({ searchParams }: { searchParams: Pr
   const exec = uploads.at(-1);
   return (
     <AppShell session={session} active="press-plan">
-      <div className="mx-auto max-w-[1600px] px-4 pb-6 pt-6 lg:px-8">
+      <div className="w-full px-4 pb-6 pt-6 lg:px-6">
         <PressHeader
           active="plan"
           canInput={session.role === "leader" || session.role === "admin"}
