@@ -1,6 +1,7 @@
 import { CountUp } from "@/components/Motion";
 import type { RingkasMc } from "@/lib/press/logic";
 import type { StokMc } from "@/lib/press/stok";
+import McGrafik from "./McGrafik";
 import { n0, pct } from "./ui";
 
 /* ------------------------------------------------------------------ */
@@ -91,7 +92,7 @@ function Grid({ max }: { max: number }) {
   );
 }
 
-export type Harian = { d: string; plan: number; act: number | null };
+export type Harian = { d: string; plan: number; act: number | null; mati?: boolean; ket?: string | null };
 
 /** Result harian semua MC: batang hijau = capai plan, merah = kurang; garis hitam = plan hari itu. */
 export function GrafikHarian({ data }: { data: Harian[] }) {
@@ -111,8 +112,16 @@ export function GrafikHarian({ data }: { data: Harian[] }) {
         const ok = x.act != null && x.act >= x.plan;
         return (
           <g key={x.d}>
-            <title>{`${Number(x.d.slice(8))}/${Number(x.d.slice(5, 7))} · plan ${n0(x.plan)} · result ${x.act == null ? "-" : n0(x.act)}${x.act != null && x.plan ? ` (${pct(x.act / x.plan)})` : ""}`}</title>
+            <title>{`${Number(x.d.slice(8))}/${Number(x.d.slice(5, 7))} · plan ${n0(x.plan)} · result ${x.act == null ? "-" : n0(x.act)}${x.act != null && x.plan ? ` (${pct(x.act / x.plan)})` : ""}${x.mati ? " · MC MATI" : ""}${x.ket ? ` · ${x.ket}` : ""}`}</title>
             {libur && <rect x={PL + i * bw} y={PT} width={bw} height={ih} fill="#f8fafc" />}
+            {x.mati && (
+              <>
+                <rect x={PL + i * bw} y={PT} width={bw} height={ih} fill="#fff1f2" />
+                <text x={PL + i * bw + bw / 2} y={PT + 16} textAnchor="middle" fontSize="13" fontWeight="800" fill="#e11d48">
+                  M
+                </text>
+              </>
+            )}
             {x.act == null && x.plan > 0 && <rect x={bx} y={y(x.plan)} width={w} height={y(0) - y(x.plan)} rx={3} fill="#f1f5f9" />}
             {x.act != null && x.act > 0 && <rect x={bx} y={y(x.act)} width={w} height={y(0) - y(x.act)} rx={3} fill={ok ? "#10b981" : "#f43f5e"} />}
             <text x={PL + i * bw + bw / 2} y={H - 10} textAnchor="middle" fontSize="12.5" fill={libur ? "#cbd5e1" : "#64748b"}>
@@ -127,7 +136,7 @@ export function GrafikHarian({ data }: { data: Harian[] }) {
 }
 
 /** Kumulatif: plan (putus-putus) vs result (area), dengan angka di ujung. */
-export function GrafikKumulatif({ data }: { data: Harian[] }) {
+export function GrafikKumulatif({ data, uid = "kum-fill" }: { data: Harian[]; uid?: string }) {
   const iw = W - PL - PR;
   const ih = H - PT - PB;
   let cp = 0,
@@ -150,13 +159,13 @@ export function GrafikKumulatif({ data }: { data: Harian[] }) {
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label="Kumulatif plan vs result">
       <defs>
-        <linearGradient id="kum-fill" x1="0" x2="0" y1="0" y2="1">
+        <linearGradient id={uid} x1="0" x2="0" y1="0" y2="1">
           <stop offset="0" stopColor={c} stopOpacity="0.22" />
           <stop offset="1" stopColor={c} stopOpacity="0.02" />
         </linearGradient>
       </defs>
       <Grid max={max} />
-      {act.length > 0 && <path d={`${actD} L${X(last!.i)},${Y(0)} L${X(act[0].i)},${Y(0)} Z`} fill="url(#kum-fill)" />}
+      {act.length > 0 && <path d={`${actD} L${X(last!.i)},${Y(0)} L${X(act[0].i)},${Y(0)} Z`} fill={`url(#${uid})`} />}
       <path d={planD} fill="none" stroke="#334155" strokeWidth={2} strokeDasharray="6 4" />
       {act.length > 0 && <path d={actD} fill="none" stroke={c} strokeWidth={3} strokeLinejoin="round" />}
       {last && (
@@ -232,7 +241,7 @@ export function TabelMc({ rows, stok, sd }: { rows: RingkasMc[]; stok: StokMc[];
   const th = "px-3 py-3 text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500";
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[1120px] text-sm tabular-nums">
+      <table className="w-full min-w-[1200px] text-sm tabular-nums">
         <thead>
           <tr className="border-b border-slate-200 bg-slate-50/70 text-left">
             <th className={`${th} pl-5`}>Mesin</th>
@@ -241,6 +250,7 @@ export function TabelMc({ rows, stok, sd }: { rows: RingkasMc[]; stok: StokMc[];
             <th className={`${th} w-[180px]`}>Pencapaian</th>
             <th className={th}>Harian (tgl 1 – akhir bulan)</th>
             <th className={`${th} text-right`}>Running time</th>
+            <th className={`${th} text-center`}>Grafik</th>
             <th className={`${th} text-right text-violet-700`}>Kirim Barrel</th>
             <th className={`${th} pr-5 text-right`}>Stok</th>
           </tr>
@@ -286,6 +296,9 @@ export function TabelMc({ rows, stok, sd }: { rows: RingkasMc[]; stok: StokMc[];
                 <td className="px-3 text-right">
                   <span className="font-medium text-slate-800">{n0(jam)}</span>
                   <span className="text-slate-400"> / {n0(jamPlan)} j</span>
+                </td>
+                <td className="px-3 text-center">
+                  <McGrafik kode={r.mesin.kode} type={r.type || r.mesin.type_utama || "-"} operator={r.operator} planSd={r.planSd} actualSd={r.actualSd} planBulan={r.planBulan} data={r.hari.map((h) => ({ d: h.tanggal, plan: h.plan, act: h.tanggal <= sd ? h.actual : null, mati: h.mati, ket: h.penyebab }))} />
                 </td>
                 <td className="px-3 text-right font-semibold text-violet-700">{s?.kirim ? short(s.kirim) : <span className="font-normal text-slate-300">–</span>}</td>
                 <td className={`py-3 pl-3 pr-5 text-right font-semibold ${s && s.akhir < 0 ? "text-rose-600" : "text-slate-900"}`}>{s ? short(s.akhir) : "-"}</td>
