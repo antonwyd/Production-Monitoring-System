@@ -1,6 +1,6 @@
 import AppShell from "@/components/AppShell";
 import { Bar, GrafikHarian, QtyHarianMc, GrafikKumulatif, ICO, Kpi, KpiAngka, Leg, TabelMc, type Harian } from "@/components/press/PressDash";
-import { geserBulan, n0, namaBulan, Panel, pct, Stepper } from "@/components/press/ui";
+import { PressHeader, geserBulan, n0, namaBulan, Panel, pct, Stepper } from "@/components/press/ui";
 import { daftarMasalah } from "@/lib/press/pdca";
 import { requirePageRole } from "@/lib/auth";
 import { addDays, todayJakarta } from "@/lib/dates";
@@ -59,28 +59,22 @@ export default async function PressPage({ searchParams }: { searchParams: Promis
     <AppShell session={session} active="press">
       <div className="w-full px-4 pb-16 pt-6 lg:px-8">
         {/* ---- Kepala ---- */}
-        <header className="mb-6 flex flex-wrap items-end gap-x-6 gap-y-3">
-          <div className="min-w-0">
-            <div className="text-xs font-semibold uppercase tracking-[0.16em] text-brand-600">Press · Dashboard</div>
-            <h1 className="mt-1 text-[28px] font-bold leading-tight tracking-tight text-slate-900">Produksi {namaBulan(bulan)}</h1>
-            <p className="mt-1 text-sm text-slate-500">
-              Data s/d {nTgl(sd)} · Plan {exec ? (exec.revisi === 0 ? "Original" : `revisi ${exec.revisi}`) : <b className="text-amber-700">belum diisi PPIC</b>}
-            </p>
-          </div>
-          <div className="ml-auto flex flex-wrap items-center gap-2">
-            <div className="rounded-xl bg-white p-1 shadow-sm ring-1 ring-slate-200">
+        <PressHeader
+          active="dash"
+          canInput={canInput}
+          title={`Produksi ${namaBulan(bulan)}`}
+          sub={<>Data s/d {nTgl(sd)} · Plan {exec ? (exec.revisi === 0 ? "Original" : `revisi ${exec.revisi}`) : <b className="text-amber-700">belum diisi PPIC</b>}</>}
+          actions={
+            <>
               <Stepper label={namaBulan(bulan)} prev={`/press?bulan=${geserBulan(bulan, -1)}`} next={bulanDepan <= today.slice(0, 7) ? `/press?bulan=${bulanDepan}` : null} />
-            </div>
-            <a href={`/press/stok?bulan=${bulan}`} className="h-10 rounded-xl bg-white px-4 text-sm font-semibold leading-10 text-slate-700 shadow-sm ring-1 ring-slate-200 hover:bg-slate-50">
-              Stok & kirim
-            </a>
-            {canInput && (
-              <a href="/press/input" className="btn-primary h-10 px-4 text-sm">
-                + Input hari ini
-              </a>
-            )}
-          </div>
-        </header>
+              {canInput && (
+                <a href="/press/input" className="btn-primary h-10 px-4 text-sm">
+                  + Input hasil
+                </a>
+              )}
+            </>
+          }
+        />
 
         {!exec ? (
           <Panel>

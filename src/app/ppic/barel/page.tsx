@@ -31,8 +31,7 @@ export default async function PpicBarelPage({ searchParams }: { searchParams: Pr
   return (
     <AppShell session={session} active="ppic-barel">
       <div className="w-full px-4 pb-6 pt-6 lg:px-6">
-        <PpicHeader active="barel" bulan={bulan} title="Plan Barrel" sub="Plan bulanan per line, plan M/c per hari, hari kerja/libur, dan QTY per M/c tiap type.">
-          <Stepper label={namaBulan(bulan)} prev={`/ppic/barel?bulan=${geserBulan(bulan, -1)}`} next={`/ppic/barel?bulan=${geserBulan(bulan, 1)}`} />
+        <PpicHeader actions={<Stepper label={namaBulan(bulan)} prev={`/ppic/barel?bulan=${geserBulan(bulan, -1)}`} next={`/ppic/barel?bulan=${geserBulan(bulan, 1)}`} />} active="barel" bulan={bulan} title="Plan Barrel" sub="Plan bulanan per line, plan M/c per hari, hari kerja/libur, dan QTY per M/c tiap type.">
         </PpicHeader>
         <AksesPlan canEdit={canEdit} />
         {d ? <PlanBarel key={bulan} bulan={bulan} types={d.types} setting={d.setting} plan={d.plan} kal={d.kal} dariBulan={dariBulan} readOnly={!canEdit} /> : <div className="card p-6">Database produksi belum disambungkan.</div>}

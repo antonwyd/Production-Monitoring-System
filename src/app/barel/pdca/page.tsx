@@ -69,13 +69,7 @@ export default async function BarelPdcaPage({ searchParams }: { searchParams: Pr
   return (
     <AppShell session={session} active="barel-pdca">
       <div className="w-full px-4 pb-10 pt-6 lg:px-6">
-        <BarelHeader active="pdca" canInput={canEdit} canPlan={canEdit || session.role === "ppic"} title="PDCA Barrel" sub="Setiap masalah dianalisa dengan 4M dan 5 Why sampai ada hasil, lalu di-Close oleh manager.">
-          <Stepper label={namaBulan(bulan)} prev={`/barel/pdca?bulan=${geserBulan(bulan, -1)}`} next={`/barel/pdca?bulan=${geserBulan(bulan, 1)}`} />
-          {canEdit && (
-            <a href="/barel/pdca/baru" className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-brand-600 px-4 text-sm font-semibold text-white shadow-sm hover:bg-brand-700">
-              + Input masalah
-            </a>
-          )}
+        <BarelHeader actions={<><Stepper label={namaBulan(bulan)} prev={`/barel/pdca?bulan=${geserBulan(bulan, -1)}`} next={`/barel/pdca?bulan=${geserBulan(bulan, 1)}`} />{canEdit && <a href="/barel/pdca/baru" className="btn-primary h-10 px-4 text-sm">+ Input masalah</a>}</>} active="pdca" canInput={canEdit} canPlan={canEdit || session.role === "ppic"} title="PDCA Barrel" sub="Setiap masalah dianalisa dengan 4M dan 5 Why sampai ada hasil, lalu di-Close oleh manager.">
         </BarelHeader>
 
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">

@@ -22,8 +22,7 @@ export default async function PressPlanPage({ searchParams }: { searchParams: Pr
   return (
     <AppShell session={session} active="press-plan">
       <div className="w-full px-4 pb-6 pt-6 lg:px-6">
-        <PressHeader active="plan" canInput={session.role === "leader"} title="Plan PPIC" sub="Plan produksi Press dari PPIC (hanya lihat). Plan diinput dan diubah oleh PPIC di modul PPIC.">
-          <Stepper label={namaBulan(bulan)} prev={`/press/plan?bulan=${geserBulan(bulan, -1)}`} next={`/press/plan?bulan=${geserBulan(bulan, 1)}`} />
+        <PressHeader actions={<Stepper label={namaBulan(bulan)} prev={`/press/plan?bulan=${geserBulan(bulan, -1)}`} next={`/press/plan?bulan=${geserBulan(bulan, 1)}`} />} active="plan" canInput={session.role === "leader"} title="Plan PPIC" sub="Plan produksi Press dari PPIC (hanya lihat). Plan diinput dan diubah oleh PPIC di modul PPIC.">
           {exec ? <Pill tone="brand">Berlaku: {exec.revisi === 0 ? "Original Plan" : `revisi ${exec.revisi}`}</Pill> : <Pill tone="amber">Belum ada plan</Pill>}
         </PressHeader>
         <PlanPressView bulan={bulan} d={d} canEdit={false} />

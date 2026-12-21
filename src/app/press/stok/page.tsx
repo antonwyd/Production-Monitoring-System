@@ -53,24 +53,30 @@ export default async function PressStokPage({ searchParams }: { searchParams: Pr
         <PressHeader
           active="stok"
           canInput={canInput}
-          title="Stok & Kirim ke Barrel"
-          sub="Sama dengan Excel Control Daily Production Press: Last Stock = First Stock + Result − Out to Barrel. Result dan kirim diisi leader di Input Hasil."
+          title="Stok Press"
+          sub="Stok akhir = stok awal + hasil produksi − kirim ke Barrel. Per MC dan per type, sama seperti Excel Control Daily Production."
+          actions={
+            <>
+              <Stepper label={namaBulan(bulan)} prev={`/press/stok?bulan=${geserBulan(bulan, -1)}`} next={`/press/stok?bulan=${geserBulan(bulan, 1)}`} />
+              {canInput && (
+                <a href="/press/kirim" className="btn-primary h-10 px-4 text-sm">
+                  Kirim ke Barrel
+                </a>
+              )}
+            </>
+          }
         >
-          <Stepper label={namaBulan(bulan)} prev={`/press/stok?bulan=${geserBulan(bulan, -1)}`} next={`/press/stok?bulan=${geserBulan(bulan, 1)}`} />
-          <Pill tone={revisi == null ? "amber" : "brand"}>{revisi == null ? "Plan belum diisi PPIC" : `Plan ${revisi === 0 ? "Original" : `revisi ${revisi}`}`}</Pill>
+          <Pill tone={revisi == null ? "amber" : "slate"}>{revisi == null ? "Plan belum diisi PPIC" : `Plan ${revisi === 0 ? "Original" : `revisi ${revisi}`}`}</Pill>
           <span className="text-xs text-slate-500">Data s/d {Number(asOf.slice(8))} {namaBulan(bulan)}</span>
-          {canInput && (
-            <a href="/press/input" className="ml-auto rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-semibold text-white shadow-sm hover:bg-brand-700">
-              + Input hasil & kirim
-            </a>
-          )}
         </PressHeader>
 
         <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
           {kpi.map((k) => (
-            <div key={k.t} className="card relative overflow-hidden p-4">
-              <span className={`absolute inset-x-0 top-0 h-1 ${k.bar}`} />
-              <div className="text-xs font-medium text-slate-500">{k.t}</div>
+            <div key={k.t} className="card p-4">
+              <div className="flex items-center gap-2 text-xs font-medium text-slate-500">
+                <span className={`h-2 w-2 rounded-full ${k.bar}`} />
+                {k.t}
+              </div>
               <div className={`mt-1 text-2xl font-semibold tabular-nums ${k.tone}`}>{k.v}</div>
               <div className="mt-0.5 text-xs text-slate-500">{k.s}</div>
             </div>

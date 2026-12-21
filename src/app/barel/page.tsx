@@ -146,15 +146,10 @@ function LineCard({ L, r, hari, sd, mcPerJam, lossHari, info }: { L: Line; r: Ri
         </div>
         <div>
           <dt className="text-xs text-slate-500">Actual s/d</dt>
-          <dd className="font-semibold tabular-nums text-slate-900">{n0(r.act)}</dd>
-        </div>
-        <div>
-          <dt className="text-xs text-slate-500">Pcs jam normal</dt>
-          <dd className="font-semibold tabular-nums text-slate-900">{n0(r.actReg)}</dd>
-        </div>
-        <div>
-          <dt className="text-xs text-slate-500">Pcs overtime</dt>
-          <dd className={`font-semibold tabular-nums ${r.actOt ? "text-amber-700" : "text-slate-400"}`}>{n0(r.actOt)}</dd>
+          <dd className="font-semibold tabular-nums text-slate-900">
+            {n0(r.act)}
+            {r.actOt > 0 && <span className="font-normal text-amber-700"> · OT {n0(r.actOt)}</span>}
+          </dd>
         </div>
         <div>
           <dt className="text-xs text-slate-500">Jam jalan normal</dt>
@@ -168,19 +163,15 @@ function LineCard({ L, r, hari, sd, mcPerJam, lossHari, info }: { L: Line; r: Ri
           <dd className={`font-semibold tabular-nums ${jamOt ? "text-amber-700" : "text-slate-400"}`}>{jamOt ? `${n1(jamOt)} jam` : "–"}</dd>
         </div>
         <div>
-          <dt className="text-xs text-slate-500">Prepare + 5S (terencana)</dt>
+          <dt className="text-xs text-slate-500">Prepare + 5S</dt>
           <dd className="font-semibold tabular-nums text-slate-900">
             {n0(r.mnRencana)} mnt
             {lossHari != null && <span className="font-normal text-slate-500"> · {n0(lossHari)}/hari</span>}
           </dd>
         </div>
         <div>
-          <dt className="text-xs text-slate-500">Lost time tak terencana</dt>
+          <dt className="text-xs text-slate-500">Lost time</dt>
           <dd className={`font-semibold tabular-nums ${r.mnLoss ? "text-rose-700" : "text-emerald-700"}`}>{n0(r.mnLoss)} mnt</dd>
-        </div>
-        <div>
-          <dt className="text-xs text-slate-500">Menit per M/c</dt>
-          <dd className="font-semibold tabular-nums text-slate-900">{r.menitPerMc ? `${n1(r.menitPerMc)} mnt` : "–"}</dd>
         </div>
       </dl>
       <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-100 pt-3 text-xs">
@@ -327,8 +318,31 @@ export default async function BarelPage({ searchParams }: { searchParams: Promis
   return (
     <AppShell session={session} active="barel">
       <div className="w-full px-4 pb-12 pt-6 lg:px-6">
-        <BarelHeader active="dash" canInput={canInput} canPlan={canPlan} title="Dashboard Barrel" sub={`Data s/d ${tgl(sd)} · hari kerja ${K.hariKerjaSd} dari ${K.hariKerja}`}>
-          <Stepper label={namaBulan(bulan)} prev={`/barel?bulan=${geserBulan(bulan, -1)}`} next={`/barel?bulan=${geserBulan(bulan, 1)}`} />
+        <BarelHeader
+          active="dash"
+          canInput={canInput}
+          canPlan={canPlan}
+          title="Dashboard Barrel"
+          sub={`Data s/d ${tgl(sd)} · hari kerja ${K.hariKerjaSd} dari ${K.hariKerja}`}
+          actions={
+            <>
+              <Stepper label={namaBulan(bulan)} prev={`/barel?bulan=${geserBulan(bulan, -1)}`} next={`/barel?bulan=${geserBulan(bulan, 1)}`} />
+              <DownloadMenu
+                compact
+                secondary
+                links={[
+                  { label: "Laporan Barrel (Excel)", hint: "Ringkasan + grafik, per hari, rekap type per hari, PDCA", href: `/api/barel/laporan.xlsx?bulan=${bulan}&sd=${sd}` },
+                  { label: "Laporan Barrel (PDF)", hint: "Untuk rapat atau dikirim ke WhatsApp", href: `/api/barel/laporan.pdf?bulan=${bulan}&sd=${sd}` },
+                ]}
+              />
+              {canInput && (
+                <a href="/barel/input" className="btn-primary h-10 px-4 text-sm">
+                  + Input hari ini
+                </a>
+              )}
+            </>
+          }
+        >
           {!d.adaSetting && (
             <span className="rounded-lg bg-amber-50 px-3 py-1.5 text-sm font-medium text-amber-800 ring-1 ring-amber-200">
               Plan bulan ini belum diisi
@@ -339,20 +353,6 @@ export default async function BarelPage({ searchParams }: { searchParams: Promis
               )}
             </span>
           )}
-          <div className="ml-auto flex items-center gap-2">
-            <DownloadMenu
-              compact
-              links={[
-                { label: "Laporan Barrel (Excel)", hint: "Ringkasan + grafik, per hari, rekap type per hari, PDCA", href: `/api/barel/laporan.xlsx?bulan=${bulan}&sd=${sd}` },
-                { label: "Laporan Barrel (PDF)", hint: "Untuk rapat atau dikirim ke WhatsApp", href: `/api/barel/laporan.pdf?bulan=${bulan}&sd=${sd}` },
-              ]}
-            />
-            {canInput && (
-              <a href="/barel/input" className="btn-primary h-10 px-4 text-sm">
-                + Input hari ini
-              </a>
-            )}
-          </div>
         </BarelHeader>
 
         <section className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">

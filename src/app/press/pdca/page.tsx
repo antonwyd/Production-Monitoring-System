@@ -75,6 +75,8 @@ export default async function PdcaPage({ searchParams }: { searchParams: Promise
       const down = lossHari.reduce((a, h) => a + (dt(jam, H.get(h.tanggal)?.jam_jalan) ?? 0), 0);
       return { r, loss: lossHari.reduce((a, h) => a + (h.plan - h.actual!), 0), down, frek: lossHari.length };
     })
+    // MC yang hanya "kurang" karena hari ini belum diinput tidak dihitung loss.
+    .filter((x) => x.loss > 0)
     .sort((a, b) => b.loss - a.loss);
 
   const pics = [...new Set(semua.flatMap((m) => [m.pic, ...m.tindakan.map((t) => t.pic)]).filter((x): x is string => !!x))].sort();
@@ -93,12 +95,7 @@ export default async function PdcaPage({ searchParams }: { searchParams: Promise
   return (
     <AppShell session={session} active="press-pdca">
       <div className="w-full px-4 pb-16 pt-6 lg:px-6">
-        <PressHeader active="pdca" canInput={canEdit} title="Masalah & PDCA" sub="Masalah penyebab loss / downtime dianalisa dengan 5 Why sampai root cause, lalu diperbaiki dengan Plan–Do–Check–Act sampai Closed.">
-          {canEdit && (
-            <a href="/press/pdca/baru" className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-brand-600 px-4 text-sm font-semibold text-white shadow-sm hover:bg-brand-700">
-              + Masalah baru
-            </a>
-          )}
+        <PressHeader actions={canEdit && <a href="/press/pdca/baru" className="btn-primary h-10 px-4 text-sm">+ Masalah baru</a>} active="pdca" canInput={canEdit} title="Masalah & PDCA" sub="Masalah penyebab loss / downtime dianalisa dengan 5 Why sampai root cause, lalu diperbaiki dengan Plan–Do–Check–Act sampai Closed.">
         </PressHeader>
 
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">

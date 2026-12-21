@@ -22,8 +22,7 @@ export default async function BarelPlanPage({ searchParams }: { searchParams: Pr
   return (
     <AppShell session={session} active="barel-plan">
       <div className="w-full px-4 pb-6 pt-6 lg:px-6">
-        <BarelHeader active="plan" canInput={session.role === "leader"} canPlan title="Plan Barrel" sub="Plan bulanan, plan M/c per hari, hari kerja dan QTY per M/c dari PPIC (hanya lihat).">
-          <Stepper label={namaBulan(bulan)} prev={`/barel/plan?bulan=${geserBulan(bulan, -1)}`} next={`/barel/plan?bulan=${geserBulan(bulan, 1)}`} />
+        <BarelHeader actions={<Stepper label={namaBulan(bulan)} prev={`/barel/plan?bulan=${geserBulan(bulan, -1)}`} next={`/barel/plan?bulan=${geserBulan(bulan, 1)}`} />} active="plan" canInput={session.role === "leader"} canPlan title="Plan Barrel" sub="Plan bulanan, plan M/c per hari, hari kerja dan QTY per M/c dari PPIC (hanya lihat).">
         </BarelHeader>
         {d ? <PlanBarel key={bulan} bulan={bulan} types={d.types} setting={d.setting} plan={d.plan} kal={d.kal} dariBulan={null} readOnly /> : <div className="card p-6">Database produksi belum disambungkan.</div>}
       </div>

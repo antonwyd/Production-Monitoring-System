@@ -18,8 +18,8 @@ export default async function PressKirimPage({ searchParams }: { searchParams: P
   return (
     <AppShell session={session} active="press-kirim">
       <div className="w-full px-4 pb-6 pt-6 lg:px-6">
-        <PressHeader active="kirim" canInput title="Kirim ke Barrel" sub="Hasil produksi masuk stok dulu. Dari stok itulah barang dikirim ke Barrel, dan stok berkurang.">
-          <Stepper label={namaTanggal(tanggal)} prev={`/press/kirim?tanggal=${addDays(tanggal, -1)}`} next={tanggal < today ? `/press/kirim?tanggal=${addDays(tanggal, 1)}` : null} />
+        <PressHeader active="kirim" canInput actions={<Stepper label={namaTanggal(tanggal)} prev={`/press/kirim?tanggal=${addDays(tanggal, -1)}`} next={tanggal < today ? `/press/kirim?tanggal=${addDays(tanggal, 1)}` : null} />} title="Kirim ke Barrel" sub="Hasil produksi masuk stok dulu. Dari stok itulah barang dikirim ke Barrel, dan stok berkurang.">
+          
           {tanggal !== today && (
             <a href="/press/kirim" className="text-sm font-medium text-brand-600 hover:underline">
               Ke hari ini

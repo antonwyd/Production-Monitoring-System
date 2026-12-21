@@ -20,8 +20,7 @@ export default async function BarelInputPage({ searchParams }: { searchParams: P
   return (
     <AppShell session={session} active="barel-input">
       <div className="w-full px-4 pb-6 pt-6 lg:px-6">
-        <BarelHeader active="input" canInput canPlan title="Input Harian">
-          <Stepper label={namaTanggal(tanggal)} prev={`/barel/input?tanggal=${addDays(tanggal, -1)}`} next={tanggal < today ? `/barel/input?tanggal=${addDays(tanggal, 1)}` : null} />
+        <BarelHeader actions={<Stepper label={namaTanggal(tanggal)} prev={`/barel/input?tanggal=${addDays(tanggal, -1)}`} next={tanggal < today ? `/barel/input?tanggal=${addDays(tanggal, 1)}` : null} />} active="input" canInput canPlan title="Input Harian">
           {tanggal !== today && (
             <a href="/barel/input" className="text-sm font-medium text-brand-600 hover:underline">
               Ke hari ini

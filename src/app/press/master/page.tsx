@@ -14,7 +14,7 @@ export default async function PressMasterPage() {
   return (
     <AppShell session={session} active="press-master">
       <div className="w-full px-4 pb-6 pt-6 lg:px-6">
-        <PressHeader active="master" canInput title="Master Mesin" sub="Std pcs/jam menentukan kapasitas (std × 8 jam). Berat per pcs dipakai menghitung NG kg = material masuk − pcs × berat." />
+        <PressHeader active="master" canInput title="Master Mesin" sub="Data referensi per MC: type utama, operator tetap, running time standar per hari, dan std pcs/jam (kapasitas)." />
         <MasterMc mesin={mesin} jam={Number(proses.jam_normal) || 8} />
       </div>
     </AppShell>

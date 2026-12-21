@@ -1,8 +1,8 @@
 import { n0 } from "@/components/press/ui";
 import { dow, LINE_LABEL, type HariLine, type Line } from "@/lib/barel/logic";
 
-const W = 640;
-const H = 220;
+const W = 520;
+const H = 210;
 const PL = 44;
 const PR = 12;
 const PT = 14;
@@ -24,7 +24,7 @@ function Axis({ max, fmt }: { max: number; fmt: (v: number) => string }) {
         return (
           <g key={f}>
             <line x1={PL} x2={W - PR} y1={y} y2={y} stroke="#e2e8f0" strokeDasharray={f ? "3 4" : undefined} />
-            <text x={PL - 6} y={y + 3.5} textAnchor="end" fontSize="10" fill="#94a3b8">
+            <text x={PL - 6} y={y + 3.5} textAnchor="end" fontSize="11" fill="#94a3b8">
               {fmt(max * f)}
             </text>
           </g>
@@ -59,7 +59,7 @@ function Harian({ hari, sd }: { hari: HariLine[]; sd: string }) {
             {lewat && h.mcReg > 0 && <rect x={x} y={y(h.mcReg)} width={w} height={y(0) - y(h.mcReg)} rx={2} fill={warnaN} />}
             {lewat && h.mcOt > 0 && <rect x={x} y={y(h.mcReg + h.mcOt)} width={w} height={y(h.mcReg) - y(h.mcReg + h.mcOt)} rx={2} fill="#f59e0b" />}
             {(i % 2 === 0 || hari.length <= 16) && (
-              <text x={PL + i * bw + bw / 2} y={H - 9} textAnchor="middle" fontSize="10" fill={dow(h.tanggal) === 0 || dow(h.tanggal) === 6 ? "#cbd5e1" : "#64748b"}>
+              <text x={PL + i * bw + bw / 2} y={H - 9} textAnchor="middle" fontSize="11" fill={dow(h.tanggal) === 0 || dow(h.tanggal) === 6 ? "#cbd5e1" : "#64748b"}>
                 {Number(h.tanggal.slice(8))}
               </text>
             )}
@@ -109,7 +109,7 @@ function Kumulatif({ hari, sd }: { hari: HariLine[]; sd: string }) {
       )}
       {pts.map((p, i) =>
         i % 2 === 0 || hari.length <= 16 ? (
-          <text key={p.d} x={x(i)} y={H - 9} textAnchor="middle" fontSize="10" fill="#64748b">
+          <text key={p.d} x={x(i)} y={H - 9} textAnchor="middle" fontSize="11" fill="#64748b">
             {Number(p.d.slice(8))}
           </text>
         ) : null,

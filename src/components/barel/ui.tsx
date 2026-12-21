@@ -1,3 +1,4 @@
+import PageHeader from "@/components/ui/PageHeader";
 import type { HariStatus } from "@/lib/barel/logic";
 
 type TabKey = "dash" | "input" | "plan" | "pdca";
@@ -8,32 +9,11 @@ const TABS: { k: TabKey; href: string; label: string; who: "all" | "input" | "pl
   { k: "plan", href: "/barel/plan", label: "Plan", who: "all" },
 ];
 
-export function BarelHeader({ active, canInput, canPlan, title, sub, children }: { active: TabKey; canInput: boolean; canPlan: boolean; title: string; sub?: React.ReactNode; children?: React.ReactNode }) {
+export function BarelHeader({ active, canInput, canPlan, title, sub, actions, children }: { active: TabKey; canInput: boolean; canPlan: boolean; title: string; sub?: React.ReactNode; actions?: React.ReactNode; children?: React.ReactNode }) {
   return (
-    <header className="mb-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="min-w-0 max-w-full">
-          <a href="/section" className="text-xs font-semibold uppercase tracking-[0.14em] text-brand-600 hover:underline">
-            Section · Barrel
-          </a>
-          <h1 className="mt-0.5 text-2xl font-semibold tracking-tight text-slate-900">{title}</h1>
-          {sub && <p className="mt-1 text-sm text-slate-500">{sub}</p>}
-        </div>
-        <nav className="flex max-w-full overflow-x-auto rounded-xl bg-slate-200/60 p-1 text-sm" aria-label="Menu Barrel">
-          {TABS.filter((t) => t.who === "all" || (t.who === "input" ? canInput : canPlan)).map((t) => (
-            <a
-              key={t.k}
-              href={t.href}
-              aria-current={active === t.k ? "page" : undefined}
-              className={`whitespace-nowrap rounded-lg px-3 py-1.5 font-medium transition ${active === t.k ? "bg-white text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900"}`}
-            >
-              {t.label}
-            </a>
-          ))}
-        </nav>
-      </div>
-      {children && <div className="mt-4 flex flex-wrap items-center gap-2">{children}</div>}
-    </header>
+    <PageHeader modul="Barrel" title={title} sub={sub} active={active} actions={actions} tabs={TABS.filter((t) => t.who === "all" || (t.who === "input" ? canInput : canPlan)).map((t) => ({ k: t.k, href: t.href, label: t.label }))}>
+      {children}
+    </PageHeader>
   );
 }
 

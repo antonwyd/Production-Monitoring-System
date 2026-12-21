@@ -1,3 +1,4 @@
+import PageHeader from "@/components/ui/PageHeader";
 import type { Status } from "@/lib/press/logic";
 import { STATUS_LABEL } from "@/lib/press/logic";
 
@@ -55,32 +56,9 @@ const TABS: { k: TabKey; href: string; label: string; who: "all" | "leader" }[] 
   { k: "master", href: "/press/master", label: "Master MC", who: "leader" },
 ];
 
-/** Kepala halaman Press: judul, keterangan singkat, tab segmented. */
-export function PressHeader({ active, canInput, title, sub, children }: { active: TabKey; canInput: boolean; title: string; sub?: React.ReactNode; children?: React.ReactNode }) {
-  return (
-    <header className="mb-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="min-w-0 max-w-full">
-          <div className="text-xs font-semibold uppercase tracking-[0.14em] text-brand-600">Press · PPCIMS</div>
-          <h1 className="mt-0.5 text-2xl font-semibold tracking-tight text-slate-900">{title}</h1>
-          {sub && <p className="mt-1 text-sm text-slate-500">{sub}</p>}
-        </div>
-        <nav className="flex max-w-full overflow-x-auto rounded-xl bg-slate-200/60 p-1 text-sm lg:hidden" aria-label="Menu Press">
-          {TABS.filter((t) => t.who === "all" || canInput).map((t) => (
-            <a
-              key={t.k}
-              href={t.href}
-              aria-current={active === t.k ? "page" : undefined}
-              className={`whitespace-nowrap rounded-lg px-3 py-1.5 font-medium transition ${active === t.k ? "bg-white text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900"}`}
-            >
-              {t.label}
-            </a>
-          ))}
-        </nav>
-      </div>
-      {children && <div className="mt-4 flex flex-wrap items-center gap-2">{children}</div>}
-    </header>
-  );
+/** Kepala halaman Press: judul, keterangan singkat, tab (HP saja). */
+export function PressHeader({ active, canInput, title, sub, actions, children }: { active: TabKey; canInput: boolean; title: string; sub?: React.ReactNode; actions?: React.ReactNode; children?: React.ReactNode }) {
+  return <PageHeader modul="Press" title={title} sub={sub} active={active} actions={actions} tabs={TABS.filter((t) => t.who === "all" || canInput).map((t) => ({ k: t.k, href: t.href, label: t.label }))}>{children}</PageHeader>;
 }
 
 const BULAN = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];

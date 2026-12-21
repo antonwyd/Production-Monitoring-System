@@ -78,8 +78,7 @@ export default async function PpicPage({ searchParams }: { searchParams: Promise
   return (
     <AppShell session={session} active="ppic">
       <div className="w-full px-4 pb-6 pt-6 lg:px-6">
-        <PpicHeader active="ringkasan" bulan={bulan} title="Ringkasan Plan" sub="Semua plan produksi diinput di sini oleh PPIC. Section produksi melihat plan yang sama di modulnya masing-masing.">
-          <Stepper label={namaBulan(bulan)} prev={`/ppic?bulan=${geserBulan(bulan, -1)}`} next={`/ppic?bulan=${depan}`} />
+        <PpicHeader actions={<Stepper label={namaBulan(bulan)} prev={`/ppic?bulan=${geserBulan(bulan, -1)}`} next={`/ppic?bulan=${depan}`} />} active="ringkasan" bulan={bulan} title="Ringkasan Plan" sub="Semua plan produksi diinput di sini oleh PPIC. Section produksi melihat plan yang sama di modulnya masing-masing.">
         </PpicHeader>
 
         {!ready ? (

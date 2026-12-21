@@ -22,12 +22,11 @@ export default async function PpicPressPage({ searchParams }: { searchParams: Pr
     <AppShell session={session} active="ppic-press">
       <div className="w-full px-4 pb-6 pt-6 lg:px-6">
         <PpicHeader
-          active="press"
+ actions={<Stepper label={namaBulan(bulan)} prev={`/ppic/press?bulan=${geserBulan(bulan, -1)}`} next={`/ppic/press?bulan=${geserBulan(bulan, 1)}`} />}          active="press"
           bulan={bulan}
           title="Plan Press"
           sub="Qty per mesin per tanggal. Simpan pertama = Original Plan; simpan berikutnya = revisi (wajib alasan). Plan lama tetap tersimpan."
         >
-          <Stepper label={namaBulan(bulan)} prev={`/ppic/press?bulan=${geserBulan(bulan, -1)}`} next={`/ppic/press?bulan=${geserBulan(bulan, 1)}`} />
           {exec ? <Pill tone="brand">Berlaku: {exec.revisi === 0 ? "Original Plan" : `revisi ${exec.revisi}`}</Pill> : <Pill tone="amber">Belum ada plan</Pill>}
           <span className="inline-flex items-center gap-1.5 text-xs text-slate-500">
             <span className="h-3 w-3 rounded bg-purple-100 ring-1 ring-purple-300" /> melebihi kapasitas

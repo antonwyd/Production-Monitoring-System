@@ -18,8 +18,8 @@ export default async function PressInputPage({ searchParams }: { searchParams: P
   return (
     <AppShell session={session} active="press-input">
       <div className="w-full px-4 pb-6 pt-6 lg:px-6">
-        <PressHeader active="input" canInput title="Input Hasil Harian" sub="Pilih MC di kiri, isi hasilnya, lalu Simpan. Data yang sudah tersimpan bisa diubah atau dihapus kapan saja.">
-          <Stepper label={namaTanggal(tanggal)} prev={`/press/input?tanggal=${addDays(tanggal, -1)}`} next={tanggal < today ? `/press/input?tanggal=${addDays(tanggal, 1)}` : null} />
+        <PressHeader active="input" canInput actions={<Stepper label={namaTanggal(tanggal)} prev={`/press/input?tanggal=${addDays(tanggal, -1)}`} next={tanggal < today ? `/press/input?tanggal=${addDays(tanggal, 1)}` : null} />} title="Input Hasil Harian" sub="Pilih MC di kiri, isi hasilnya, lalu Simpan. Data yang sudah tersimpan bisa diubah atau dihapus kapan saja.">
+          
           {tanggal !== today && (
             <a href="/press/input" className="text-sm font-medium text-brand-600 hover:underline">
               Ke hari ini

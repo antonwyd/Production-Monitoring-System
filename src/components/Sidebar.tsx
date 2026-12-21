@@ -28,9 +28,9 @@ const ICONS: Record<string, string> = {
   form: "M9 3h6a1 1 0 0 1 1 1v1H8V4a1 1 0 0 1 1-1zM8 5H6a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M8 12h8M8 16h5",
 };
 
-function Icon({ name }: { name: string }) {
+function Icon({ name, small }: { name: string; small?: boolean }) {
   return (
-    <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <svg viewBox="0 0 24 24" className={`${small ? "h-[18px] w-[18px]" : "h-5 w-5"} shrink-0`} fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       <path d={ICONS[name] ?? ICONS.report} />
     </svg>
   );
@@ -51,6 +51,8 @@ export default function Sidebar({ groups, active, user, section = "qa", sectionL
   const base = BOTTOM[section] ?? BOTTOM.qa;
   const bolehInput = section === "qa" || groups.some((g) => g.items.some((it) => it.key === `${section}-input`));
   const bottom = bolehInput ? base : { ...base, items: base.items.map((it) => it ?? { key: `${section}-plan`, href: `/${section}/plan`, label: "Plan", icon: "today" }) };
+  /** Modul produksi (bukan QA) memakai sidebar versi baru; QA tetap seperti semula. */
+  const modern = section !== "qa";
   const [open, setOpen] = useState(false);
   const [mini, setMini] = useState(false);
   useEffect(() => {
@@ -74,21 +76,23 @@ export default function Sidebar({ groups, active, user, section = "qa", sectionL
   }
 
   const nav = (
-    <nav className="relative flex flex-1 flex-col gap-5 overflow-y-auto px-3 py-4">
+    <nav className={`relative flex flex-1 flex-col overflow-y-auto px-3 ${modern ? "gap-4 py-3" : "gap-5 py-4"}`}>
       {groups.map((g, i) => (
         <div key={i} className="flex flex-col gap-0.5">
-          {g.title && <div className="sb-hide px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">{g.title}</div>}
+          {g.title && <div className={`sb-hide px-3 pb-1.5 font-semibold uppercase ${modern ? "text-[10.5px] tracking-[0.12em] text-slate-500" : "text-[11px] tracking-wider text-slate-400"}`}>{g.title}</div>}
           {g.items.map((it) => {
             const on = it.key === active;
-            const cls = `sb-item relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-[15px] transition-[background-color,color,transform] duration-200 ease-out active:scale-[0.98] ${on ? "bg-brand-600 font-semibold text-white shadow-lg shadow-black/20 before:absolute before:-left-3 before:top-1.5 before:bottom-1.5 before:w-1 before:rounded-r-full before:bg-brand-100" : "font-medium text-slate-300 hover:translate-x-0.5 hover:bg-white/5 hover:text-white"}`;
+            const cls = modern
+              ? `sb-item group relative flex h-10 items-center gap-3 rounded-lg px-3 text-[14px] transition-colors duration-150 ${on ? "bg-brand-600 font-semibold text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.12)]" : "font-medium text-slate-300 hover:bg-white/[0.06] hover:text-white"}`
+              : `sb-item relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-[15px] transition-[background-color,color,transform] duration-200 ease-out active:scale-[0.98] ${on ? "bg-brand-600 font-semibold text-white shadow-lg shadow-black/20 before:absolute before:-left-3 before:top-1.5 before:bottom-1.5 before:w-1 before:rounded-r-full before:bg-brand-100" : "font-medium text-slate-300 hover:translate-x-0.5 hover:bg-white/5 hover:text-white"}`;
             return it.external ? (
-              <a key={it.key} href={it.href} target={it.href.startsWith("http") ? "_blank" : undefined} rel="noreferrer" className={cls} title={it.label} aria-current={on ? "page" : undefined}>
-                <Icon name={it.icon} />
+              <a key={it.key} href={it.href} target={it.href.startsWith("http") ? "_blank" : undefined} rel="noreferrer" className={cls} title={modern ? undefined : it.label} data-tip={it.label} aria-current={on ? "page" : undefined}>
+                <Icon name={it.icon} small={modern} />
                 <span className="sb-hide truncate">{it.label}</span>
               </a>
             ) : (
-              <Link key={it.key} href={it.href} className={cls} onClick={() => setOpen(false)} title={it.label} aria-current={on ? "page" : undefined}>
-                <Icon name={it.icon} />
+              <Link key={it.key} href={it.href} className={cls} onClick={() => setOpen(false)} title={modern ? undefined : it.label} data-tip={it.label} aria-current={on ? "page" : undefined}>
+                <Icon name={it.icon} small={modern} />
                 <span className="sb-hide truncate">{it.label}</span>
               </Link>
             );
@@ -103,8 +107,8 @@ export default function Sidebar({ groups, active, user, section = "qa", sectionL
     <div className="sb-hide relative px-4 pb-3">
       <LangSwitch />
     </div>
-    <div className="sb-foot relative flex items-center gap-3 border-t border-white/10 px-4 py-4">
-      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-sm font-bold text-brand-600 ring-2 ring-brand-600">
+    <div className={`sb-foot relative flex items-center gap-3 border-t border-white/10 px-4 ${modern ? "py-3" : "py-4"}`}>
+      <div className={`flex shrink-0 items-center justify-center rounded-full font-bold ${modern ? "h-9 w-9 bg-white/10 text-xs text-white ring-1 ring-white/15" : "h-10 w-10 bg-white text-sm text-brand-600 ring-2 ring-brand-600"}`}>
         {user.name
           .split(" ")
           .slice(0, 2)
@@ -131,7 +135,15 @@ export default function Sidebar({ groups, active, user, section = "qa", sectionL
     </>
   );
 
-  const brand = (
+  const brand = modern ? (
+    <Link href={hasModul ? "/section" : "/hari-ini"} className="sb-brand relative flex flex-col gap-3 border-b border-white/[0.07] px-5 pb-4 pt-5" title="Kembali ke Pilih Modul">
+      <img src="/logo-tki-dark.png" alt="PT. Takai Seiki Indonesia" className="h-auto w-full max-w-[8.5rem]" />
+      <span className="sb-hide flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">
+        <span className="h-1.5 w-1.5 rounded-full bg-brand-600 ring-2 ring-brand-600/30" />
+        Modul {sectionLabel}
+      </span>
+    </Link>
+  ) : (
     <Link href={hasModul ? "/section" : "/hari-ini"} className="sb-brand relative flex flex-col items-start gap-3 px-5 pb-4 pt-6" title="Kembali ke Pilih Modul">
       <img src="/logo-tki-dark.png" alt="PT. Takai Seiki Indonesia" className="h-auto w-full max-w-[11.5rem]" />
       <span className="sb-hide rounded-md bg-white/10 px-2.5 py-1 text-xs font-semibold uppercase tracking-wider text-white ring-1 ring-white/15">Modul {sectionLabel}</span>
@@ -141,9 +153,9 @@ export default function Sidebar({ groups, active, user, section = "qa", sectionL
   return (
     <>
       {/* Desktop: menu tetap di kiri */}
-      <aside className="sb-desk no-print fixed inset-y-0 left-0 z-30 hidden w-[var(--sb-w)] flex-col bg-[#141d33] transition-[width] duration-200 ease-out lg:flex">
-        {/* Foto bearing produk TKI di bawah menu, memudar ke warna sidebar. */}
-        <div className="sb-hide pointer-events-none absolute inset-x-0 bottom-0 h-72" aria-hidden>
+      <aside className={`sb-desk no-print fixed inset-y-0 left-0 z-30 hidden w-[var(--sb-w)] flex-col transition-[width] duration-200 ease-out lg:flex ${modern ? "sb-modern bg-[#0f1729]" : "bg-[#141d33]"}`}>
+        {/* Foto bearing produk TKI di bawah menu (QA saja), memudar ke warna sidebar. */}
+        <div className={`sb-hide pointer-events-none absolute inset-x-0 bottom-0 h-72 ${modern ? "hidden" : ""}`} aria-hidden>
           <img src="/login-bearing-480.webp" alt="" className="h-full w-full object-cover opacity-50 grayscale-[25%]" />
           <div className="absolute inset-0 bg-gradient-to-b from-[#141d33] via-[#141d33]/70 to-[#141d33]/85" />
         </div>
@@ -202,7 +214,7 @@ export default function Sidebar({ groups, active, user, section = "qa", sectionL
       {open && (
         <div className="no-print fixed inset-0 z-40 lg:hidden">
           <div className="absolute inset-0 bg-slate-900/40 anim-toast" onClick={() => setOpen(false)} />
-          <aside className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col bg-[#141d33] shadow-xl animate-[slide-in_.25s_ease-out]">
+          <aside className={`absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col shadow-xl animate-[slide-in_.25s_ease-out] ${modern ? "bg-[#0f1729]" : "bg-[#141d33]"}`}>
             {brand}
             {nav}
             {footer}

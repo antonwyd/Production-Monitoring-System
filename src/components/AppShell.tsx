@@ -2,6 +2,7 @@ import type { Session } from "@/lib/auth";
 import Sidebar, { type NavGroup } from "./Sidebar";
 import { FEATURES, REPORT_HOME } from "@/lib/features";
 import { supaReady } from "@/lib/db/supa";
+import { fontModul } from "@/app/fonts";
 
 const ROLE_LABEL: Record<Session["role"], string> = {
   operator: "Operator",
@@ -124,7 +125,7 @@ function navFor(role: Session["role"]): NavGroup[] {
 export default function AppShell({ session, active, children }: { session: Session; active: string; children: React.ReactNode }) {
   const sec = sectionOf(active);
   return (
-    <div className="min-h-screen pb-20 transition-[padding] duration-200 ease-out lg:pb-0 lg:pl-[var(--sb-w)]">
+    <div className={`min-h-screen pb-20 transition-[padding] duration-200 ease-out lg:pb-0 lg:pl-[var(--sb-w)] ${sec === "qa" ? "" : fontModul}`}>
       <Sidebar
         groups={sec === "barel" ? barelNav(session.role) : sec === "press" ? pressNav(session.role) : sec === "ppic" ? ppicNav(session.role) : navFor(session.role)}
         active={active}

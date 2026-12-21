@@ -72,7 +72,7 @@ export default function KirimBarrel({ tanggal, mesin, hasil, stok }: { tanggal: 
   return (
     <div>
       {/* Alur stok */}
-      <div className="card mb-4 grid grid-cols-1 items-center gap-3 p-4 sm:grid-cols-[1fr_auto_1fr_auto_1fr_auto_1fr] md:p-5">
+      <div className="card mb-4 grid grid-cols-2 items-center gap-2 p-3 sm:grid-cols-[1fr_auto_1fr_auto_1fr_auto_1fr] sm:gap-3 md:p-5">
         <Kotak t="Stok kemarin" v={tot((v) => v.r.stokAwal)} />
         <Op>+</Op>
         <Kotak t="Hasil produksi hari ini" v={tot((v) => v.r.hasil)} c="text-emerald-700" />
@@ -88,7 +88,7 @@ export default function KirimBarrel({ tanggal, mesin, hasil, stok }: { tanggal: 
             <h2 className="text-base font-semibold text-slate-900">Isi qty yang dikirim per MC</h2>
             <input className="input ml-auto w-48" placeholder="Cari MC / type" value={cari} onChange={(e) => setCari(e.target.value)} />
           </div>
-          <div className="overflow-x-auto">
+          <div className="hidden overflow-x-auto md:block">
             <table className="w-full min-w-[720px] text-sm">
               <thead>
                 <tr className="bg-slate-50/70 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">
@@ -132,6 +132,29 @@ export default function KirimBarrel({ tanggal, mesin, hasil, stok }: { tanggal: 
               </tbody>
             </table>
           </div>
+          <ul className="divide-y divide-slate-100 md:hidden">
+            {tampil.map(({ r, i, tersedia, k, sisa, ubah }) => (
+              <li key={r.mesin.id} className={`p-4 ${ubah ? "bg-amber-50/50" : ""}`}>
+                <div className="flex items-baseline justify-between">
+                  <span>
+                    <b className="text-slate-900">{r.mesin.kode}</b> <span className="text-xs text-slate-500">{r.type}</span>
+                  </span>
+                  <span className="text-xs text-slate-500">
+                    tersedia <b className="text-slate-900">{n0(tersedia)}</b>
+                  </span>
+                </div>
+                <div className="mt-2 flex items-center gap-2">
+                  <input inputMode="numeric" className={`input text-right tabular-nums ${k ? "border-violet-300 text-violet-800" : ""}`} placeholder="Qty kirim" value={r.kirim} onChange={(e) => set(i, fmtDigits(e.target.value))} aria-label={`Kirim ${r.mesin.kode}`} />
+                  {tersedia > 0 && k !== tersedia && (
+                    <button type="button" onClick={() => set(i, n0(tersedia))} className="shrink-0 rounded-lg px-3 py-2 text-sm font-semibold text-violet-700 ring-1 ring-violet-200">
+                      Semua
+                    </button>
+                  )}
+                </div>
+                <div className={`mt-1 text-right text-xs tabular-nums ${sisa < 0 ? "font-semibold text-rose-600" : "text-slate-500"}`}>Sisa stok {n0(sisa)}</div>
+              </li>
+            ))}
+          </ul>
           <div className="sticky bottom-16 flex flex-wrap items-center gap-3 border-t border-slate-200 bg-white/95 px-5 py-3 backdrop-blur lg:bottom-0">
             <span className="text-sm text-slate-500">
               {ubah.length ? <span className="font-semibold text-amber-700">{ubah.length} MC berubah, belum disimpan</span> : "Semua kiriman tersimpan"}
@@ -182,9 +205,9 @@ export default function KirimBarrel({ tanggal, mesin, hasil, stok }: { tanggal: 
 
 function Kotak({ t, v, c, besar }: { t: string; v: number; c?: string; besar?: boolean }) {
   return (
-    <div className={`rounded-xl px-4 py-3 ${besar ? "bg-slate-900 text-white" : "bg-slate-50"}`}>
+    <div className={`rounded-xl px-3 py-2.5 sm:px-4 sm:py-3 ${besar ? "bg-slate-900 text-white" : "bg-slate-50"}`}>
       <div className={`text-xs font-medium ${besar ? "text-white/60" : "text-slate-500"}`}>{t}</div>
-      <div className={`text-2xl font-semibold tabular-nums ${besar ? "text-white" : (c ?? "text-slate-900")}`}>{n0(v)}</div>
+      <div className={`text-lg font-semibold tabular-nums sm:text-2xl ${besar ? "text-white" : (c ?? "text-slate-900")}`}>{n0(v)}</div>
     </div>
   );
 }

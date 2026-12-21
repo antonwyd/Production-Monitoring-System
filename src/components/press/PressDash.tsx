@@ -59,8 +59,8 @@ export function KpiAngka({ value, unit, decimals = 0, cls = "text-slate-900" }: 
 
 /* --------------------------- Grafik harian --------------------------- */
 
-const W = 640;
-const H = 240;
+const W = 1000;
+const H = 300;
 const PL = 48;
 const PR = 14;
 const PT = 16;
@@ -81,7 +81,7 @@ function Grid({ max }: { max: number }) {
         return (
           <g key={f}>
             <line x1={PL} x2={W - PR} y1={y} y2={y} stroke="#e2e8f0" strokeDasharray={f ? "3 5" : undefined} />
-            <text x={PL - 8} y={y + 3.5} textAnchor="end" fontSize="11.5" fill="#94a3b8">
+            <text x={PL - 8} y={y + 3.5} textAnchor="end" fontSize="12.5" fill="#94a3b8">
               {short(max * f)}
             </text>
           </g>
@@ -115,7 +115,7 @@ export function GrafikHarian({ data }: { data: Harian[] }) {
             {libur && <rect x={PL + i * bw} y={PT} width={bw} height={ih} fill="#f8fafc" />}
             {x.act == null && x.plan > 0 && <rect x={bx} y={y(x.plan)} width={w} height={y(0) - y(x.plan)} rx={3} fill="#f1f5f9" />}
             {x.act != null && x.act > 0 && <rect x={bx} y={y(x.act)} width={w} height={y(0) - y(x.act)} rx={3} fill={ok ? "#10b981" : "#f43f5e"} />}
-            <text x={PL + i * bw + bw / 2} y={H - 10} textAnchor="middle" fontSize="11.5" fill={libur ? "#cbd5e1" : "#64748b"}>
+            <text x={PL + i * bw + bw / 2} y={H - 10} textAnchor="middle" fontSize="12.5" fill={libur ? "#cbd5e1" : "#64748b"}>
               {Number(x.d.slice(8))}
             </text>
           </g>
@@ -163,17 +163,17 @@ export function GrafikKumulatif({ data }: { data: Harian[] }) {
         <g>
           <circle cx={X(last.i)} cy={Y(last.a!)} r={5} fill="white" stroke={c} strokeWidth={3} />
           <rect x={X(last.i) - 40} y={Y(last.a!) - 30} width={80} height={20} rx={10} fill={c} />
-          <text x={X(last.i)} y={Y(last.a!) - 16} textAnchor="middle" fontSize="11.5" fontWeight="700" fill="white">
+          <text x={X(last.i)} y={Y(last.a!) - 16} textAnchor="middle" fontSize="12.5" fontWeight="700" fill="white">
             {short(last.a!)}
           </text>
-          <text x={W - PR} y={Y(cp) - 6} textAnchor="end" fontSize="11.5" fill="#334155" fontWeight="600">
+          <text x={W - PR} y={Y(cp) - 6} textAnchor="end" fontSize="12.5" fill="#334155" fontWeight="600">
             Plan {short(cp)}
           </text>
         </g>
       )}
       {pts.map((p, i) =>
         i % 2 === 0 ? (
-          <text key={p.d} x={X(i)} y={H - 10} textAnchor="middle" fontSize="11.5" fill="#64748b">
+          <text key={p.d} x={X(i)} y={H - 10} textAnchor="middle" fontSize="12.5" fill="#64748b">
             {Number(p.d.slice(8))}
           </text>
         ) : null,

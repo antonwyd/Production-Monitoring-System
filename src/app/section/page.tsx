@@ -1,3 +1,4 @@
+import { fontModul } from "@/app/fonts";
 import { redirect } from "next/navigation";
 import HomeTopBar from "@/components/HomeTopBar";
 import { QA_HOME_BY_ROLE, requirePageRole, type Session } from "@/lib/auth";
@@ -178,7 +179,7 @@ export default async function SectionPage() {
   const sdLabel = new Date(`${sd}T12:00:00+07:00`).toLocaleDateString("id-ID", { weekday: "short", day: "numeric", month: "short", timeZone: "Asia/Jakarta" });
 
   return (
-    <div className="min-h-screen anim-page">
+    <div className={`min-h-screen anim-page ${fontModul}`}>
       <HomeTopBar name={session.name} role={{ operator: "Operator", leader: "Leader", manager: "Manajemen", admin: "Admin", ppic: "PPIC" }[r]} />
       <div className="mx-auto max-w-[1240px] px-4 pb-12 pt-5 lg:px-8 lg:pt-7">
         {/* Hero */}
@@ -253,33 +254,8 @@ export default async function SectionPage() {
           })}
         </div>
 
-        {/* Bawah: ringkasan, perlu perhatian, menu cepat */}
-        <div className="mt-6 grid gap-4 lg:grid-cols-[1.2fr_1.2fr_1fr]">
-          <section className="card p-5">
-            <h3 className="flex items-center gap-2 font-bold text-slate-900">
-              <svg viewBox="0 0 24 24" className="h-5 w-5 text-brand-600" fill="none" stroke="currentColor" strokeWidth={2}><path d="M5 20V11M12 20V5M19 20v-6" /></svg>
-              Ringkasan Produksi
-            </h3>
-            {ringkas.length ? (
-              <div className="mt-3 divide-y divide-slate-100">
-                {ringkas.map(({ sec, i }) => (
-                  <div key={sec} className="flex items-center gap-3 py-2.5">
-                    <div className="w-14 text-sm font-semibold text-slate-700">{sec}</div>
-                    <div className="grid flex-1 grid-cols-2 gap-2">
-                      {i!.stats.map((x) => (
-                        <div key={x.label}>
-                          <div className={`text-base font-bold tabular-nums ${x.tone ? TONE[x.tone] : "text-slate-900"}`}>{x.value}</div>
-                          <div className="text-[11px] text-slate-500">{x.label}</div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="mt-3 text-sm text-slate-500">Belum ada data untuk diringkas.</p>
-            )}
-          </section>
+        {/* Bawah: perlu perhatian, menu cepat (angka ringkasan sudah ada di kartu modul) */}
+        <div className="mt-6 grid gap-4 lg:grid-cols-[1.6fr_1fr]">
 
           <section className="card p-5">
             <h3 className="flex items-center justify-between gap-2 font-bold text-slate-900">
