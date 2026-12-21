@@ -59,14 +59,21 @@ async function infoPress(sd: string): Promise<Info> {
 }
 
 async function infoQa(sd: string): Promise<Info> {
-  const v = await buildToday(sd);
+  // Hari libur (Sab/Min) biasanya kosong: pakai hari terakhir yang ada produksinya (maks 4 hari mundur).
+  let tgl = sd;
+  let v = await buildToday(tgl);
+  for (let i = 1; i <= 4 && !v.stats.qty; i++) {
+    tgl = addDays(sd, -i);
+    v = await buildToday(tgl);
+  }
   const s = v.stats;
+  const hari = new Date(`${tgl}T12:00:00+07:00`).toLocaleDateString("id-ID", { weekday: "short", day: "numeric", month: "short", timeZone: "Asia/Jakarta" });
   const alerts: Alert[] = [];
   if (s.waiting) alerts.push({ tone: "warn", sec: "QA", text: `${s.waiting} laporan menunggu validasi`, href: "/?page=leader" });
-  if (v.missing.length) alerts.push({ tone: "warn", sec: "QA", text: `${v.missing.length} operator belum lapor kemarin`, href: "/hari-ini" });
+  if (v.missing.length) alerts.push({ tone: "warn", sec: "QA", text: `${v.missing.length} operator belum lapor (${hari})`, href: "/hari-ini" });
   return {
     stats: [
-      { label: "Produksi kemarin", value: `${nShort(s.qty)} pcs` },
+      { label: `Produksi ${hari}`, value: `${nShort(s.qty)} pcs` },
       { label: "NG rate", value: s.rate == null ? "-" : `${(s.rate * 100).toLocaleString("id-ID", { maximumFractionDigits: 2 })}%`, tone: s.rate != null && s.ppm != null && s.ppm > s.ppmMax ? "bad" : "good" },
     ],
     alerts,
@@ -92,7 +99,7 @@ export default async function SectionPage() {
   const qaHref = QA_HOME_BY_ROLE[r] === "/press" ? "/hari-ini" : QA_HOME_BY_ROLE[r];
   const lead = r === "leader" || r === "admin";
 
-  const [barel, press, qa] = await Promise.all([safe(() => infoBarel(sd)), safe(() => infoPress(sd)), r === "ppic" ? null : safe(() => infoQa(sd))]);
+  const [barel, press, qa] = await Promise.all([safe(() => infoBarel(sd)), safe(() => infoPress(sd)), r === "ppic" ? null : safe(() => infoQa(sd), 9000)]);
 
   const SEC: Sec[] = [
     { k: "press", nama: "Press", ket: "Plan PPIC per MC, hasil harian, loss & PDCA", href: "/press", status: "uji", info: press, foto: "/sec-press.webp" },
