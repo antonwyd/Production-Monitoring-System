@@ -64,7 +64,7 @@ export function PressHeader({ active, canInput, title, sub, children }: { active
           <h1 className="mt-0.5 text-2xl font-semibold tracking-tight text-slate-900">{title}</h1>
           {sub && <p className="mt-1 text-sm text-slate-500">{sub}</p>}
         </div>
-        <nav className="flex max-w-full overflow-x-auto rounded-xl bg-slate-200/60 p-1 text-sm" aria-label="Menu Press">
+        <nav className="flex max-w-full overflow-x-auto rounded-xl bg-slate-200/60 p-1 text-sm lg:hidden" aria-label="Menu Press">
           {TABS.filter((t) => t.who === "all" || canInput).map((t) => (
             <a
               key={t.k}
@@ -140,7 +140,7 @@ export function Panel({ title, sub, right, children, className = "", pad = true 
           {right}
         </div>
       )}
-      <div className={pad ? "p-5" : ""}>{children}</div>
+      <div className={pad ? "p-5" : "pt-3"}>{children}</div>
     </section>
   );
 }

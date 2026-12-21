@@ -1,0 +1,299 @@
+import { CountUp } from "@/components/Motion";
+import type { RingkasMc } from "@/lib/press/logic";
+import type { StokMc } from "@/lib/press/stok";
+import { n0, pct } from "./ui";
+
+/* ------------------------------------------------------------------ */
+/* Dashboard Press: kartu KPI, grafik harian, tabel MC.                */
+/* Satu bahasa warna: hijau = capai plan, merah = kurang, ungu = kirim  */
+/* ke Barrel, abu-abu = plan / belum lewat.                             */
+/* ------------------------------------------------------------------ */
+
+export const ICO = {
+  box: "M21 8l-9-5-9 5 9 5 9-5zM3 8v8l9 5 9-5V8M12 13v8",
+  stock: "M3 7l9-4 9 4-9 4-9-4zM3 12l9 4 9-4M3 17l9 4 9-4",
+  clock: "M12 7v5l3 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z",
+  alert: "M12 9v4M12 17h.01M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z",
+};
+
+const achText = (v: number | null) => (v == null ? "text-slate-400" : v >= 1 ? "text-emerald-600" : v >= 0.9 ? "text-amber-600" : "text-rose-600");
+const achBg = (v: number | null) => (v == null ? "bg-slate-300" : v >= 1 ? "bg-emerald-500" : v >= 0.9 ? "bg-amber-400" : "bg-rose-500");
+const short = (v: number) =>
+  Math.abs(v) >= 1e6 ? `${(v / 1e6).toLocaleString("id-ID", { maximumFractionDigits: 1 })} jt` : Math.abs(v) >= 1e3 ? `${(v / 1e3).toLocaleString("id-ID", { maximumFractionDigits: 0 })} rb` : n0(v);
+const dow = (d: string) => new Date(`${d}T00:00:00Z`).getUTCDay();
+
+/** Kartu KPI: ikon dalam gelembung, judul kecil kapital, angka besar berjalan. */
+export function Kpi({ icon, title, help, tone = "brand", children }: { icon: string; title: string; help: string; tone?: "brand" | "violet" | "blue" | "rose"; children: React.ReactNode }) {
+  const bubble = { brand: "bg-brand-50 text-brand-600", violet: "bg-violet-50 text-violet-700", blue: "bg-blue-50 text-blue-700", rose: "bg-rose-50 text-rose-600" }[tone];
+  return (
+    <div className="card lift anim-in flex flex-col gap-2.5 p-5" title={help}>
+      <div className="flex items-center gap-2.5">
+        <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl ${bubble}`}>
+          <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+            <path d={icon} />
+          </svg>
+        </span>
+        <span className="text-[12px] font-semibold uppercase tracking-[0.08em] text-slate-500">{title}</span>
+      </div>
+      {children}
+    </div>
+  );
+}
+
+export function Bar({ v }: { v: number | null }) {
+  return (
+    <div className="h-1.5 overflow-hidden rounded-full bg-slate-100">
+      <div className={`anim-bar h-full rounded-full ${achBg(v)}`} style={{ width: `${Math.max(0, Math.min(1, v ?? 0)) * 100}%` }} />
+    </div>
+  );
+}
+
+export function KpiAngka({ value, unit, decimals = 0, cls = "text-slate-900" }: { value: number; unit?: string; decimals?: number; cls?: string }) {
+  return (
+    <div className={`text-[30px] font-bold leading-none tracking-tight tabular-nums ${cls}`}>
+      <CountUp value={value} decimals={decimals} />
+      {unit && <span className="ml-1 text-sm font-semibold text-slate-400">{unit}</span>}
+    </div>
+  );
+}
+
+/* --------------------------- Grafik harian --------------------------- */
+
+const W = 640;
+const H = 240;
+const PL = 48;
+const PR = 14;
+const PT = 16;
+const PB = 28;
+const nice = (v: number) => {
+  if (v <= 0) return 1;
+  const p = 10 ** Math.floor(Math.log10(v));
+  const m = v / p;
+  return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 2.5 ? 2.5 : m <= 5 ? 5 : 10) * p;
+};
+
+function Grid({ max }: { max: number }) {
+  const ih = H - PT - PB;
+  return (
+    <>
+      {[0, 0.25, 0.5, 0.75, 1].map((f) => {
+        const y = PT + ih * (1 - f);
+        return (
+          <g key={f}>
+            <line x1={PL} x2={W - PR} y1={y} y2={y} stroke="#e2e8f0" strokeDasharray={f ? "3 5" : undefined} />
+            <text x={PL - 8} y={y + 3.5} textAnchor="end" fontSize="11.5" fill="#94a3b8">
+              {short(max * f)}
+            </text>
+          </g>
+        );
+      })}
+    </>
+  );
+}
+
+export type Harian = { d: string; plan: number; act: number | null };
+
+/** Result harian semua MC: batang hijau = capai plan, merah = kurang; garis hitam = plan hari itu. */
+export function GrafikHarian({ data }: { data: Harian[] }) {
+  const iw = W - PL - PR;
+  const ih = H - PT - PB;
+  const max = nice(Math.max(1, ...data.map((x) => Math.max(x.plan, x.act ?? 0))) * 1.08);
+  const bw = iw / data.length;
+  const y = (v: number) => PT + ih * (1 - v / max);
+  const plan = data.map((x, i) => (x.plan > 0 ? `M${PL + i * bw + 2},${y(x.plan)} L${PL + (i + 1) * bw - 2},${y(x.plan)}` : "")).join(" ");
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label="Result harian vs plan">
+      <Grid max={max} />
+      {data.map((x, i) => {
+        const libur = dow(x.d) === 0 || dow(x.d) === 6;
+        const bx = PL + i * bw + bw * 0.16;
+        const w = bw * 0.68;
+        const ok = x.act != null && x.act >= x.plan;
+        return (
+          <g key={x.d}>
+            <title>{`${Number(x.d.slice(8))}/${Number(x.d.slice(5, 7))} · plan ${n0(x.plan)} · result ${x.act == null ? "-" : n0(x.act)}${x.act != null && x.plan ? ` (${pct(x.act / x.plan)})` : ""}`}</title>
+            {libur && <rect x={PL + i * bw} y={PT} width={bw} height={ih} fill="#f8fafc" />}
+            {x.act == null && x.plan > 0 && <rect x={bx} y={y(x.plan)} width={w} height={y(0) - y(x.plan)} rx={3} fill="#f1f5f9" />}
+            {x.act != null && x.act > 0 && <rect x={bx} y={y(x.act)} width={w} height={y(0) - y(x.act)} rx={3} fill={ok ? "#10b981" : "#f43f5e"} />}
+            <text x={PL + i * bw + bw / 2} y={H - 10} textAnchor="middle" fontSize="11.5" fill={libur ? "#cbd5e1" : "#64748b"}>
+              {Number(x.d.slice(8))}
+            </text>
+          </g>
+        );
+      })}
+      <path d={plan} fill="none" stroke="#0f172a" strokeWidth={2.5} strokeLinecap="round" />
+    </svg>
+  );
+}
+
+/** Kumulatif: plan (putus-putus) vs result (area), dengan angka di ujung. */
+export function GrafikKumulatif({ data }: { data: Harian[] }) {
+  const iw = W - PL - PR;
+  const ih = H - PT - PB;
+  let cp = 0,
+    ca = 0;
+  const pts = data.map((x) => {
+    cp += x.plan;
+    if (x.act != null) ca += x.act;
+    return { d: x.d, p: cp, a: x.act != null ? ca : null };
+  });
+  const max = nice(Math.max(1, cp, ca) * 1.05);
+  const step = iw / data.length;
+  const X = (i: number) => PL + step * (i + 0.5);
+  const Y = (v: number) => PT + ih * (1 - v / max);
+  const planD = pts.map((p, i) => `${i ? "L" : "M"}${X(i)},${Y(p.p)}`).join(" ");
+  const act = pts.map((p, i) => ({ ...p, i })).filter((p) => p.a != null);
+  const actD = act.map((p, j) => `${j ? "L" : "M"}${X(p.i)},${Y(p.a!)}`).join(" ");
+  const last = act.at(-1);
+  const ok = last ? last.a! >= pts[last.i].p : true;
+  const c = ok ? "#10b981" : "#e11d48";
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label="Kumulatif plan vs result">
+      <defs>
+        <linearGradient id="kum-fill" x1="0" x2="0" y1="0" y2="1">
+          <stop offset="0" stopColor={c} stopOpacity="0.22" />
+          <stop offset="1" stopColor={c} stopOpacity="0.02" />
+        </linearGradient>
+      </defs>
+      <Grid max={max} />
+      {act.length > 0 && <path d={`${actD} L${X(last!.i)},${Y(0)} L${X(act[0].i)},${Y(0)} Z`} fill="url(#kum-fill)" />}
+      <path d={planD} fill="none" stroke="#334155" strokeWidth={2} strokeDasharray="6 4" />
+      {act.length > 0 && <path d={actD} fill="none" stroke={c} strokeWidth={3} strokeLinejoin="round" />}
+      {last && (
+        <g>
+          <circle cx={X(last.i)} cy={Y(last.a!)} r={5} fill="white" stroke={c} strokeWidth={3} />
+          <rect x={X(last.i) - 40} y={Y(last.a!) - 30} width={80} height={20} rx={10} fill={c} />
+          <text x={X(last.i)} y={Y(last.a!) - 16} textAnchor="middle" fontSize="11.5" fontWeight="700" fill="white">
+            {short(last.a!)}
+          </text>
+          <text x={W - PR} y={Y(cp) - 6} textAnchor="end" fontSize="11.5" fill="#334155" fontWeight="600">
+            Plan {short(cp)}
+          </text>
+        </g>
+      )}
+      {pts.map((p, i) =>
+        i % 2 === 0 ? (
+          <text key={p.d} x={X(i)} y={H - 10} textAnchor="middle" fontSize="11.5" fill="#64748b">
+            {Number(p.d.slice(8))}
+          </text>
+        ) : null,
+      )}
+    </svg>
+  );
+}
+
+export const Leg = ({ c, t, line, dash }: { c: string; t: string; line?: boolean; dash?: boolean }) => (
+  <span className="inline-flex items-center gap-1.5">
+    {line ? <span className={`w-5 border-t-[2.5px] ${dash ? "border-dashed" : ""}`} style={{ borderColor: c }} /> : <span className="h-2.5 w-2.5 rounded-[3px]" style={{ background: c }} />}
+    {t}
+  </span>
+);
+
+/* ------------------------------ Tabel MC ------------------------------ */
+
+/** Mini grafik 1 bulan per MC: batang per hari (hijau / merah), M = MC mati. */
+function Spark({ r }: { r: RingkasMc }) {
+  const max = Math.max(1, ...r.hari.map((h) => Math.max(h.plan, h.actual ?? 0)));
+  const n = r.hari.length;
+  const w = 6,
+    g = 2,
+    h = 30;
+  return (
+    <svg viewBox={`0 0 ${n * (w + g)} ${h}`} width={n * (w + g)} height={h} className="block" role="img" aria-label={`Harian ${r.mesin.kode}`}>
+      {r.hari.map((d, i) => {
+        const x = i * (w + g);
+        const libur = dow(d.tanggal) === 0 || dow(d.tanggal) === 6;
+        const tip = `${Number(d.tanggal.slice(8))}/${Number(d.tanggal.slice(5, 7))} · plan ${n0(d.plan)} · result ${d.actual == null ? "-" : n0(d.actual)}${d.mati ? " · MC MATI" : ""}${d.penyebab ? ` · ${d.penyebab}` : ""}`;
+        if (d.mati)
+          return (
+            <g key={d.tanggal}>
+              <title>{tip}</title>
+              <rect x={x} y={0} width={w} height={h} rx={1} fill="#e11d48" />
+            </g>
+          );
+        const ph = (d.plan / max) * (h - 2);
+        const ah = ((d.actual ?? 0) / max) * (h - 2);
+        return (
+          <g key={d.tanggal}>
+            <title>{tip}</title>
+            {libur && d.plan === 0 && d.actual == null ? <rect x={x} y={h - 2} width={w} height={2} rx={1} fill="#e2e8f0" /> : null}
+            {d.plan > 0 && <rect x={x} y={h - ph} width={w} height={ph} rx={1} fill="#e2e8f0" />}
+            {d.actual != null && d.actual > 0 && <rect x={x} y={h - ah} width={w} height={ah} rx={1} fill={d.actual >= d.plan ? "#10b981" : "#f43f5e"} />}
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
+/** Satu baris per MC: hasil vs plan, tren harian, running time, kirim ke Barrel, stok. */
+export function TabelMc({ rows, stok, sd }: { rows: RingkasMc[]; stok: StokMc[]; sd: string }) {
+  const S = new Map(stok.map((s) => [s.mesin.id, s]));
+  const th = "px-3 py-3 text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500";
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full min-w-[1120px] text-sm tabular-nums">
+        <thead>
+          <tr className="border-b border-slate-200 bg-slate-50/70 text-left">
+            <th className={`${th} pl-5`}>Mesin</th>
+            <th className={`${th} text-right`}>Plan s/d</th>
+            <th className={`${th} text-right`}>Result</th>
+            <th className={`${th} w-[180px]`}>Pencapaian</th>
+            <th className={th}>Harian (tgl 1 – akhir bulan)</th>
+            <th className={`${th} text-right`}>Running time</th>
+            <th className={`${th} text-right text-violet-700`}>Kirim Barrel</th>
+            <th className={`${th} pr-5 text-right`}>Stok</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => {
+            const s = S.get(r.mesin.id);
+            const ach = r.planSd ? r.actualSd / r.planSd : null;
+            const mati = r.terakhir?.mc === "mati";
+            const jamPlan = r.hari.filter((h) => h.plan > 0 && h.tanggal <= sd).length * Number(r.mesin.jam_plan_hari ?? 8);
+            const jam = r.jamNormal + r.jamOt;
+            return (
+              <tr key={r.mesin.id} className="border-b border-slate-100 transition-colors last:border-0 hover:bg-slate-50/70">
+                <td className="py-3 pl-5 pr-3">
+                  <div className="flex items-center gap-2.5">
+                    <span className={`relative grid h-9 w-11 shrink-0 place-items-center rounded-lg text-[13px] font-bold ${mati ? "bg-rose-600 text-white" : "bg-slate-900 text-white"}`}>
+                      {r.mesin.kode.replace("MC", "")}
+                      <span className={`absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full ring-2 ring-white ${mati ? "bg-rose-400" : r.terakhir ? "bg-emerald-500" : "bg-slate-300"}`} />
+                    </span>
+                    <div className="min-w-0 leading-tight">
+                      <div className="font-semibold text-slate-900">{r.type || r.mesin.type_utama || "-"}</div>
+                      <div className="truncate text-xs text-slate-400">
+                        {r.mesin.jenis ?? ""}
+                        {r.operator ? ` · ${r.operator}` : ""}
+                        {mati && <b className="text-rose-600"> · MATI</b>}
+                      </div>
+                    </div>
+                  </div>
+                </td>
+                <td className="px-3 text-right text-slate-500">{n0(r.planSd)}</td>
+                <td className="px-3 text-right font-semibold text-slate-900">{n0(r.actualSd)}</td>
+                <td className="px-3">
+                  <div className="flex items-center gap-2">
+                    <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-100">
+                      <div className={`anim-bar h-full rounded-full ${achBg(ach)}`} style={{ width: `${Math.min(1, ach ?? 0) * 100}%` }} />
+                    </div>
+                    <span className={`w-14 text-right text-[13px] font-bold ${achText(ach)}`}>{pct(ach)}</span>
+                  </div>
+                </td>
+                <td className="px-3">
+                  <Spark r={r} />
+                </td>
+                <td className="px-3 text-right">
+                  <span className="font-medium text-slate-800">{n0(jam)}</span>
+                  <span className="text-slate-400"> / {n0(jamPlan)} j</span>
+                </td>
+                <td className="px-3 text-right font-semibold text-violet-700">{s?.kirim ? short(s.kirim) : <span className="font-normal text-slate-300">–</span>}</td>
+                <td className={`py-3 pl-3 pr-5 text-right font-semibold ${s && s.akhir < 0 ? "text-rose-600" : "text-slate-900"}`}>{s ? short(s.akhir) : "-"}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
