@@ -70,7 +70,8 @@ function pressNav(role: Session["role"]): NavGroup[] {
       items: [
         { key: "press", href: "/press", label: "Dashboard", icon: "dash" },
         ...(lead ? [{ key: "press-input", href: "/press/input", label: "Input Hasil", icon: "form" }] : []),
-        { key: "press-stok", href: "/press/stok", label: "Stok & Kirim Barrel", icon: "box" },
+        ...(lead ? [{ key: "press-kirim", href: "/press/kirim", label: "Kirim ke Barrel", icon: "box" }] : []),
+        { key: "press-stok", href: "/press/stok", label: "Stok Press", icon: "data" },
         { key: "press-plan", href: "/press/plan", label: "Plan PPIC", icon: "today" },
         { key: "press-pdca", href: "/press/pdca", label: "Masalah & PDCA", icon: "check" },
         ...(lead ? [{ key: "press-master", href: "/press/master", label: "Master Mesin", icon: "data" }] : []),

@@ -76,6 +76,7 @@ export default function InputHasil({ tanggal, mesin, plan, hasil, stok = [] }: {
   const [bukaHp, setBukaHp] = useState(false);
   const [filter, setFilter] = useState<"semua" | "belum" | "selesai">("semua");
   const [semuaMc, setSemuaMc] = useState(false);
+  const [mode, setMode] = useState<"isi" | "lihat">("isi");
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<{ ok: boolean; t: string } | null>(null);
   const [yakinHapus, setYakinHapus] = useState(false);
@@ -88,7 +89,7 @@ export default function InputHasil({ tanggal, mesin, plan, hasil, stok = [] }: {
     const a = parseId(r.pcs);
     const mati = r.mc === "mati";
     const wajib = mati || (a != null && a < r.plan);
-    return { r, i, a, mati, wajib, k: kondisi(r, i), kirim: parseId(r.kirim) ?? 0 };
+    return { r, i, a, mati, wajib, k: kondisi(r, i) };
   });
   const relevan = view.filter((v) => semuaMc || v.r.plan > 0 || v.r.ada || v.k === "berubah" || v.i === sel);
   const daftar = relevan.filter((v) => (filter === "belum" ? v.k === "belum" || v.k === "berubah" : filter === "selesai" ? v.k === "tersimpan" || v.k === "mati" : true));
@@ -98,7 +99,6 @@ export default function InputHasil({ tanggal, mesin, plan, hasil, stok = [] }: {
   const totPlan = view.reduce((s, v) => s + v.r.plan, 0);
   const tersimpan = base.map((b) => JSON.parse(b) as string[]);
   const totAct = view.reduce((s, v) => s + (v.r.ada ? (parseId(tersimpan[v.i][3]) ?? 0) : 0), 0);
-  const totKirim = tersimpan.reduce((s, b) => s + (parseId(b[9]) ?? 0), 0);
   const nMati = view.filter((v) => v.r.ada && v.mati).length;
 
   useEffect(() => {
@@ -146,7 +146,6 @@ export default function InputHasil({ tanggal, mesin, plan, hasil, stok = [] }: {
           kategori_4m: wajib ? r.m4 || null : null,
           catatan: r.catatan.trim() || null,
         })),
-        kirim: list.map(({ r }) => ({ mesin_id: r.mesin.id, type: r.type.trim() || null, qty: Math.round(parseId(r.kirim) ?? 0) })),
       }),
     });
     const j = await res.json().catch(() => ({}));
@@ -234,7 +233,6 @@ export default function InputHasil({ tanggal, mesin, plan, hasil, stok = [] }: {
 
   const cur = view[sel];
   const r = cur.r;
-  const stokAkhir = r.stok + (cur.a ?? 0) - cur.kirim;
   const rasio = r.plan > 0 && cur.a != null ? cur.a / r.plan : null;
   const warnaRasio = rasio == null ? "bg-slate-300" : rasio >= 1 ? "bg-emerald-500" : rasio >= 0.9 ? "bg-amber-500" : "bg-rose-500";
 
@@ -262,7 +260,6 @@ export default function InputHasil({ tanggal, mesin, plan, hasil, stok = [] }: {
         {[
           { t: "Plan", v: n0(totPlan) },
           { t: "Actual tersimpan", v: n0(totAct), s: totPlan ? pct(totAct / totPlan) : "", c: totAct >= totPlan && totPlan ? "text-emerald-700" : "text-slate-900" },
-          { t: "Kirim ke Barrel", v: n0(totKirim), c: "text-violet-700" },
           { t: "MC mati", v: String(nMati), c: nMati ? "text-rose-600" : "text-slate-900" },
         ].map((k) => (
           <div key={k.t}>
@@ -274,7 +271,30 @@ export default function InputHasil({ tanggal, mesin, plan, hasil, stok = [] }: {
         ))}
       </div>
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[340px_minmax(0,1fr)]">
+      <div className="mb-4 inline-flex rounded-xl bg-white p-1 shadow-sm ring-1 ring-slate-200">
+        {(
+          [
+            ["isi", "Isi / ubah data"],
+            ["lihat", `Lihat hasil input (${selesai} MC)`],
+          ] as const
+        ).map(([k, l]) => (
+          <button key={k} type="button" onClick={() => setMode(k)} className={`rounded-lg px-4 py-2 text-sm font-semibold transition ${mode === k ? "bg-slate-900 text-white shadow-sm" : "text-slate-500 hover:text-slate-800"}`}>
+            {l}
+          </button>
+        ))}
+      </div>
+
+      {mode === "lihat" && (
+        <Rekap
+          data={view.filter((v) => v.r.ada).map((v) => ({ v, s: tersimpan[v.i] }))}
+          onUbah={(i) => {
+            setMode("isi");
+            pilih(i);
+          }}
+        />
+      )}
+
+      <div className={`grid grid-cols-1 gap-4 lg:grid-cols-[340px_minmax(0,1fr)] ${mode === "lihat" ? "hidden" : ""}`}>
         {/* ---------------- Daftar MC ---------------- */}
         <aside className={`${bukaHp ? "hidden lg:block" : ""}`}>
           <div className="card overflow-hidden lg:sticky lg:top-4">
@@ -456,20 +476,9 @@ export default function InputHasil({ tanggal, mesin, plan, hasil, stok = [] }: {
                 </div>
               </Langkah>
 
-              {/* 5. Kirim ke Barrel */}
-              <Langkah no={r.mc === "running" ? 5 : 4} judul="Kirim ke Barrel (pcs)">
-                <div className="flex flex-wrap items-center gap-3">
-                  <input inputMode="numeric" className="w-full max-w-[220px] rounded-xl border-2 border-slate-200 bg-white px-4 py-2.5 text-right text-xl font-semibold tabular-nums outline-none transition focus:border-violet-500 focus:ring-4 focus:ring-violet-100" placeholder="0" value={r.kirim} onChange={(e) => set(sel, { kirim: fmtDigits(e.target.value) })} />
-                  <div className="rounded-xl bg-slate-50 px-3 py-2 text-xs tabular-nums text-slate-600 ring-1 ring-slate-200">
-                    Stok kemarin <b>{n0(r.stok)}</b> + hasil <b>{n0(cur.a ?? 0)}</b> − kirim <b>{n0(cur.kirim)}</b> = <b className={`text-sm ${stokAkhir < 0 ? "text-rose-600" : "text-slate-900"}`}>{n0(stokAkhir)}</b>
-                  </div>
-                </div>
-                {stokAkhir < 0 && <p className="mt-2 text-xs font-semibold text-rose-600">Stok jadi minus. Cek lagi qty kirim.</p>}
-              </Langkah>
-
               {/* 6. Penyebab */}
               {cur.wajib && (
-                <Langkah no={r.mc === "running" ? 6 : 5} judul={cur.mati ? "Kenapa mesin mati?" : "Kenapa kurang dari plan?"} wajib>
+                <Langkah no={r.mc === "running" ? 5 : 4} judul={cur.mati ? "Kenapa mesin mati?" : "Kenapa kurang dari plan?"} wajib>
                   <div className="flex flex-wrap gap-2">
                     {KATEGORI_4M.map((m) => (
                       <button key={m} type="button" onClick={() => set(sel, { m4: m })} className={`rounded-full px-3.5 py-1.5 text-sm font-semibold transition ${r.m4 === m ? "bg-brand-600 text-white shadow-sm" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}>
@@ -580,6 +589,87 @@ function JamInput({ value, placeholder, onChange, pilihan, tone }: { value: stri
           {p}
         </button>
       ))}
+    </div>
+  );
+}
+
+type RekapItem = { v: { r: Row; i: number; mati: boolean }; s: string[] };
+function Rekap({ data, onUbah }: { data: RekapItem[]; onUbah: (i: number) => void }) {
+  const num = (x: string) => parseId(x) ?? 0;
+  const totPlan = data.reduce((a, d) => a + d.v.r.plan, 0);
+  const totAct = data.reduce((a, d) => a + num(d.s[3]), 0);
+  const totJam = data.reduce((a, d) => a + num(d.s[4]), 0);
+  const totOt = data.reduce((a, d) => a + num(d.s[5]), 0);
+  if (!data.length) return <div className="card p-10 text-center text-slate-400">Belum ada data yang disimpan untuk tanggal ini.</div>;
+  return (
+    <div className="card overflow-hidden">
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[980px] text-sm">
+          <thead>
+            <tr className="bg-slate-50/70 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+              <th className="py-3 pl-5">MC</th>
+              <th className="px-3">Type</th>
+              <th className="px-3">Operator</th>
+              <th className="px-3">Status</th>
+              <th className="px-3 text-right">Plan</th>
+              <th className="px-3 text-right">Hasil</th>
+              <th className="px-3 text-right">%</th>
+              <th className="px-3 text-right">Jam N</th>
+              <th className="px-3 text-right">OT</th>
+              <th className="px-3">Penyebab</th>
+              <th className="px-3">Disimpan</th>
+              <th className="py-3 pl-3 pr-5" />
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {data.map(({ v, s }) => {
+              const [type, operator, mc, pcs, jam, ot, penyebab, m4] = s;
+              const a = num(pcs);
+              const rr = v.r.plan ? a / v.r.plan : null;
+              return (
+                <tr key={v.r.mesin.id} className="hover:bg-slate-50/60">
+                  <td className="py-2.5 pl-5 font-semibold text-slate-900">{v.r.mesin.kode}</td>
+                  <td className="px-3 text-slate-600">{type || "-"}</td>
+                  <td className="px-3 text-slate-600">{operator || <span className="text-slate-300">-</span>}</td>
+                  <td className="px-3">
+                    {mc === "mati" ? <span className="rounded-md bg-rose-100 px-2 py-0.5 text-xs font-bold text-rose-700">MATI</span> : <span className="rounded-md bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700">Running</span>}
+                  </td>
+                  <td className="px-3 text-right tabular-nums text-slate-500">{v.r.plan ? n0(v.r.plan) : "-"}</td>
+                  <td className="px-3 text-right font-semibold tabular-nums text-slate-900">{n0(a)}</td>
+                  <td className={`px-3 text-right font-semibold tabular-nums ${rr == null ? "text-slate-400" : rr >= 1 ? "text-emerald-700" : "text-rose-600"}`}>{rr == null ? "-" : pct(rr)}</td>
+                  <td className="px-3 text-right tabular-nums">{jam || "-"}</td>
+                  <td className="px-3 text-right tabular-nums text-amber-700">{ot || "-"}</td>
+                  <td className="max-w-[240px] truncate px-3 text-xs text-slate-600" title={penyebab}>
+                    {penyebab ? `${m4 ? `[${m4}] ` : ""}${penyebab}` : <span className="text-slate-300">-</span>}
+                  </td>
+                  <td className="px-3 text-xs text-slate-500">
+                    {v.r.oleh ?? "-"}
+                    {v.r.pada ? ` · ${jamWib(v.r.pada)}` : ""}
+                  </td>
+                  <td className="py-2 pl-3 pr-5 text-right">
+                    <button type="button" onClick={() => onUbah(v.i)} className="rounded-lg px-3 py-1.5 text-xs font-semibold text-brand-700 ring-1 ring-brand-200 hover:bg-brand-50">
+                      Ubah
+                    </button>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+          <tfoot>
+            <tr className="bg-slate-900 text-white">
+              <td className="py-3 pl-5 font-semibold" colSpan={4}>
+                Total {data.length} MC
+              </td>
+              <td className="px-3 text-right tabular-nums">{n0(totPlan)}</td>
+              <td className="px-3 text-right font-semibold tabular-nums">{n0(totAct)}</td>
+              <td className="px-3 text-right font-semibold tabular-nums">{totPlan ? pct(totAct / totPlan) : "-"}</td>
+              <td className="px-3 text-right tabular-nums">{n0(totJam)}</td>
+              <td className="px-3 text-right tabular-nums">{n0(totOt)}</td>
+              <td colSpan={3} />
+            </tr>
+          </tfoot>
+        </table>
+      </div>
     </div>
   );
 }
