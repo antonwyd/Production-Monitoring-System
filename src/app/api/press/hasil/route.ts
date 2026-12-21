@@ -2,7 +2,7 @@ import { z } from "zod";
 import { handle, readJson } from "@/lib/api";
 import { HttpError, requireApiRole } from "@/lib/auth";
 import { isValidDate } from "@/lib/dates";
-import { simpanHasil, simpanKirim } from "@/lib/press/data";
+import { hapusHasil, simpanHasil, simpanKirim } from "@/lib/press/data";
 import { KATEGORI_4M } from "@/lib/press/logic";
 
 const Body = z.object({
@@ -33,8 +33,8 @@ export async function POST(req: Request) {
     const s = await requireApiRole(["leader", "admin"]);
     const b = Body.parse(await readJson(req));
     if (!isValidDate(b.tanggal)) throw new HttpError(400, "Tanggal tidak valid.");
-    const kurang = b.rows.filter((r) => (r.mc_status === "mati" || (r.pcs_ok !== r.plan && !(r.plan === 0 && r.pcs_ok === 0))) && !r.penyebab?.trim());
-    if (kurang.length) throw new HttpError(422, `Penyebab wajib diisi untuk MC mati atau yang hasilnya tidak sama dengan plan (${kurang.length} MC).`);
+    const kurang = b.rows.filter((r) => (r.mc_status === "mati" || r.pcs_ok < r.plan) && !r.penyebab?.trim());
+    if (kurang.length) throw new HttpError(422, `Penyebab wajib diisi untuk MC mati atau yang hasilnya di bawah plan (${kurang.length} MC).`);
     const n = await simpanHasil(
       b.tanggal,
       b.rows.map(({ plan: _p, ...r }) => ({ ...r, penyebab: r.penyebab?.trim() || null, catatan: r.catatan?.trim() || null, operator: r.operator?.trim() || null })),
@@ -42,5 +42,17 @@ export async function POST(req: Request) {
     );
     const k = b.kirim.length ? await simpanKirim(b.tanggal, b.kirim, s.name) : 0;
     return Response.json({ ok: true, saved: n, kirim: k });
+  });
+}
+
+export async function DELETE(req: Request) {
+  return handle(async () => {
+    const s = await requireApiRole(["leader", "admin"]);
+    const u = new URL(req.url);
+    const tanggal = u.searchParams.get("tanggal") ?? "";
+    const mesinId = Number(u.searchParams.get("mesin_id"));
+    if (!isValidDate(tanggal) || !Number.isInteger(mesinId)) throw new HttpError(400, "Parameter tidak valid.");
+    const ok = await hapusHasil(tanggal, mesinId, s.name);
+    return Response.json({ ok });
   });
 }

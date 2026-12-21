@@ -1,17 +1,41 @@
 "use client";
-import { useMemo, useState } from "react";
-import { KATEGORI_4M, statusOf, STATUS_LABEL, type Hasil, type McStatus, type Mesin, type PlanCell, type Status } from "@/lib/press/logic";
-import { fmtDigits, n0, parseId, pct, STATUS_DOT, STATUS_TEXT } from "./ui";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { KATEGORI_4M, type Hasil, type McStatus, type Mesin, type PlanCell } from "@/lib/press/logic";
+import { fmtDigits, n0, parseId, pct } from "./ui";
 
-type Row = { mesin: Mesin; plan: number; type: string; operator: string; mc: McStatus; pcs: string; jam: string; ot: string; penyebab: string; m4: string; catatan: string; ada: boolean; kirim: string; stok: number };
+type Row = {
+  mesin: Mesin;
+  plan: number;
+  type: string;
+  operator: string;
+  mc: McStatus;
+  pcs: string;
+  jam: string;
+  ot: string;
+  penyebab: string;
+  m4: string;
+  catatan: string;
+  kirim: string;
+  stok: number;
+  /** Sudah ada di database. */
+  ada: boolean;
+  oleh: string | null;
+  pada: string | null;
+};
+type Stok = { mesin_id: number; sebelum: number; kirim: number };
+type Kondisi = "belum" | "tersimpan" | "berubah" | "mati";
 
 const fmtJam = (s: string) => s.replace(/[^\d.,]/g, "");
-const JAM_NORMAL = "8";
-/** Running time standar MC per hari (master), default 8 jam. */
-const jamStd = (m: Mesin) => (m.jam_plan_hari ? String(m.jam_plan_hari).replace(".", ",") : JAM_NORMAL);
+const jamStd = (m: Mesin) => (m.jam_plan_hari ? String(m.jam_plan_hari).replace(".", ",") : "8");
+const jamTxt = (v: number | null | undefined) => (v == null ? "" : String(v).replace(".", ","));
+const isiData = (r: Row) => JSON.stringify([r.type, r.operator, r.mc, r.pcs, r.jam, r.ot, r.penyebab, r.m4, r.catatan, r.kirim]);
+const jamWib = (iso: string | null) => (iso ? new Date(iso).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jakarta" }) : "");
 
-/** Input hasil harian Press per MC: type, operator, status MC (running / mati), qty, jam kerja normal + OT. */
-export default function InputHasil({ tanggal, mesin, plan, hasil, stok = [] }: { tanggal: string; mesin: Mesin[]; plan: PlanCell[]; hasil: Hasil[]; revisi: number | null; stok?: { mesin_id: number; sebelum: number; kirim: number }[] }) {
+/**
+ * Input hasil harian Press: pilih MC di kiri, isi di kanan, simpan per MC.
+ * Bisa edit dan hapus data MC yang sudah tersimpan.
+ */
+export default function InputHasil({ tanggal, mesin, plan, hasil, stok = [] }: { tanggal: string; mesin: Mesin[]; plan: PlanCell[]; hasil: Hasil[]; revisi: number | null; stok?: Stok[] }) {
   const init = useMemo<Row[]>(
     () =>
       mesin.map((m) => {
@@ -25,120 +49,194 @@ export default function InputHasil({ tanggal, mesin, plan, hasil, stok = [] }: {
           operator: h?.operator ?? m.operator ?? "",
           mc: h?.mc_status === "mati" ? "mati" : "running",
           pcs: h ? n0(h.pcs_ok) : "",
-          jam: h?.jam_jalan != null ? String(h.jam_jalan).replace(".", ",") : "",
-          ot: h?.jam_ot != null && Number(h.jam_ot) > 0 ? String(h.jam_ot).replace(".", ",") : "",
+          jam: jamTxt(h?.jam_jalan),
+          ot: h?.jam_ot != null && Number(h.jam_ot) > 0 ? jamTxt(h.jam_ot) : "",
           penyebab: h?.penyebab ?? "",
           m4: h?.kategori_4m ?? "",
           catatan: h?.catatan ?? "",
-          ada: !!h,
           kirim: st?.kirim ? n0(st.kirim) : "",
           stok: st?.sebelum ?? 0,
+          ada: !!h,
+          oleh: h ? (h.diubah_oleh ?? h.diinput_oleh) : null,
+          pada: h ? (h.diubah_pada ?? h.diinput_pada ?? null) : null,
         };
       }),
     [mesin, plan, hasil, stok],
   );
   const operators = useMemo(() => [...new Set([...mesin.map((m) => m.operator), ...hasil.map((h) => h.operator)].filter((x): x is string => !!x?.trim()))].sort(), [mesin, hasil]);
+
   const [rows, setRows] = useState(init);
-  const [saved, setSaved] = useState(JSON.stringify(init));
-  const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
+  /** Snapshot terakhir yang tersimpan per MC (untuk tanda "berubah" dan tombol Batal). */
+  const [base, setBase] = useState(() => init.map(isiData));
+  const firstOpen = () => {
+    const i = init.findIndex((r) => !r.ada && r.plan > 0);
+    return i >= 0 ? i : 0;
+  };
+  const [sel, setSel] = useState(firstOpen);
+  const [bukaHp, setBukaHp] = useState(false);
+  const [filter, setFilter] = useState<"semua" | "belum" | "selesai">("semua");
+  const [semuaMc, setSemuaMc] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [semua, setSemua] = useState(false);
+  const [toast, setToast] = useState<{ ok: boolean; t: string } | null>(null);
+  const [yakinHapus, setYakinHapus] = useState(false);
+  const qtyRef = useRef<HTMLInputElement>(null);
+
   const set = (i: number, patch: Partial<Row>) => setRows((rs) => rs.map((r, j) => (j === i ? { ...r, ...patch } : r)));
 
+  const kondisi = (r: Row, i: number): Kondisi => (isiData(r) !== base[i] ? "berubah" : !r.ada ? "belum" : r.mc === "mati" ? "mati" : "tersimpan");
   const view = rows.map((r, i) => {
+    const a = parseId(r.pcs);
     const mati = r.mc === "mati";
-    const a = mati ? (parseId(r.pcs) ?? 0) : parseId(r.pcs);
-    const st: Status = a == null ? (r.plan > 0 ? "belum" : "libur") : statusOf(r.plan, a);
-    const wajib = mati || (a != null && a !== r.plan);
-    const k = parseId(r.kirim) ?? 0;
-    /** Stok akhir hari ini = stok kemarin + result - kirim ke Barrel. */
-    const stokAkhir = r.stok + (a ?? 0) - k;
-    return { r, i, a, st, mati, wajib, k, stokAkhir, kurang: wajib && (!r.penyebab.trim() || !r.m4) };
+    const wajib = mati || (a != null && a < r.plan);
+    return { r, i, a, mati, wajib, k: kondisi(r, i), kirim: parseId(r.kirim) ?? 0 };
   });
-  const tampil = semua ? view : view.filter((v) => v.r.plan > 0 || v.r.pcs.trim() !== "" || v.mati || v.r.ada || v.k > 0);
-  const disembunyikan = view.length - tampil.length;
-  const isi = view.filter((v) => v.a != null);
-  const kurang = view.filter((v) => v.kurang);
-  const totPlan = view.reduce((a, v) => a + v.r.plan, 0);
-  const totAct = isi.reduce((a, v) => a + (v.a ?? 0), 0);
-  const nRun = isi.filter((v) => !v.mati).length;
-  const nMati = view.filter((v) => v.mati).length;
-  const nBelum = view.filter((v) => v.st === "belum").length;
-  const jamN = isi.reduce((a, v) => a + (parseId(v.r.jam) ?? 0), 0);
-  const jamOt = isi.reduce((a, v) => a + (parseId(v.r.ot) ?? 0), 0);
-  const totKirim = view.reduce((a, v) => a + v.k, 0);
-  const minus = view.filter((v) => v.stokAkhir < 0);
-  const kirimBerubah = rows.some((r, i) => r.kirim !== init[i]?.kirim);
-  const berubah = JSON.stringify(rows) !== saved;
+  const relevan = view.filter((v) => semuaMc || v.r.plan > 0 || v.r.ada || v.k === "berubah" || v.i === sel);
+  const daftar = relevan.filter((v) => (filter === "belum" ? v.k === "belum" || v.k === "berubah" : filter === "selesai" ? v.k === "tersimpan" || v.k === "mati" : true));
+  const tersembunyi = view.length - relevan.length;
+  const berubah = view.filter((v) => v.k === "berubah");
+  const selesai = relevan.filter((v) => v.r.ada).length;
+  const totPlan = view.reduce((s, v) => s + v.r.plan, 0);
+  const tersimpan = base.map((b) => JSON.parse(b) as string[]);
+  const totAct = view.reduce((s, v) => s + (v.r.ada ? (parseId(tersimpan[v.i][3]) ?? 0) : 0), 0);
+  const totKirim = tersimpan.reduce((s, b) => s + (parseId(b[9]) ?? 0), 0);
+  const nMati = view.filter((v) => v.r.ada && v.mati).length;
 
-  function samaPlan() {
-    setRows((rs) => rs.map((r) => (r.plan > 0 && r.pcs.trim() === "" && r.mc === "running" ? { ...r, pcs: n0(r.plan), jam: r.jam || jamStd(r.mesin) } : r)));
-  }
-  function setMc(i: number, mc: McStatus) {
-    const r = rows[i];
-    set(i, mc === "mati" ? { mc, pcs: r.pcs || "0", jam: r.jam || "0", m4: r.m4 || "Machine" } : { mc, pcs: r.pcs === "0" ? "" : r.pcs, jam: r.jam === "0" ? "" : r.jam });
+  useEffect(() => {
+    if (!berubah.length) return;
+    const h = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", h);
+    return () => window.removeEventListener("beforeunload", h);
+  }, [berubah.length]);
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), 3500);
+    return () => clearTimeout(t);
+  }, [toast]);
+
+  function pilih(i: number) {
+    setSel(i);
+    setBukaHp(true);
+    setYakinHapus(false);
+    window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
-  async function simpan() {
-    setMsg(null);
-    if (!isi.length && !kirimBerubah) return setMsg({ ok: false, t: "Belum ada hasil atau kirim ke Barrel yang diisi." });
-    if (kurang.length) return setMsg({ ok: false, t: `Lengkapi 4M dan penyebab untuk ${kurang.map((v) => v.r.mesin.kode).join(", ")}.` });
+  function cekLengkap(v: (typeof view)[number]): string | null {
+    if (v.a == null && !v.mati) return `${v.r.mesin.kode}: isi qty hasil produksi.`;
+    if (v.wajib && !v.r.m4) return `${v.r.mesin.kode}: pilih penyebab 4M.`;
+    if (v.wajib && !v.r.penyebab.trim()) return `${v.r.mesin.kode}: tulis penyebab ${v.mati ? "MC mati" : "kurang dari plan"}.`;
+    return null;
+  }
+
+  async function kirimKeServer(list: typeof view) {
+    const res = await fetch("/api/press/hasil", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        tanggal,
+        rows: list.map(({ r, a, mati, wajib }) => ({
+          mesin_id: r.mesin.id,
+          type: r.type.trim() || null,
+          plan: r.plan,
+          pcs_ok: Math.round(a ?? 0),
+          jam_jalan: mati ? 0 : parseId(r.jam),
+          jam_ot: parseId(r.ot),
+          operator: r.operator.trim() || null,
+          mc_status: r.mc,
+          penyebab: wajib ? r.penyebab.trim() || null : null,
+          kategori_4m: wajib ? r.m4 || null : null,
+          catatan: r.catatan.trim() || null,
+        })),
+        kirim: list.map(({ r }) => ({ mesin_id: r.mesin.id, type: r.type.trim() || null, qty: Math.round(parseId(r.kirim) ?? 0) })),
+      }),
+    });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(j.error ?? "Gagal menyimpan.");
+  }
+
+  function tandaiTersimpan(idx: number[]) {
+    const now = new Date().toISOString();
+    setRows((rs) => rs.map((r, j) => (idx.includes(j) ? { ...r, ada: true, pcs: r.pcs || "0", oleh: "Anda", pada: now } : r)));
+    setBase((b) => b.map((x, j) => (idx.includes(j) ? isiData({ ...rows[j], pcs: rows[j].pcs || "0" }) : x)));
+  }
+
+  async function simpan(lanjut: boolean) {
+    const v = view[sel];
+    const err = cekLengkap(v);
+    if (err) return setToast({ ok: false, t: err });
     setBusy(true);
     try {
-      const res = await fetch("/api/press/hasil", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          tanggal,
-          rows: isi.map(({ r, a, wajib }) => ({
-            mesin_id: r.mesin.id,
-            type: r.type || null,
-            plan: r.plan,
-            pcs_ok: Math.round(a ?? 0),
-            jam_jalan: parseId(r.jam),
-            jam_ot: parseId(r.ot),
-            operator: r.operator || null,
-            mc_status: r.mc,
-            penyebab: wajib ? r.penyebab || null : null,
-            kategori_4m: wajib ? r.m4 || null : null,
-            catatan: r.catatan || null,
-          })),
-          kirim: rows.map((r) => ({ mesin_id: r.mesin.id, type: r.type || null, qty: Math.round(parseId(r.kirim) ?? 0) })),
-        }),
-      });
-      const j = await res.json();
-      if (!res.ok) throw new Error(j.error ?? "Gagal menyimpan.");
-      const next = rows.map((r) => (r.pcs.trim() ? { ...r, ada: true } : r));
-      setRows(next);
-      setSaved(JSON.stringify(next));
-      setMsg({ ok: true, t: `Tersimpan ${j.saved} MC${j.kirim ? ` · kirim ke Barrel ${j.kirim} MC` : ""}.` });
+      await kirimKeServer([v]);
+      tandaiTersimpan([sel]);
+      setYakinHapus(false);
+      setToast({ ok: true, t: `${v.r.mesin.kode} tersimpan.` });
+      if (lanjut) {
+        const urut = relevan.map((x) => x.i);
+        const next = urut.find((j) => j > sel && !rows[j].ada) ?? urut.find((j) => !rows[j].ada && j !== sel);
+        if (next != null) {
+          setSel(next);
+          setTimeout(() => qtyRef.current?.focus(), 50);
+        } else setBukaHp(false);
+      }
     } catch (e) {
-      setMsg({ ok: false, t: e instanceof Error ? e.message : "Gagal menyimpan." });
+      setToast({ ok: false, t: e instanceof Error ? e.message : "Gagal menyimpan." });
     } finally {
       setBusy(false);
     }
   }
 
-  const inp = "w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-right tabular-nums outline-none transition hover:border-slate-300 focus:border-brand-600 focus:ring-4 focus:ring-brand-100 disabled:bg-slate-50 disabled:text-slate-400";
-  const txt = "w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 outline-none transition hover:border-slate-300 focus:border-brand-600 focus:ring-4 focus:ring-brand-100";
+  async function simpanSemua() {
+    const list = berubah;
+    const salah = list.map(cekLengkap).find(Boolean);
+    if (salah) return setToast({ ok: false, t: salah });
+    setBusy(true);
+    try {
+      await kirimKeServer(list);
+      tandaiTersimpan(list.map((v) => v.i));
+      setToast({ ok: true, t: `${list.length} MC tersimpan.` });
+    } catch (e) {
+      setToast({ ok: false, t: e instanceof Error ? e.message : "Gagal menyimpan." });
+    } finally {
+      setBusy(false);
+    }
+  }
 
-  const McToggle = ({ i, mc, size = "sm" }: { i: number; mc: McStatus; size?: "sm" | "lg" }) => (
-    <div className={`inline-flex rounded-lg bg-slate-100 p-0.5 ${size === "lg" ? "text-sm" : "text-xs"}`} role="radiogroup" aria-label="Status MC">
-      {(["running", "mati"] as const).map((k) => (
-        <button
-          key={k}
-          type="button"
-          role="radio"
-          aria-checked={mc === k}
-          onClick={() => setMc(i, k)}
-          className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 font-semibold transition ${mc === k ? (k === "running" ? "bg-emerald-600 text-white shadow-sm" : "bg-rose-600 text-white shadow-sm") : "text-slate-500 hover:text-slate-800"}`}
-        >
-          <span className={`h-1.5 w-1.5 rounded-full ${mc === k ? "bg-white" : k === "running" ? "bg-emerald-500" : "bg-rose-500"} ${mc === k && k === "running" ? "animate-pulse" : ""}`} />
-          {k === "running" ? "Running" : "Mati"}
-        </button>
-      ))}
-    </div>
-  );
+  async function hapus() {
+    const r = rows[sel];
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/press/hasil?tanggal=${tanggal}&mesin_id=${r.mesin.id}`, { method: "DELETE" });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(j.error ?? "Gagal menghapus.");
+      const kosong: Row = { ...r, mc: "running", pcs: "", jam: "", ot: "", penyebab: "", m4: "", catatan: "", kirim: "", ada: false, oleh: null, pada: null, operator: r.mesin.operator ?? r.operator };
+      setRows((rs) => rs.map((x, j) => (j === sel ? kosong : x)));
+      setBase((b) => b.map((x, j) => (j === sel ? isiData(kosong) : x)));
+      setYakinHapus(false);
+      setToast({ ok: true, t: `Data ${r.mesin.kode} dihapus.` });
+    } catch (e) {
+      setToast({ ok: false, t: e instanceof Error ? e.message : "Gagal menghapus." });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function batal() {
+    const asli = init[sel];
+    const b = base[sel];
+    // kembalikan ke snapshot terakhir yang tersimpan
+    const [type, operator, mc, pcs, jam, ot, penyebab, m4, catatan, kirim] = JSON.parse(b) as string[];
+    set(sel, { type, operator, mc: mc as McStatus, pcs, jam, ot, penyebab, m4, catatan, kirim, stok: asli.stok });
+  }
+
+  function isiSemuaPlan() {
+    setRows((rs) => rs.map((r) => (!r.ada && r.plan > 0 && r.pcs.trim() === "" && r.mc === "running" ? { ...r, pcs: n0(r.plan), jam: r.jam || jamStd(r.mesin) } : r)));
+    setFilter("belum");
+  }
+
+  const cur = view[sel];
+  const r = cur.r;
+  const stokAkhir = r.stok + (cur.a ?? 0) - cur.kirim;
+  const rasio = r.plan > 0 && cur.a != null ? cur.a / r.plan : null;
+  const warnaRasio = rasio == null ? "bg-slate-300" : rasio >= 1 ? "bg-emerald-500" : rasio >= 0.9 ? "bg-amber-500" : "bg-rose-500";
 
   return (
     <div>
@@ -148,220 +246,340 @@ export default function InputHasil({ tanggal, mesin, plan, hasil, stok = [] }: {
         ))}
       </datalist>
 
-      {/* Ringkasan hari ini */}
-      <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-4 md:gap-3 xl:grid-cols-7">
+      {/* Progres hari ini */}
+      <div className="card mb-4 flex flex-wrap items-center gap-x-8 gap-y-3 p-4 md:p-5">
+        <div className="min-w-[220px] flex-1">
+          <div className="flex items-baseline justify-between gap-3">
+            <span className="text-sm font-semibold text-slate-700">Progres input</span>
+            <span className="text-sm tabular-nums text-slate-500">
+              <b className="text-lg text-slate-900">{selesai}</b> / {relevan.length} MC
+            </span>
+          </div>
+          <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-slate-100">
+            <div className="h-full rounded-full bg-gradient-to-r from-brand-500 to-brand-700 transition-all duration-500" style={{ width: `${relevan.length ? (selesai / relevan.length) * 100 : 0}%` }} />
+          </div>
+        </div>
         {[
-          { t: "Plan hari ini", v: n0(totPlan), s: `${view.filter((v) => v.r.plan > 0).length} MC ada plan` },
-          { t: "Actual", v: n0(totAct), s: totPlan ? `${pct(totAct / totPlan)} dari plan` : "-", c: totPlan && totAct < totPlan ? "text-rose-600" : "text-slate-900" },
-          { t: "MC running", v: String(nRun), s: "MC jalan", c: "text-emerald-700", dot: "bg-emerald-500 animate-pulse" },
-          { t: "MC mati", v: String(nMati), s: nMati ? "wajib penyebab" : "semua jalan", c: nMati ? "text-rose-600" : "text-slate-900", dot: "bg-rose-500" },
-          { t: "Jam kerja MC", v: `${n0(jamN)} jam`, s: jamOt ? `OT ${jamOt.toLocaleString("id-ID")} jam` : "tanpa OT", c: "text-slate-900" },
-          { t: "Kirim ke Barrel", v: n0(totKirim), s: minus.length ? `stok minus: ${minus.map((v) => v.r.mesin.kode).join(", ")}` : `${view.filter((v) => v.k > 0).length} MC kirim`, c: minus.length ? "text-rose-600" : "text-violet-700", dot: "bg-violet-500" },
-          { t: "Belum diisi", v: String(nBelum), s: kurang.length ? `${kurang.length} penyebab kurang` : "MC", c: nBelum ? "text-amber-600" : "text-slate-900" },
+          { t: "Plan", v: n0(totPlan) },
+          { t: "Actual tersimpan", v: n0(totAct), s: totPlan ? pct(totAct / totPlan) : "", c: totAct >= totPlan && totPlan ? "text-emerald-700" : "text-slate-900" },
+          { t: "Kirim ke Barrel", v: n0(totKirim), c: "text-violet-700" },
+          { t: "MC mati", v: String(nMati), c: nMati ? "text-rose-600" : "text-slate-900" },
         ].map((k) => (
-          <div key={k.t} className="card p-3 md:p-4">
-            <div className="flex items-center gap-1.5 text-xs font-medium text-slate-500">
-              {k.dot && <span className={`h-2 w-2 rounded-full ${k.dot}`} />}
-              {k.t}
+          <div key={k.t}>
+            <div className="text-xs font-medium text-slate-500">{k.t}</div>
+            <div className={`text-xl font-semibold tabular-nums ${k.c ?? "text-slate-900"}`}>
+              {k.v} {k.s && <span className="text-sm font-medium text-slate-400">{k.s}</span>}
             </div>
-            <div className={`mt-1 text-lg font-semibold tabular-nums md:text-2xl ${k.c ?? "text-slate-900"}`}>{k.v}</div>
-            <div className="text-xs text-slate-500">{k.s}</div>
           </div>
         ))}
       </div>
 
-      <div className="mb-3 flex flex-wrap items-center gap-2">
-        <button type="button" onClick={samaPlan} className="rounded-lg bg-white px-3 py-1.5 text-sm font-medium text-slate-700 shadow-sm ring-1 ring-slate-200 hover:bg-slate-50">
-          Isi yang kosong = plan
-        </button>
-        <span className="text-xs text-slate-500">Qty = plan dan jam = running time standar MC (Master MC) untuk MC yang running. Sisanya ubah angkanya.</span>
-        {disembunyikan > 0 || semua ? (
-          <button type="button" onClick={() => setSemua((s) => !s)} className="ml-auto text-sm font-medium text-slate-500 hover:text-slate-800">
-            {semua ? "Sembunyikan MC tanpa plan" : `Tampilkan ${disembunyikan} MC tanpa plan`}
-          </button>
-        ) : null}
-      </div>
-
-      {/* Desktop */}
-      <div className="hidden overflow-x-auto rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70 lg:block">
-        <table className="w-full min-w-[1320px] text-sm">
-          <thead>
-            <tr className="border-b border-slate-100 bg-slate-50/60 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-              <th className="py-2.5 pl-5 pr-2">Mesin · type</th>
-              <th className="w-[170px] px-2">Operator</th>
-              <th className="w-[150px] px-2">Status MC</th>
-              <th className="px-2 text-right">Plan</th>
-              <th className="w-[130px] px-2">Qty (pcs)</th>
-              <th className="w-[78px] px-2">Jam normal</th>
-              <th className="w-[70px] px-2">Jam OT</th>
-              <th className="px-2">Hasil</th>
-              <th className="w-[130px] px-2" title="Out to Barrel: mengurangi stok Press">Kirim ke Barrel</th>
-              <th className="w-[130px] px-2">4M</th>
-              <th className="py-2.5 pl-2 pr-5">Penyebab</th>
-            </tr>
-          </thead>
-          <tbody>
-            {tampil.map(({ r, i, a, st, mati, wajib, k, stokAkhir }) => (
-              <tr key={r.mesin.id} className={`border-b border-slate-100 last:border-0 ${mati ? "bg-rose-50/50" : ""}`}>
-                <td className="relative py-2.5 pl-5 pr-2">
-                  <span className={`absolute inset-y-2 left-0 w-1 rounded-r ${mati ? "bg-rose-600" : STATUS_DOT[st]}`} />
-                  <div className="font-semibold text-slate-900">
-                    {r.mesin.kode} <span className="text-xs font-normal text-slate-400">{r.mesin.jenis ?? ""}</span>
-                  </div>
-                  <input
-                    value={r.type}
-                    onChange={(e) => set(i, { type: e.target.value })}
-                    className="-ml-1 w-28 rounded border border-transparent px-1 text-xs text-slate-500 hover:border-slate-200 focus:border-brand-600 focus:outline-none"
-                    aria-label={`Type ${r.mesin.kode}`}
-                  />
-                </td>
-                <td className="px-2">
-                  <input list="press-operator" className={txt} placeholder="Nama operator" value={r.operator} onChange={(e) => set(i, { operator: e.target.value })} aria-label={`Operator ${r.mesin.kode}`} />
-                </td>
-                <td className="px-2">
-                  <McToggle i={i} mc={r.mc} />
-                </td>
-                <td className="px-2 text-right tabular-nums text-slate-600">{r.plan ? n0(r.plan) : <span className="text-slate-300">-</span>}</td>
-                <td className="px-2">
-                  <div className="flex items-center gap-1">
-                    <input inputMode="numeric" className={inp} value={r.pcs} placeholder={r.plan && !mati ? n0(r.plan) : ""} onChange={(e) => set(i, { pcs: fmtDigits(e.target.value) })} aria-label={`Qty ${r.mesin.kode}`} />
-                    {r.plan > 0 && r.pcs === "" && !mati && (
-                      <button type="button" title="Isi sama dengan plan" onClick={() => set(i, { pcs: n0(r.plan), jam: r.jam || jamStd(r.mesin) })} className="shrink-0 rounded-md px-1.5 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-50">
-                        =
-                      </button>
-                    )}
-                  </div>
-                </td>
-                <td className="px-2">
-                  <input inputMode="decimal" className={inp} value={r.jam} placeholder={mati ? "0" : jamStd(r.mesin)} onChange={(e) => set(i, { jam: fmtJam(e.target.value) })} aria-label={`Jam normal ${r.mesin.kode}`} />
-                </td>
-                <td className="px-2">
-                  <input inputMode="decimal" className={`${inp} ${parseId(r.ot) ? "border-amber-300 text-amber-800" : ""}`} value={r.ot} placeholder="0" onChange={(e) => set(i, { ot: fmtJam(e.target.value) })} aria-label={`Jam OT ${r.mesin.kode}`} />
-                </td>
-                <td className="px-2">
-                  {mati ? (
-                    <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-md bg-rose-100 px-2 py-0.5 text-xs font-bold uppercase tracking-wide text-rose-700">MC mati</span>
-                  ) : a != null ? (
-                    <div className="leading-tight">
-                      <div className={`font-semibold ${STATUS_TEXT[st]}`}>{r.plan ? pct(a / r.plan) : STATUS_LABEL[st]}</div>
-                      <div className="text-[11px] text-slate-400">{r.plan ? STATUS_LABEL[st] : ""}</div>
-                    </div>
-                  ) : (
-                    <span className={`text-xs ${STATUS_TEXT[st]}`}>{r.plan ? "Belum diisi" : "Tidak ada plan"}</span>
-                  )}
-                </td>
-                <td className="px-2">
-                  <input inputMode="numeric" className={`${inp} ${k ? "border-violet-300 text-violet-800" : ""}`} value={r.kirim} placeholder="0" onChange={(e) => set(i, { kirim: fmtDigits(e.target.value) })} aria-label={`Kirim ke Barrel ${r.mesin.kode}`} />
-                  <div className={`mt-0.5 text-right text-[11px] tabular-nums ${stokAkhir < 0 ? "font-semibold text-rose-600" : "text-slate-400"}`} title="Stok kemarin + qty hari ini - kirim">
-                    Stok {n0(stokAkhir)}
-                  </div>
-                </td>
-                <td className="px-2">
-                  {wajib ? (
-                    <select className={`w-full rounded-lg border bg-white px-2 py-1.5 outline-none focus:border-brand-600 focus:ring-4 focus:ring-brand-100 ${r.m4 ? "border-slate-200" : "border-rose-300"}`} value={r.m4} onChange={(e) => set(i, { m4: e.target.value })}>
-                      <option value="">Pilih 4M</option>
-                      {KATEGORI_4M.map((k) => (
-                        <option key={k}>{k}</option>
-                      ))}
-                    </select>
-                  ) : (
-                    <span className="text-slate-300">—</span>
-                  )}
-                </td>
-                <td className="py-2.5 pl-2 pr-5">
-                  {wajib ? (
-                    <input
-                      placeholder={mati ? "Kenapa MC mati?" : st === "over" ? "Kenapa lebih dari plan?" : "Kenapa kurang dari plan?"}
-                      className={`${txt} ${r.penyebab.trim() ? "" : "border-rose-300"}`}
-                      value={r.penyebab}
-                      onChange={(e) => set(i, { penyebab: e.target.value })}
-                    />
-                  ) : (
-                    <span className="text-xs text-slate-300">{a != null ? "Tepat plan" : ""}</span>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-
-      {/* HP */}
-      <div className="grid grid-cols-1 gap-3 lg:hidden">
-        {tampil.map(({ r, i, a, st, mati, wajib, k, stokAkhir }) => (
-          <div key={r.mesin.id} className={`relative overflow-hidden rounded-2xl p-4 shadow-sm ring-1 ${mati ? "bg-rose-50 ring-rose-200" : "bg-white ring-slate-200/70"}`}>
-            <span className={`absolute inset-y-0 left-0 w-1 ${mati ? "bg-rose-600" : STATUS_DOT[st]}`} />
-            <div className="mb-3 flex items-center gap-2">
-              <b className="text-slate-900">{r.mesin.kode}</b>
-              <span className="truncate text-sm text-slate-500">{r.type}</span>
-              <span className="ml-auto shrink-0">
-                <McToggle i={i} mc={r.mc} />
-              </span>
-            </div>
-            <label className="mb-2 block text-xs text-slate-500">
-              Operator
-              <input list="press-operator" className={`${txt} mt-1 text-base`} value={r.operator} onChange={(e) => set(i, { operator: e.target.value })} />
-            </label>
-            <div className="grid grid-cols-[1.5fr_1fr_1fr] gap-2 text-xs text-slate-500">
-              <label>
-                Qty · plan {n0(r.plan)}
-                <input inputMode="numeric" className={`${inp} mt-1 text-base`} value={r.pcs} onChange={(e) => set(i, { pcs: fmtDigits(e.target.value) })} />
-              </label>
-              <label>
-                Jam normal
-                <input inputMode="decimal" className={`${inp} mt-1 text-base`} value={r.jam} placeholder={jamStd(r.mesin)} onChange={(e) => set(i, { jam: fmtJam(e.target.value) })} />
-              </label>
-              <label>
-                Jam OT
-                <input inputMode="decimal" className={`${inp} mt-1 text-base`} value={r.ot} placeholder="0" onChange={(e) => set(i, { ot: fmtJam(e.target.value) })} />
-              </label>
-            </div>
-            <label className="mt-2 block text-xs text-slate-500">
-              Kirim ke Barrel <span className={stokAkhir < 0 ? "font-semibold text-rose-600" : ""}>· stok {n0(stokAkhir)}</span>
-              <input inputMode="numeric" className={`${inp} mt-1 text-base ${k ? "border-violet-300 text-violet-800" : ""}`} value={r.kirim} placeholder="0" onChange={(e) => set(i, { kirim: fmtDigits(e.target.value) })} />
-            </label>
-            <div className="mt-2 flex items-center gap-2 text-xs">
-              {mati ? (
-                <span className="font-bold uppercase text-rose-700">MC mati</span>
-              ) : a != null ? (
-                <span className={`font-semibold ${STATUS_TEXT[st]}`}>
-                  {r.plan ? pct(a / r.plan) : ""} · {STATUS_LABEL[st]}
-                </span>
-              ) : r.plan ? (
-                <button type="button" onClick={() => set(i, { pcs: n0(r.plan), jam: r.jam || jamStd(r.mesin) })} className="rounded-md bg-emerald-50 px-2 py-1 font-semibold text-emerald-700">
-                  Isi = plan
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[340px_minmax(0,1fr)]">
+        {/* ---------------- Daftar MC ---------------- */}
+        <aside className={`${bukaHp ? "hidden lg:block" : ""}`}>
+          <div className="card overflow-hidden lg:sticky lg:top-4">
+            <div className="border-b border-slate-100 p-3">
+              <div className="flex rounded-xl bg-slate-100 p-1 text-sm">
+                {(
+                  [
+                    ["semua", "Semua"],
+                    ["belum", "Belum"],
+                    ["selesai", "Selesai"],
+                  ] as const
+                ).map(([k, l]) => (
+                  <button key={k} type="button" onClick={() => setFilter(k)} className={`flex-1 rounded-lg px-2 py-1.5 font-semibold transition ${filter === k ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800"}`}>
+                    {l}
+                  </button>
+                ))}
+              </div>
+              <div className="mt-2 flex items-center justify-between gap-2 text-xs">
+                <button type="button" onClick={isiSemuaPlan} className="font-semibold text-emerald-700 hover:underline" title="Isi qty = plan dan jam = running time standar untuk MC yang belum diisi">
+                  Isi cepat semua = plan
                 </button>
-              ) : null}
+                {(tersembunyi > 0 || semuaMc) && (
+                  <button type="button" onClick={() => setSemuaMc((s) => !s)} className="text-slate-500 hover:text-slate-800">
+                    {semuaMc ? "Sembunyikan MC tanpa plan" : `+${tersembunyi} MC tanpa plan`}
+                  </button>
+                )}
+              </div>
             </div>
-            {wajib && (
-              <div className="mt-3 grid gap-2">
-                <select className="input text-sm" value={r.m4} onChange={(e) => set(i, { m4: e.target.value })} aria-invalid={!r.m4}>
-                  <option value="">Kategori 4M (wajib)</option>
-                  {KATEGORI_4M.map((k) => (
-                    <option key={k}>{k}</option>
-                  ))}
-                </select>
-                <input className="input text-sm" placeholder={mati ? "Kenapa MC mati? (wajib)" : "Penyebab (wajib)"} aria-invalid={!r.penyebab.trim()} value={r.penyebab} onChange={(e) => set(i, { penyebab: e.target.value })} />
+            <ul className="divide-y divide-slate-100 lg:max-h-[calc(100dvh-260px)] lg:overflow-y-auto">
+              {daftar.map((v) => {
+                const aktif = v.i === sel;
+                const rr = v.a != null && v.r.plan > 0 ? v.a / v.r.plan : null;
+                return (
+                  <li key={v.r.mesin.id}>
+                    <button type="button" onClick={() => pilih(v.i)} className={`group flex w-full items-center gap-3 px-3 py-2.5 text-left transition ${aktif ? "bg-brand-50/70" : "hover:bg-slate-50"}`}>
+                      <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl text-xs font-bold ${aktif ? "bg-brand-600 text-white" : v.k === "mati" ? "bg-rose-100 text-rose-700" : v.k === "tersimpan" ? "bg-emerald-100 text-emerald-700" : v.k === "berubah" ? "bg-amber-100 text-amber-800" : "bg-slate-100 text-slate-600"}`}>
+                        {v.r.mesin.kode.replace(/^MC/i, "")}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-center gap-2">
+                          <b className="text-sm text-slate-900">{v.r.mesin.kode}</b>
+                          <span className="truncate text-xs text-slate-500">{v.r.type || "-"}</span>
+                        </span>
+                        <span className="mt-1 flex items-center gap-2">
+                          <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100">
+                            <span className={`block h-full rounded-full ${rr == null ? "" : rr >= 1 ? "bg-emerald-500" : rr >= 0.9 ? "bg-amber-500" : "bg-rose-500"}`} style={{ width: `${Math.min(100, (rr ?? 0) * 100)}%` }} />
+                          </span>
+                          <span className="w-[110px] text-right text-[11px] tabular-nums text-slate-500">{v.a != null ? <><b className="text-slate-800">{n0(v.a)}</b>{v.r.plan ? ` / ${n0(v.r.plan)}` : ""}</> : v.r.plan ? `plan ${n0(v.r.plan)}` : "tanpa plan"}</span>
+                        </span>
+                      </span>
+                      <Chip k={v.k} />
+                    </button>
+                  </li>
+                );
+              })}
+              {!daftar.length && <li className="p-6 text-center text-sm text-slate-400">{filter === "belum" ? "Semua MC sudah diisi 🎉" : "Belum ada MC di sini."}</li>}
+            </ul>
+            {berubah.length > 1 && (
+              <div className="border-t border-slate-100 bg-amber-50/60 p-3">
+                <button type="button" disabled={busy} onClick={simpanSemua} className="w-full rounded-xl bg-amber-500 px-3 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-amber-600 disabled:opacity-50">
+                  Simpan semua perubahan ({berubah.length} MC)
+                </button>
               </div>
             )}
           </div>
-        ))}
+        </aside>
+
+        {/* ---------------- Form MC ---------------- */}
+        <section className={`${bukaHp ? "" : "hidden lg:block"}`}>
+          <div className="card overflow-hidden">
+            {/* Header MC */}
+            <div className={`relative px-5 py-4 text-white ${r.mc === "mati" ? "bg-gradient-to-br from-rose-600 to-rose-800" : "bg-gradient-to-br from-slate-800 to-slate-950"}`}>
+              <button type="button" onClick={() => setBukaHp(false)} className="mb-2 text-sm font-medium text-white/70 hover:text-white lg:hidden">
+                ← Semua MC
+              </button>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                <div>
+                  <div className="text-xs font-medium uppercase tracking-wider text-white/60">{r.mesin.jenis ?? "Mesin Press"}</div>
+                  <div className="text-3xl font-bold tracking-tight">{r.mesin.kode}</div>
+                </div>
+                <div className="ml-auto text-right">
+                  <div className="text-xs text-white/60">Plan hari ini</div>
+                  <div className="text-2xl font-semibold tabular-nums">{r.plan ? n0(r.plan) : "-"}</div>
+                </div>
+              </div>
+              <div className="mt-3 text-xs text-white/70">
+                {cur.k === "berubah" ? (
+                  <span className="rounded-full bg-amber-400/20 px-2 py-0.5 font-semibold text-amber-200">● Ada perubahan, belum disimpan</span>
+                ) : r.ada ? (
+                  <span className="rounded-full bg-emerald-400/20 px-2 py-0.5 font-semibold text-emerald-200">
+                    ✓ Tersimpan{r.pada ? ` ${jamWib(r.pada)}` : ""}
+                    {r.oleh ? ` oleh ${r.oleh}` : ""}
+                  </span>
+                ) : (
+                  <span className="rounded-full bg-white/10 px-2 py-0.5 font-semibold">Belum diisi</span>
+                )}
+              </div>
+            </div>
+
+            <div className="divide-y divide-slate-100">
+              {/* 1. Status mesin */}
+              <Langkah no={1} judul="Status mesin">
+                <div className="grid grid-cols-2 gap-2 sm:max-w-md">
+                  {(["running", "mati"] as const).map((k) => {
+                    const on = r.mc === k;
+                    return (
+                      <button
+                        key={k}
+                        type="button"
+                        onClick={() => set(sel, k === "mati" ? { mc: k, pcs: r.pcs || "0", jam: "0", m4: r.m4 || "Machine" } : { mc: k, pcs: r.pcs === "0" ? "" : r.pcs, jam: r.jam === "0" ? "" : r.jam })}
+                        className={`flex items-center justify-center gap-2 rounded-xl border-2 px-4 py-3 text-sm font-semibold transition ${on ? (k === "running" ? "border-emerald-500 bg-emerald-50 text-emerald-800" : "border-rose-500 bg-rose-50 text-rose-700") : "border-slate-200 text-slate-500 hover:border-slate-300"}`}
+                      >
+                        <span className={`h-2.5 w-2.5 rounded-full ${k === "running" ? "bg-emerald-500" : "bg-rose-500"} ${on && k === "running" ? "animate-pulse" : ""}`} />
+                        {k === "running" ? "Running" : "Mati / tidak jalan"}
+                      </button>
+                    );
+                  })}
+                </div>
+              </Langkah>
+
+              {/* 2. Operator & type */}
+              <Langkah no={2} judul="Operator dan type">
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <Field label="Operator">
+                    <input list="press-operator" className="input" placeholder="Nama operator" value={r.operator} onChange={(e) => set(sel, { operator: e.target.value })} />
+                  </Field>
+                  <Field label="Type yang diproduksi">
+                    <input className="input" placeholder="mis. 6203-J" value={r.type} onChange={(e) => set(sel, { type: e.target.value })} />
+                  </Field>
+                </div>
+              </Langkah>
+
+              {/* 3. Hasil */}
+              {r.mc === "running" && (
+                <Langkah no={3} judul="Hasil produksi (pcs)">
+                  <div className="flex flex-wrap items-end gap-3">
+                    <input
+                      ref={qtyRef}
+                      inputMode="numeric"
+                      className="w-full max-w-[260px] rounded-xl border-2 border-slate-200 bg-white px-4 py-3 text-right text-3xl font-semibold tabular-nums outline-none transition focus:border-brand-600 focus:ring-4 focus:ring-brand-100"
+                      placeholder="0"
+                      value={r.pcs}
+                      onChange={(e) => set(sel, { pcs: fmtDigits(e.target.value) })}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") simpan(true);
+                      }}
+                    />
+                    {r.plan > 0 && r.pcs !== n0(r.plan) && (
+                      <button type="button" onClick={() => set(sel, { pcs: n0(r.plan), jam: r.jam || jamStd(r.mesin) })} className="rounded-xl bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-700 ring-1 ring-emerald-200 transition hover:bg-emerald-100">
+                        = Plan {n0(r.plan)}
+                      </button>
+                    )}
+                  </div>
+                  {r.plan > 0 && (
+                    <div className="mt-3 max-w-lg">
+                      <div className="h-2 overflow-hidden rounded-full bg-slate-100">
+                        <div className={`h-full rounded-full transition-all duration-300 ${warnaRasio}`} style={{ width: `${Math.min(100, (rasio ?? 0) * 100)}%` }} />
+                      </div>
+                      <div className="mt-1 flex justify-between text-xs text-slate-500">
+                        <span>{rasio == null ? "Ketik qty, atau klik = Plan" : rasio >= 1 ? `Capai plan (${pct(rasio)})` : `Kurang ${n0(r.plan - (cur.a ?? 0))} pcs (${pct(rasio)})`}</span>
+                        <span>plan {n0(r.plan)}</span>
+                      </div>
+                    </div>
+                  )}
+                </Langkah>
+              )}
+
+              {/* 4. Jam kerja */}
+              <Langkah no={r.mc === "running" ? 4 : 3} judul="Jam kerja mesin">
+                <div className="grid gap-4 sm:grid-cols-2">
+                  {r.mc === "running" && (
+                    <Field label="Jam normal">
+                      <JamInput value={r.jam} placeholder={jamStd(r.mesin)} onChange={(v) => set(sel, { jam: v })} pilihan={[jamStd(r.mesin), "7", "6", "4"]} />
+                    </Field>
+                  )}
+                  <Field label="Jam overtime (OT)">
+                    <JamInput value={r.ot} placeholder="0" onChange={(v) => set(sel, { ot: v })} pilihan={["0", "1", "2", "3", "4"]} tone="amber" />
+                  </Field>
+                </div>
+              </Langkah>
+
+              {/* 5. Kirim ke Barrel */}
+              <Langkah no={r.mc === "running" ? 5 : 4} judul="Kirim ke Barrel (pcs)">
+                <div className="flex flex-wrap items-center gap-3">
+                  <input inputMode="numeric" className="w-full max-w-[220px] rounded-xl border-2 border-slate-200 bg-white px-4 py-2.5 text-right text-xl font-semibold tabular-nums outline-none transition focus:border-violet-500 focus:ring-4 focus:ring-violet-100" placeholder="0" value={r.kirim} onChange={(e) => set(sel, { kirim: fmtDigits(e.target.value) })} />
+                  <div className="rounded-xl bg-slate-50 px-3 py-2 text-xs tabular-nums text-slate-600 ring-1 ring-slate-200">
+                    Stok kemarin <b>{n0(r.stok)}</b> + hasil <b>{n0(cur.a ?? 0)}</b> − kirim <b>{n0(cur.kirim)}</b> = <b className={`text-sm ${stokAkhir < 0 ? "text-rose-600" : "text-slate-900"}`}>{n0(stokAkhir)}</b>
+                  </div>
+                </div>
+                {stokAkhir < 0 && <p className="mt-2 text-xs font-semibold text-rose-600">Stok jadi minus. Cek lagi qty kirim.</p>}
+              </Langkah>
+
+              {/* 6. Penyebab */}
+              {cur.wajib && (
+                <Langkah no={r.mc === "running" ? 6 : 5} judul={cur.mati ? "Kenapa mesin mati?" : "Kenapa kurang dari plan?"} wajib>
+                  <div className="flex flex-wrap gap-2">
+                    {KATEGORI_4M.map((m) => (
+                      <button key={m} type="button" onClick={() => set(sel, { m4: m })} className={`rounded-full px-3.5 py-1.5 text-sm font-semibold transition ${r.m4 === m ? "bg-brand-600 text-white shadow-sm" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}>
+                        {m}
+                      </button>
+                    ))}
+                  </div>
+                  <textarea rows={2} className="input mt-3" placeholder={cur.mati ? "mis. Dies retak, tunggu perbaikan tool room" : "mis. Ganti dies 2 jam, material telat"} value={r.penyebab} onChange={(e) => set(sel, { penyebab: e.target.value })} />
+                </Langkah>
+              )}
+
+              <div className="px-5 py-3">
+                <details open={!!r.catatan}>
+                  <summary className="cursor-pointer text-sm font-medium text-slate-500 hover:text-slate-800">Catatan tambahan (opsional)</summary>
+                  <textarea rows={2} className="input mt-2" value={r.catatan} onChange={(e) => set(sel, { catatan: e.target.value })} />
+                </details>
+              </div>
+            </div>
+
+            {/* Aksi */}
+            <div className="sticky bottom-16 z-10 flex flex-wrap items-center gap-2 border-t border-slate-200 bg-white/95 px-5 py-3 backdrop-blur lg:bottom-0">
+              {r.ada &&
+                (yakinHapus ? (
+                  <span className="flex items-center gap-2 text-sm">
+                    <span className="text-rose-700">Hapus data {r.mesin.kode} tanggal ini?</span>
+                    <button type="button" disabled={busy} onClick={hapus} className="rounded-lg bg-rose-600 px-3 py-1.5 font-semibold text-white hover:bg-rose-700">
+                      Ya, hapus
+                    </button>
+                    <button type="button" onClick={() => setYakinHapus(false)} className="rounded-lg px-2 py-1.5 text-slate-500 hover:text-slate-800">
+                      Tidak
+                    </button>
+                  </span>
+                ) : (
+                  <button type="button" onClick={() => setYakinHapus(true)} className="rounded-lg px-3 py-2 text-sm font-medium text-rose-600 hover:bg-rose-50">
+                    Hapus
+                  </button>
+                ))}
+              {cur.k === "berubah" && (
+                <button type="button" onClick={batal} className="rounded-lg px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100">
+                  Batalkan perubahan
+                </button>
+              )}
+              <div className="ml-auto flex gap-2">
+                <button type="button" disabled={busy || cur.k !== "berubah"} onClick={() => simpan(false)} className="rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-700 ring-1 ring-slate-200 transition hover:bg-slate-50 disabled:opacity-40">
+                  Simpan
+                </button>
+                <button type="button" disabled={busy || (cur.k !== "berubah" && r.ada)} onClick={() => simpan(true)} className="rounded-xl bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-700 disabled:opacity-40">
+                  {busy ? "Menyimpan..." : r.ada && cur.k !== "berubah" ? "Tersimpan ✓" : "Simpan & lanjut →"}
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
       </div>
 
-      {/* Bar simpan */}
-      <div className="sticky bottom-16 z-20 mt-4 lg:bottom-4">
-        <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-slate-900/95 px-4 py-3 text-sm text-white shadow-xl backdrop-blur">
-          <span className="text-slate-300">
-            {isi.length} MC terisi
-            {nMati > 0 && <span className="ml-2 text-rose-300">· {nMati} mati</span>}
-            {kurang.length > 0 && <span className="ml-2 text-amber-300">· {kurang.length} perlu penyebab</span>}
-          </span>
-          {msg && <span className={msg.ok ? "text-emerald-300" : "text-rose-300"}>{msg.t}</span>}
-          <button disabled={busy || !berubah} onClick={simpan} className="ml-auto rounded-xl bg-brand-600 px-5 py-2 font-semibold text-white transition hover:bg-brand-700 disabled:opacity-40">
-            {busy ? "Menyimpan..." : berubah ? "Simpan" : "Tersimpan"}
-          </button>
+      {toast && (
+        <div className="fixed inset-x-0 bottom-24 z-50 flex justify-center px-4 lg:bottom-8" role="status">
+          <div className={`animate-in rounded-2xl px-5 py-3 text-sm font-semibold text-white shadow-2xl ${toast.ok ? "bg-emerald-600" : "bg-rose-600"}`}>
+            {toast.ok ? "✓ " : "! "}
+            {toast.t}
+          </div>
         </div>
+      )}
+    </div>
+  );
+}
+
+function Chip({ k }: { k: Kondisi }) {
+  const m: Record<Kondisi, [string, string]> = {
+    belum: ["Belum", "bg-slate-100 text-slate-500"],
+    tersimpan: ["✓", "bg-emerald-100 text-emerald-700"],
+    berubah: ["Belum simpan", "bg-amber-100 text-amber-800"],
+    mati: ["Mati", "bg-rose-100 text-rose-700"],
+  };
+  return <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${m[k][1]}`}>{m[k][0]}</span>;
+}
+
+function Langkah({ no, judul, wajib, children }: { no: number; judul: string; wajib?: boolean; children: React.ReactNode }) {
+  return (
+    <div className="px-5 py-4">
+      <div className="mb-3 flex items-center gap-2.5">
+        <span className={`grid h-6 w-6 place-items-center rounded-full text-xs font-bold ${wajib ? "bg-rose-600 text-white" : "bg-slate-900 text-white"}`}>{no}</span>
+        <h3 className="text-sm font-semibold text-slate-800">{judul}</h3>
+        {wajib && <span className="text-xs font-semibold text-rose-600">wajib</span>}
       </div>
+      {children}
+    </div>
+  );
+}
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <label className="block">
+      <span className="mb-1 block text-xs font-medium text-slate-500">{label}</span>
+      {children}
+    </label>
+  );
+}
+
+function JamInput({ value, placeholder, onChange, pilihan, tone }: { value: string; placeholder: string; onChange: (v: string) => void; pilihan: string[]; tone?: "amber" }) {
+  const on = tone === "amber" ? "bg-amber-500 text-white" : "bg-slate-900 text-white";
+  return (
+    <div className="flex flex-wrap items-center gap-1.5">
+      <input inputMode="decimal" className="input w-20 text-right tabular-nums" placeholder={placeholder} value={value} onChange={(e) => onChange(fmtJam(e.target.value))} />
+      <span className="mr-1 text-xs text-slate-400">jam</span>
+      {[...new Set(pilihan)].map((p) => (
+        <button key={p} type="button" onClick={() => onChange(p === "0" ? "" : p)} className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${(value || "0") === p ? on : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}>
+          {p}
+        </button>
+      ))}
     </div>
   );
 }

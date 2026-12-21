@@ -62,6 +62,9 @@ export type Hasil = {
   kategori_4m: string | null;
   catatan: string | null;
   diinput_oleh: string;
+  diinput_pada?: string | null;
+  diubah_oleh?: string | null;
+  diubah_pada?: string | null;
 };
 export type PlanCell = { mesin_id: number; tanggal: string; qty: number; type: string | null };
 

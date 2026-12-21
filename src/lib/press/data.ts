@@ -113,6 +113,16 @@ export async function simpanHasil(tanggal: string, rows: InputHasil[], oleh: str
   return data.length;
 }
 
+/** Hapus hasil + kirim ke Barrel satu MC pada satu tanggal. */
+export async function hapusHasil(tanggal: string, mesinId: number, oleh: string) {
+  const [lama] = await sel<Hasil>(`hasil_harian?proses=eq.${P}&tanggal=eq.${tanggal}&mesin_id=eq.${mesinId}`);
+  const [k] = await sel<Kirim>(`press_kirim?tanggal=eq.${tanggal}&mesin_id=eq.${mesinId}`);
+  if (lama) await del(`hasil_harian?proses=eq.${P}&tanggal=eq.${tanggal}&mesin_id=eq.${mesinId}`);
+  if (k) await del(`press_kirim?tanggal=eq.${tanggal}&mesin_id=eq.${mesinId}`);
+  if (lama || k) await audit(oleh, "hasil_harian", `${tanggal}|${mesinId}`, "hapus hasil", { hasil: lama ?? null, kirim: k ?? null }, null);
+  return !!(lama || k);
+}
+
 export async function simpanMesin(id: number, patch: Partial<Pick<Mesin, "jenis" | "type_utama" | "std_pcs_jam" | "berat_pcs_gram" | "aktif" | "operator" | "jam_plan_hari">>, oleh: string) {
   const [lama] = await sel<Mesin>(`mesin?id=eq.${id}`);
   const [baru] = await upd<Mesin>(`mesin?id=eq.${id}`, { ...patch, diubah_oleh: oleh, diubah_pada: new Date().toISOString() });
@@ -132,7 +142,7 @@ export async function dataInput(tanggal: string) {
   const [mesin, uploads, hasil] = await Promise.all([
     daftarMesin(),
     daftarUpload(bulan),
-    sel<Hasil>(`hasil_harian?proses=eq.${P}&tanggal=eq.${tanggal}&select=mesin_id,tanggal,type,pcs_ok,material_kg,jam_jalan,jam_ot,operator,mc_status,penyebab,kategori_4m,catatan,diinput_oleh`),
+    sel<Hasil>(`hasil_harian?proses=eq.${P}&tanggal=eq.${tanggal}&select=mesin_id,tanggal,type,pcs_ok,material_kg,jam_jalan,jam_ot,operator,mc_status,penyebab,kategori_4m,catatan,diinput_oleh,diinput_pada,diubah_oleh,diubah_pada`),
   ]);
   const exec = uploads.at(-1);
   const [plan, st] = await Promise.all([exec ? sel<PlanCell>(`plan_harian?upload_id=eq.${exec.id}&tanggal=eq.${tanggal}&select=mesin_id,tanggal,qty,type`) : Promise.resolve([] as PlanCell[]), stokPress(bulan, tanggal)]);
