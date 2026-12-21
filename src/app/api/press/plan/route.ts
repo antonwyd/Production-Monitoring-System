@@ -1,3 +1,4 @@
+import { PLAN_EDIT } from "@/lib/ppic";
 import { z } from "zod";
 import { handle } from "@/lib/api";
 import { HttpError, requireApiRole } from "@/lib/auth";
@@ -27,7 +28,7 @@ const Manual = z.object({
  */
 export async function POST(req: Request) {
   return handle(async () => {
-    const s = await requireApiRole(["ppic", "admin"]);
+    const s = await requireApiRole(PLAN_EDIT);
     if ((req.headers.get("content-type") ?? "").includes("application/json")) {
       const parsed = Manual.safeParse(await req.json());
       if (!parsed.success) throw new HttpError(400, "Data plan tidak valid.");

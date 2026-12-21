@@ -5,7 +5,9 @@ import { REPORT_HOME } from "@/lib/features";
 import { supaReady } from "@/lib/db/supa";
 import { dashboard as barelDashboard } from "@/lib/barel/data";
 import { masalahHari, tidakStatus } from "@/lib/barel/logic";
-import { dashboard as pressDashboard } from "@/lib/press/data";
+import { dashboard as pressDashboard, daftarUpload } from "@/lib/press/data";
+import { settingBulan } from "@/lib/barel/data";
+import { bolehEditPlan } from "@/lib/ppic";
 import { buildToday } from "@/lib/views";
 import { addDays, todayJakarta } from "@/lib/dates";
 
@@ -85,7 +87,37 @@ async function infoQa(sd: string): Promise<Info> {
   };
 }
 
+const BULAN_PENDEK = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+const bln = (b: string) => BULAN_PENDEK[Number(b.slice(5, 7)) - 1];
+const geser = (b: string, n: number) => {
+  const d = new Date(Date.UTC(Number(b.slice(0, 4)), Number(b.slice(5, 7)) - 1 + n, 1));
+  return d.toISOString().slice(0, 7);
+};
+
+/** PPIC: berapa section yang plannya sudah ada untuk bulan ini dan bulan depan. */
+async function infoPpic(today: string): Promise<Info> {
+  const ini = today.slice(0, 7);
+  const depan = geser(ini, 1);
+  const cek = async (b: string) => {
+    const [p, s] = await Promise.all([daftarUpload(b), settingBulan(b)]);
+    return [p.length ? null : "Press", s.length ? null : "Barrel"].filter((x): x is string => !!x);
+  };
+  const [kIni, kDepan] = await Promise.all([cek(ini), cek(depan)]);
+  const alerts: Alert[] = [];
+  const h = "/ppic";
+  if (kIni.length) alerts.push({ tone: "bad", sec: "PPIC", text: `Plan ${bln(ini)} belum ada: ${kIni.join(", ")}`, href: h });
+  if (kDepan.length && Number(today.slice(8)) >= 20) alerts.push({ tone: "warn", sec: "PPIC", text: `Plan ${bln(depan)} belum ada: ${kDepan.join(", ")}`, href: h });
+  return {
+    stats: [
+      { label: `Plan ${bln(ini)}`, value: `${2 - kIni.length}/2`, tone: kIni.length ? "bad" : "good" },
+      { label: `Plan ${bln(depan)}`, value: `${2 - kDepan.length}/2`, tone: kDepan.length ? "warn" : "good" },
+    ],
+    alerts,
+  };
+}
+
 const ICON: Record<string, string> = {
+  ppic: "M4 5h16v15H4zM4 9h16M9 3v4M15 3v4M8 13h3M8 16h6",
   press: "M5 3h14v4H5zM8 7v4M16 7v4M6 11h12v3H6zM9 14v3M15 14v3M4 20h16M7 17h10v3H7z",
   molding: "M4 4h16v6H4zM9 10v4h6v-4M7 14h10l-2 6H9zM12 4v6",
   qa: "M9 3h6v3H9zM6 5h3M15 5h3M6 5v16h12V5M9 13l2 2 4-4",
@@ -101,12 +133,18 @@ export default async function SectionPage() {
   const r = session.role;
   const today = todayJakarta();
   const sd = addDays(today, -1);
-  const qaHref = QA_HOME_BY_ROLE[r] === "/press" ? "/hari-ini" : QA_HOME_BY_ROLE[r];
+  const qaHref = QA_HOME_BY_ROLE[r] === "/ppic" ? "/hari-ini" : QA_HOME_BY_ROLE[r];
   const lead = r === "leader" || r === "admin";
 
-  const [barel, press, qa] = await Promise.all([safe(() => infoBarel(sd)), safe(() => infoPress(sd)), r === "ppic" ? null : safe(() => infoQa(sd), 9000)]);
+  const [barel, press, qa, ppic] = await Promise.all([
+    safe(() => infoBarel(sd)),
+    safe(() => infoPress(sd)),
+    r === "ppic" ? null : safe(() => infoQa(sd), 9000),
+    safe(() => infoPpic(today)),
+  ]);
 
   const SEC: Sec[] = [
+    { k: "ppic", nama: "PPIC", ket: "Input plan produksi semua section", href: "/ppic", status: "uji", info: ppic, foto: "/sec-ppic.webp" },
     { k: "press", nama: "Press", ket: "Plan PPIC per MC, hasil harian, loss & PDCA", href: "/press", status: "uji", info: press, foto: "/sec-press.webp" },
     { k: "molding", nama: "Molding", ket: "Plan per part, kapasitas CT × cavity", status: "segera", foto: "/sec-molding.webp" },
     { k: "qa", nama: "QA", ket: "Laporan operator, validasi, NG & produktivitas", href: qaHref, status: "aktif", roles: ["leader", "manager", "admin"], info: qa, foto: "/sec-qa.webp" },
@@ -120,7 +158,7 @@ export default async function SectionPage() {
   };
   const TONE = { good: "text-emerald-700", warn: "text-amber-700", bad: "text-rose-700" };
 
-  const alerts = [barel, press, qa].flatMap((i) => i?.alerts ?? []).sort((a, b) => (a.tone === b.tone ? 0 : a.tone === "bad" ? -1 : 1));
+  const alerts = [ppic, barel, press, qa].flatMap((i) => i?.alerts ?? []).sort((a, b) => (a.tone === b.tone ? 0 : a.tone === "bad" ? -1 : 1));
   const ringkas = [
     { sec: "QA", i: qa },
     { sec: "Press", i: press },
@@ -132,7 +170,7 @@ export default async function SectionPage() {
     ...(lead ? [{ t: "Input Press", h: "/press/input", d: "M12 5v14M5 12h14" }] : []),
     ...(lead ? [{ t: "Validasi QA", h: "/?page=leader", d: "M5 12l4 4 10-10" }] : []),
     ...(r !== "ppic" ? [{ t: "Production Report", h: REPORT_HOME, d: "M4 20V10M10 20V4M16 20v-7M22 20H2" }] : []),
-    ...(r === "ppic" || r === "admin" ? [{ t: "Plan Press", h: "/press/plan", d: "M4 5h16v15H4zM4 9h16M9 3v4M15 3v4" }] : []),
+    ...(bolehEditPlan(r) ? [{ t: "Input Plan (PPIC)", h: "/ppic", d: "M4 5h16v15H4zM4 9h16M9 3v4M15 3v4" }] : []),
     { t: "PDCA Barrel", h: "/barel/pdca", d: "M12 3a9 9 0 1 0 9 9M12 7v5l3 2" },
   ].slice(0, 6);
 
@@ -166,7 +204,7 @@ export default async function SectionPage() {
           </h2>
           <span className="text-xs text-slate-500">Angka s/d {sdLabel}</span>
         </div>
-        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-5">
+        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-6">
           {SEC.map((s) => {
             const boleh = !!s.href && (!s.roles || s.roles.includes(r));
             const st = STATUS[s.status];

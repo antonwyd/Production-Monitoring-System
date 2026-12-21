@@ -17,6 +17,7 @@ export default function PlanBarel({
   plan,
   kal,
   dariBulan,
+  readOnly = false,
 }: {
   bulan: string;
   types: TypeRow[];
@@ -24,6 +25,7 @@ export default function PlanBarel({
   plan: PlanType[];
   kal: Hari[];
   dariBulan: string | null;
+  readOnly?: boolean;
 }) {
   const init = useMemo(() => {
     const s = {} as Record<Line, S>;
@@ -115,8 +117,9 @@ export default function PlanBarel({
   ];
 
   return (
-    <div className="grid gap-5 pb-24">
-      {dariBulan && <div className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-200">Bulan ini belum ada plan. Angka di bawah disalin dari {dariBulan}; periksa lalu klik Simpan.</div>}
+    <fieldset disabled={readOnly} className={`grid min-w-0 gap-5 ${readOnly ? "pb-6 [&_input:disabled]:cursor-default [&_input:disabled]:border-transparent [&_input:disabled]:bg-slate-50 [&_input:disabled]:text-slate-800 [&_button:disabled]:cursor-default" : "pb-24"}`}>
+      {readOnly && <div className="rounded-xl bg-slate-50 px-4 py-3 text-sm text-slate-600 ring-1 ring-slate-200">Hanya lihat. Plan diinput dan diubah oleh PPIC di modul PPIC.</div>}
+      {dariBulan && !readOnly && <div className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-200">Bulan ini belum ada plan. Angka di bawah disalin dari {dariBulan}; periksa lalu klik Simpan.</div>}
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         {LINES.map((L) => {
@@ -232,14 +235,14 @@ export default function PlanBarel({
         </div>
       </section>
 
-      <div className="fixed inset-x-0 bottom-16 z-30 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur lg:bottom-0 lg:left-[var(--sb-w)]">
+      {!readOnly && <div className="fixed inset-x-0 bottom-16 z-30 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur lg:bottom-0 lg:left-[var(--sb-w)]">
         <div className="flex w-full items-center gap-3">
           <div className="min-w-0 flex-1 text-sm">{msg ? <span className={msg.ok ? "text-emerald-700" : "text-rose-700"}>{msg.t}</span> : <span className="text-slate-500">Perubahan plan tercatat di riwayat (siapa dan kapan).</span>}</div>
           <button type="button" disabled={busy || !berubah} onClick={simpan} className="btn-primary min-w-[120px] disabled:opacity-50">
             {busy ? "Menyimpan…" : berubah ? "Simpan" : "Tersimpan"}
           </button>
         </div>
-      </div>
-    </div>
+      </div>}
+    </fieldset>
   );
 }

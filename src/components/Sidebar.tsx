@@ -42,6 +42,7 @@ type Bottom = { key: string; href: string; label: string; icon: string } | null;
 const BOTTOM: Record<string, { items: Bottom[]; plus: string }> = {
   qa: { items: [{ key: "hari-ini", href: "/hari-ini", label: "Home", icon: "dash" }, { key: "production-report", href: REPORT_HOME, label: "Report", icon: "report" }, null, { key: "report:ng-type", href: "/reports/ng-type", label: "Kualitas", icon: "quality" }], plus: "/" },
   barel: { items: [{ key: "section", href: "/section", label: "Modul", icon: "grid" }, { key: "barel", href: "/barel", label: "Dashboard", icon: "dash" }, null, { key: "barel-pdca", href: "/barel/pdca", label: "PDCA", icon: "check" }], plus: "/barel/input" },
+  ppic: { items: [{ key: "section", href: "/section", label: "Modul", icon: "grid" }, { key: "ppic", href: "/ppic", label: "Ringkasan", icon: "dash" }, { key: "ppic-press", href: "/ppic/press", label: "Press", icon: "today" }, { key: "ppic-barel", href: "/ppic/barel", label: "Barrel", icon: "today" }], plus: "" },
   press: { items: [{ key: "section", href: "/section", label: "Modul", icon: "grid" }, { key: "press", href: "/press", label: "Dashboard", icon: "dash" }, null, { key: "press-pdca", href: "/press/pdca", label: "PDCA", icon: "check" }], plus: "/press/input" },
 };
 

@@ -78,7 +78,7 @@ export const QA_HOME_BY_ROLE: Record<Role, string> = {
   leader: "/hari-ini",
   manager: REPORT_HOME,
   admin: "/hari-ini",
-  ppic: "/press",
+  ppic: "/ppic",
 };
 
 /** Untuk halaman: arahkan ke login bila belum login atau perannya tidak cocok. */

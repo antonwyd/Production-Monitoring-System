@@ -12,14 +12,15 @@ const ROLE_LABEL: Record<Session["role"], string> = {
 };
 
 /** Section aktif ditentukan dari kunci menu halaman. */
-export type SectionKey = "qa" | "barel" | "press";
+export type SectionKey = "qa" | "barel" | "press" | "ppic";
 export function sectionOf(active: string): SectionKey {
   if (active.startsWith("barel")) return "barel";
   if (active.startsWith("press")) return "press";
+  if (active.startsWith("ppic")) return "ppic";
   return "qa";
 }
 
-const SECTION_LABEL: Record<SectionKey, string> = { qa: "QA", barel: "Barrel", press: "Press" };
+const SECTION_LABEL: Record<SectionKey, string> = { qa: "QA", barel: "Barrel", press: "Press", ppic: "PPIC" };
 
 /** Tombol kembali ke beranda Pilih Modul (hanya kalau modul section aktif). */
 function backGroup(role: Session["role"]): NavGroup[] {
@@ -38,7 +39,22 @@ function barelNav(role: Session["role"]): NavGroup[] {
         { key: "barel", href: "/barel", label: "Dashboard", icon: "dash" },
         ...(lead ? [{ key: "barel-input", href: "/barel/input", label: "Input Harian", icon: "form" }] : []),
         { key: "barel-pdca", href: "/barel/pdca", label: "PDCA", icon: "check" },
-        ...(lead || role === "ppic" ? [{ key: "barel-plan", href: "/barel/plan", label: "Plan & Master", icon: "data" }] : []),
+        { key: "barel-plan", href: "/barel/plan", label: "Plan", icon: "today" },
+      ],
+    },
+  ];
+}
+
+/** Menu PPIC: input plan semua section (hanya PPIC & admin yang bisa mengubah). */
+function ppicNav(role: Session["role"]): NavGroup[] {
+  return [
+    ...backGroup(role),
+    {
+      title: "PPIC · Plan",
+      items: [
+        { key: "ppic", href: "/ppic", label: "Ringkasan Plan", icon: "dash" },
+        { key: "ppic-press", href: "/ppic/press", label: "Plan Press", icon: "today" },
+        { key: "ppic-barel", href: "/ppic/barel", label: "Plan Barrel", icon: "today" },
       ],
     },
   ];
@@ -108,7 +124,7 @@ export default function AppShell({ session, active, children }: { session: Sessi
   return (
     <div className="min-h-screen pb-20 transition-[padding] duration-200 ease-out lg:pb-0 lg:pl-[var(--sb-w)]">
       <Sidebar
-        groups={sec === "barel" ? barelNav(session.role) : sec === "press" ? pressNav(session.role) : navFor(session.role)}
+        groups={sec === "barel" ? barelNav(session.role) : sec === "press" ? pressNav(session.role) : sec === "ppic" ? ppicNav(session.role) : navFor(session.role)}
         active={active}
         section={sec}
         sectionLabel={SECTION_LABEL[sec]}
