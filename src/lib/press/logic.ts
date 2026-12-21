@@ -65,7 +65,7 @@ export type Hasil = {
 };
 export type PlanCell = { mesin_id: number; tanggal: string; qty: number; type: string | null };
 
-export type Hari = { tanggal: string; plan: number; actual: number | null; status: Status; capIssue: boolean; mati: boolean; jam: number | null; ot: number | null; operator: string | null };
+export type Hari = { tanggal: string; plan: number; actual: number | null; status: Status; capIssue: boolean; mati: boolean; jam: number | null; ot: number | null; operator: string | null; type: string | null; penyebab: string | null };
 export type RingkasMc = {
   mesin: Mesin;
   type: string;
@@ -156,7 +156,7 @@ export function ringkas(bulan: string, asOf: string, jam: number, mesin: Mesin[]
             terakhir = { tanggal: d, mc: h.mc_status === "mati" ? "mati" : "running", operator: h.operator ?? null, type: h.type ?? p?.type ?? null, plan: q, actual: h.pcs_ok, jam: h.jam_jalan ?? null, ot: h.jam_ot ?? null, penyebab: h.penyebab };
           }
         }
-        return { tanggal: d, plan: q, actual, status: st as Status, capIssue, mati: h?.mc_status === "mati", jam: h?.jam_jalan ?? null, ot: h?.jam_ot ?? null, operator: h?.operator ?? null };
+        return { tanggal: d, plan: q, actual, status: st as Status, capIssue, mati: h?.mc_status === "mati", jam: h?.jam_jalan ?? null, ot: h?.jam_ot ?? null, operator: h?.operator ?? null, type: h?.type ?? p?.type ?? null, penyebab: h?.penyebab ?? null };
       });
       const operator = [...ops.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? m.operator ?? null;
       const ach = planSd > 0 ? actualSd / planSd : null;

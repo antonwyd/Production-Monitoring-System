@@ -1,5 +1,6 @@
 import AppShell from "@/components/AppShell";
-import { geserBulan, heatCls, Meter, n0, n1, namaBulan, nShort, Panel, pct, Pill, PressHeader, STATUS_DOT, STATUS_TEXT, Stepper } from "@/components/press/ui";
+import { geserBulan, Meter, n0, n1, namaBulan, nShort, Panel, pct, Pill, PressHeader, STATUS_DOT, STATUS_TEXT, Stepper } from "@/components/press/ui";
+import { McDailyGrid, McQtyHarian, TypeHarian } from "@/components/press/McHarian";
 import { McBoard, McJamChart, McPlanActualChart } from "@/components/press/McViz";
 import { daftarMasalah } from "@/lib/press/pdca";
 import { requirePageRole } from "@/lib/auth";
@@ -11,8 +12,6 @@ import { daysOfMonth, KATEGORI_4M, STATUS_LABEL, type RingkasMc } from "@/lib/pr
 export const metadata = { title: "Press: Plan vs Actual · PPCIMS" };
 export const dynamic = "force-dynamic";
 
-const HARI1 = ["M", "S", "S", "R", "K", "J", "S"];
-const dow = (d: string) => new Date(`${d}T00:00:00Z`).getUTCDay();
 
 export default async function PressPage({ searchParams }: { searchParams: Promise<{ bulan?: string; sd?: string }> }) {
   const session = await requirePageRole(["leader", "manager", "admin", "ppic"]);
@@ -232,6 +231,28 @@ export default async function PressPage({ searchParams }: { searchParams: Promis
               <McBoard rows={rows} sd={sd} />
             </Panel>
 
+            {/* ---- Qty harian per type ---- */}
+            <Panel title="Produksi per type per hari" sub={`Qty actual (semua MC) per tanggal s/d ${Number(sd.slice(8))} ${namaBulan(bulan).split(" ")[0]}, dibanding plan.`} pad={false}>
+              <div className="px-5 pb-4">
+                <TypeHarian rows={rows} days={days} sd={sd} />
+              </div>
+            </Panel>
+
+            {/* ---- Grafik harian per MC ---- */}
+            <Panel
+              title="Grafik qty harian per MC"
+              sub="Batang abu-abu = plan, hijau = actual ≥ plan, merah = di bawah plan. Kolom merah muda + M = MC mati. Titik oranye = lembur. Arahkan kursor ke batang untuk detail."
+            >
+              <McDailyGrid rows={rows} sd={sd} />
+            </Panel>
+
+            {/* ---- Qty harian per MC ---- */}
+            <Panel title="Produksi per MC per hari" sub="Qty actual per MC per tanggal." pad={false}>
+              <div className="px-5 pb-4">
+                <McQtyHarian rows={rows} days={days} sd={sd} />
+              </div>
+            </Panel>
+
             {/* ---- Grafik per MC ---- */}
             <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
               <Panel title="Plan vs actual per MC" sub={`Kumulatif s/d ${Number(sd.slice(8))} ${namaBulan(bulan).split(" ")[0]}`}>
@@ -324,71 +345,6 @@ export default async function PressPage({ searchParams }: { searchParams: Promis
               </div>
             </Panel>
 
-            {/* ---- Baris 4: heatmap ---- */}
-            <Panel
-              title="Status harian per mesin"
-              sub="Angka = % actual terhadap plan hari itu. Arahkan kursor untuk detail."
-              right={
-                <div className="flex flex-wrap gap-3 text-xs text-slate-500">
-                  {(
-                    [
-                      ["bg-emerald-100", "On"],
-                      ["bg-sky-100", "Over"],
-                      ["bg-rose-100", "Loss"],
-                      ["bg-rose-300", "Loss < 85%"],
-                      ["bg-rose-700", "M = MC mati"],
-                      ["bg-amber-50 ring-1 ring-amber-200", "Belum diinput"],
-                    ] as const
-                  ).map(([c, l]) => (
-                    <span key={l} className="inline-flex items-center gap-1.5">
-                      <span className={`h-3 w-3 rounded ${c}`} />
-                      {l}
-                    </span>
-                  ))}
-                  <span className="inline-flex items-center gap-1.5">
-                    <span className="h-1.5 w-1.5 rounded-full bg-purple-500" />
-                    Plan &gt; kapasitas
-                  </span>
-                </div>
-              }
-            >
-              <div className="overflow-x-auto">
-                <table className="border-separate border-spacing-[3px] text-[11px]">
-                  <thead>
-                    <tr>
-                      <th className="sticky left-0 z-10 bg-white pr-2 text-left font-medium text-slate-500">MC</th>
-                      {days.map((d) => (
-                        <th key={d} className={`w-8 text-center font-normal ${dow(d) === 0 ? "text-rose-400" : "text-slate-400"}`}>
-                          <div className="text-[10px]">{HARI1[dow(d)]}</div>
-                          <div className="font-medium text-slate-600">{Number(d.slice(8))}</div>
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {rows.map((r) => (
-                      <tr key={r.mesin.id}>
-                        <td className="sticky left-0 z-10 bg-white pr-2 font-semibold text-slate-700">{r.mesin.kode}</td>
-                        {r.hari.map((h) => {
-                          const p = h.plan > 0 && h.actual != null ? h.actual / h.plan : null;
-                          return (
-                            <td key={h.tanggal} className="p-0">
-                              <div
-                                title={`${r.mesin.kode} · ${h.tanggal}${h.mati ? " · MC MATI" : ""}\nPlan ${n0(h.plan)} · Actual ${n0(h.actual)}${p != null ? ` (${pct(p)})` : ""}${h.operator ? `\nOperator ${h.operator}` : ""}${h.jam != null ? `\nJam ${n1(h.jam)}${h.ot ? ` + OT ${n1(h.ot)}` : ""}` : ""}${h.capIssue ? "\nPlan melebihi kapasitas" : ""}`}
-                                className={`relative grid h-7 w-8 place-items-center rounded-md tabular-nums ${h.mati ? "bg-rose-700 font-bold text-white" : heatCls(h.status, p)}`}
-                              >
-                                {h.mati ? "M" : p != null ? Math.round(p * 100) : h.status === "belum" ? "·" : ""}
-                                {h.capIssue && <span className="absolute right-0.5 top-0.5 h-1.5 w-1.5 rounded-full bg-purple-500" />}
-                              </div>
-                            </td>
-                          );
-                        })}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </Panel>
           </div>
         )}
       </div>
