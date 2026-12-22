@@ -13,15 +13,16 @@ const ROLE_LABEL: Record<Session["role"], string> = {
 };
 
 /** Section aktif ditentukan dari kunci menu halaman. */
-export type SectionKey = "qa" | "barel" | "press" | "ppic";
+export type SectionKey = "qa" | "barel" | "press" | "ppic" | "molding";
 export function sectionOf(active: string): SectionKey {
   if (active.startsWith("barel")) return "barel";
   if (active.startsWith("press")) return "press";
   if (active.startsWith("ppic")) return "ppic";
+  if (active.startsWith("molding")) return "molding";
   return "qa";
 }
 
-const SECTION_LABEL: Record<SectionKey, string> = { qa: "QA", barel: "Barrel", press: "Press", ppic: "PPIC" };
+const SECTION_LABEL: Record<SectionKey, string> = { qa: "QA", barel: "Barrel", press: "Press", ppic: "PPIC", molding: "Molding" };
 
 /** Tombol kembali ke beranda Pilih Modul (hanya kalau modul section aktif). */
 function backGroup(role: Session["role"]): NavGroup[] {
@@ -56,6 +57,7 @@ function ppicNav(role: Session["role"]): NavGroup[] {
         { key: "ppic", href: "/ppic", label: "Ringkasan Plan", icon: "dash" },
         { key: "ppic-press", href: "/ppic/press", label: "Plan Press", icon: "today" },
         { key: "ppic-barel", href: "/ppic/barel", label: "Plan Barrel", icon: "today" },
+        { key: "ppic-molding", href: "/ppic/molding", label: "Plan Molding", icon: "today" },
       ],
     },
   ];
@@ -76,6 +78,25 @@ function pressNav(role: Session["role"]): NavGroup[] {
         { key: "press-plan", href: "/press/plan", label: "Plan PPIC", icon: "today" },
         { key: "press-pdca", href: "/press/pdca", label: "Masalah & PDCA", icon: "check" },
         ...(lead ? [{ key: "press-master", href: "/press/master", label: "Master Mesin", icon: "data" }] : []),
+      ],
+    },
+  ];
+}
+
+/** Menu Molding: hanya isi section Molding. */
+function moldingNav(role: Session["role"]): NavGroup[] {
+  const lead = role === "leader" || role === "admin";
+  return [
+    ...backGroup(role),
+    {
+      title: "Molding",
+      items: [
+        { key: "molding", href: "/molding", label: "Dashboard", icon: "dash" },
+        ...(lead ? [{ key: "molding-input", href: "/molding/input", label: "Input Hasil", icon: "form" }] : []),
+        { key: "molding-stok", href: "/molding/stok", label: "Stok & Kirim QA", icon: "box" },
+        { key: "molding-plan", href: "/molding/plan", label: "Plan PPIC", icon: "today" },
+        { key: "molding-pdca", href: "/molding/pdca", label: "Masalah & PDCA", icon: "check" },
+        ...(lead ? [{ key: "molding-master", href: "/molding/master", label: "Type per MC", icon: "data" }] : []),
       ],
     },
   ];
@@ -127,7 +148,7 @@ export default function AppShell({ session, active, children }: { session: Sessi
   return (
     <div className={`min-h-screen pb-20 transition-[padding] duration-200 ease-out lg:pb-0 lg:pl-[var(--sb-w)] ${sec === "qa" ? "" : fontModul}`}>
       <Sidebar
-        groups={sec === "barel" ? barelNav(session.role) : sec === "press" ? pressNav(session.role) : sec === "ppic" ? ppicNav(session.role) : navFor(session.role)}
+        groups={sec === "barel" ? barelNav(session.role) : sec === "press" ? pressNav(session.role) : sec === "ppic" ? ppicNav(session.role) : sec === "molding" ? moldingNav(session.role) : navFor(session.role)}
         active={active}
         section={sec}
         sectionLabel={SECTION_LABEL[sec]}

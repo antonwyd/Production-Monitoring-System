@@ -5,12 +5,12 @@ import { formatDateTimeId } from "@/lib/dates";
 import type { dataPlan } from "@/lib/press/data";
 
 /** Isi halaman Plan Press (grid MC × tanggal + riwayat + upload), dipakai modul PPIC (edit) dan Press (lihat). */
-export default function PlanPressView({ bulan, d, canEdit }: { bulan: string; d: Awaited<ReturnType<typeof dataPlan>> | null; canEdit: boolean }) {
+export default function PlanPressView({ bulan, d, canEdit, api, upload = true }: { bulan: string; d: Awaited<ReturnType<typeof dataPlan>> | null; canEdit: boolean; api?: string; upload?: boolean }) {
   const uploads = d?.uploads ?? [];
   const exec = uploads.at(-1);
   return (
     <>
-        {d && <PlanManual key={`${bulan}-${uploads.length}`} bulan={bulan} jam={d.jam} mesin={d.mesin} cells={d.cells} revisiBerlaku={exec?.revisi ?? null} readOnly={!canEdit} />}
+        {d && <PlanManual key={`${bulan}-${uploads.length}`} bulan={bulan} jam={d.jam} mesin={d.mesin} cells={d.cells} revisiBerlaku={exec?.revisi ?? null} readOnly={!canEdit} api={api} />}
 
         <div className="mt-6 grid grid-cols-1 gap-5 lg:grid-cols-12">
           <Panel className="lg:col-span-7" title={`Riwayat plan ${namaBulan(bulan)}`} sub="Revisi terakhir = Execution Plan yang dipakai di Plan vs Actual">
@@ -34,7 +34,7 @@ export default function PlanPressView({ bulan, d, canEdit }: { bulan: string; d:
               </ol>
             )}
           </Panel>
-          {canEdit && d && (
+          {canEdit && d && upload && (
             <div className="lg:col-span-5">
               <details className="group rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
                 <summary className="cursor-pointer list-none px-5 py-4 text-sm font-semibold text-slate-700">

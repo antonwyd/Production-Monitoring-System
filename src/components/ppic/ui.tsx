@@ -1,10 +1,11 @@
 import PageHeader from "@/components/ui/PageHeader";
-type TabKey = "ringkasan" | "press" | "barel";
+type TabKey = "ringkasan" | "press" | "barel" | "molding";
 
 const TABS: { k: TabKey | "qa"; href: string | null; label: string }[] = [
   { k: "ringkasan", href: "/ppic", label: "Ringkasan" },
   { k: "press", href: "/ppic/press", label: "Plan Press" },
   { k: "barel", href: "/ppic/barel", label: "Plan Barrel" },
+  { k: "molding", href: "/ppic/molding", label: "Plan Molding" },
   { k: "qa", href: null, label: "Plan QA · segera" },
 ];
 

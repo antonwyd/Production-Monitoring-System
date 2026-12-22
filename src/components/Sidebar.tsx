@@ -44,6 +44,7 @@ const BOTTOM: Record<string, { items: Bottom[]; plus: string }> = {
   barel: { items: [{ key: "section", href: "/section", label: "Modul", icon: "grid" }, { key: "barel", href: "/barel", label: "Dashboard", icon: "dash" }, null, { key: "barel-pdca", href: "/barel/pdca", label: "PDCA", icon: "check" }], plus: "/barel/input" },
   ppic: { items: [{ key: "section", href: "/section", label: "Modul", icon: "grid" }, { key: "ppic", href: "/ppic", label: "Ringkasan", icon: "dash" }, { key: "ppic-press", href: "/ppic/press", label: "Press", icon: "today" }, { key: "ppic-barel", href: "/ppic/barel", label: "Barrel", icon: "today" }], plus: "" },
   press: { items: [{ key: "section", href: "/section", label: "Modul", icon: "grid" }, { key: "press", href: "/press", label: "Dashboard", icon: "dash" }, null, { key: "press-pdca", href: "/press/pdca", label: "PDCA", icon: "check" }], plus: "/press/input" },
+  molding: { items: [{ key: "section", href: "/section", label: "Modul", icon: "grid" }, { key: "molding", href: "/molding", label: "Dashboard", icon: "dash" }, null, { key: "molding-stok", href: "/molding/stok", label: "Stok", icon: "data" }], plus: "/molding/input" },
 };
 
 export default function Sidebar({ groups, active, user, section = "qa", sectionLabel = "QA" }: { groups: NavGroup[]; active: string; user: { name: string; role: string }; section?: string; sectionLabel?: string }) {

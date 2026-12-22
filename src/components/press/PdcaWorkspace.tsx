@@ -37,7 +37,7 @@ type Save = { s: "idle" } | { s: "saving" } | { s: "saved"; at: string } | { s: 
 export default function PdcaWorkspace(props: {
   masalah?: Masalah; tindakan?: Tindakan[]; catatan?: Catatan[]; mesin: McOpt[]; loss?: LossHari[]; awal?: Partial<Masalah>; hak: Hak; today: string; stepAwal?: StepKey;
   /** Section pemilik PDCA. Barrel memakai line (Kakeishiki/Jiki) sebagai pengganti MC. */
-  proses?: "press" | "barel";
+  proses?: "press" | "barel" | "molding";
 }) {
   const { mesin, loss = [], hak, today } = props;
   const proses = props.proses ?? "press";

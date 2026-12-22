@@ -9,7 +9,7 @@ const dow = (d: string) => new Date(`${d}T00:00:00Z`).getUTCDay();
 const num = (s: string | undefined) => parseId(s ?? "") ?? 0;
 
 /** Grid plan PPIC: baris = MC, kolom = tanggal. Simpan = revisi baru (0 = Original Plan). */
-export default function PlanManual({ bulan, jam, mesin, cells, revisiBerlaku, readOnly = false }: { bulan: string; jam: number; mesin: Mesin[]; cells: PlanCell[]; revisiBerlaku: number | null; readOnly?: boolean }) {
+export default function PlanManual({ bulan, jam, mesin, cells, revisiBerlaku, readOnly = false, api = "/api/press/plan" }: { bulan: string; jam: number; mesin: Mesin[]; cells: PlanCell[]; revisiBerlaku: number | null; readOnly?: boolean; api?: string }) {
   const days = useMemo(() => daysOfMonth(bulan), [bulan]);
   const init = useMemo<Baris[]>(
     () =>
@@ -64,7 +64,7 @@ export default function PlanManual({ bulan, jam, mesin, cells, revisiBerlaku, re
     if (revisiBaru > 0 && !alasan.trim()) return setMsg({ ok: false, t: "Isi alasan revisi dulu." });
     setBusy(true);
     try {
-      const res = await fetch("/api/press/plan", {
+      const res = await fetch(api, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
