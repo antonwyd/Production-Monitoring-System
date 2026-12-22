@@ -20,17 +20,37 @@ export default async function BarelInputPage({ searchParams }: { searchParams: P
   return (
     <AppShell session={session} active="barel-input">
       <div className="w-full px-4 pb-6 pt-6 lg:px-6">
-        <BarelHeader actions={<Stepper label={namaTanggal(tanggal)} prev={`/barel/input?tanggal=${addDays(tanggal, -1)}`} next={tanggal < today ? `/barel/input?tanggal=${addDays(tanggal, 1)}` : null} />} active="input" canInput canPlan title="Input Harian">
-          {tanggal !== today && (
-            <a href="/barel/input" className="text-sm font-medium text-brand-600 hover:underline">
-              Ke hari ini
-            </a>
-          )}
-          {d && !d.adaSetting && <Pill tone="amber">Plan bulan ini belum diisi</Pill>}
-          {d && d.adaSetting && !d.kerja && <Pill tone="slate">Hari libur (semua M/c dihitung tanpa plan)</Pill>}
-          {sudah && <Pill tone="emerald">Sudah diinput · {sudah}</Pill>}
-        </BarelHeader>
-        {d ? <InputBarel key={tanggal} tanggal={tanggal} types={d.types} hasil={d.hasil} harian={d.harian} plan={d.plan} dipakai={d.dipakai} sebelum={d.sebelum} /> : <div className="card p-6">Database produksi belum disambungkan.</div>}
+        {d ? (
+          <InputBarel
+            key={tanggal}
+            stepper={<Stepper label={namaTanggal(tanggal)} prev={`/barel/input?tanggal=${addDays(tanggal, -1)}`} next={tanggal < today ? `/barel/input?tanggal=${addDays(tanggal, 1)}` : null} />}
+            badges={
+              <>
+                {tanggal !== today && (
+                  <a href="/barel/input" className="text-sm font-medium text-brand-600 hover:underline">
+                    Ke hari ini
+                  </a>
+                )}
+                {d && !d.adaSetting && <Pill tone="amber">Plan bulan ini belum diisi</Pill>}
+                {d && d.adaSetting && !d.kerja && <Pill tone="slate">Hari libur (semua M/c dihitung tanpa plan)</Pill>}
+                {sudah && <Pill tone="emerald">Sudah diinput · {sudah}</Pill>}
+              </>
+            }
+            menit={d.menit}
+            tanggal={tanggal}
+            types={d.types}
+            hasil={d.hasil}
+            harian={d.harian}
+            plan={d.plan}
+            dipakai={d.dipakai}
+            sebelum={d.sebelum}
+          />
+        ) : (
+          <>
+            <BarelHeader active="input" canInput canPlan title="Input Harian Barrel" />
+            <div className="card p-6">Database produksi belum disambungkan.</div>
+          </>
+        )}
       </div>
     </AppShell>
   );

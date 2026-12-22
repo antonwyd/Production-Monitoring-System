@@ -2,7 +2,7 @@
 import { useMemo, useState } from "react";
 import { ALASAN_PLAN, LINE_LABEL, LINES, qtyOf, type Harian, type HasilRow, type Line, type TypeRow } from "@/lib/barel/logic";
 import { n0, parseId, pct } from "@/components/press/ui";
-import { achCls } from "./ui";
+import { achCls, BarelHeader } from "./ui";
 import { Toast } from "@/components/Motion";
 
 type Cell = { reg: string; ot: string };
@@ -64,7 +64,13 @@ export default function InputBarel({
   plan,
   dipakai,
   sebelum,
+  menit,
+  stepper,
+  badges,
 }: {
+  menit: Record<Line, { mpm: number | null; hari: number; loss: number }>;
+  stepper: React.ReactNode;
+  badges: React.ReactNode;
   dipakai: Record<Line, number[]>;
   sebelum: Record<Line, { tanggal: string; rows: { type_id: number; mc_reg: number }[] } | null>;
   tanggal: string;
@@ -90,8 +96,10 @@ export default function InputBarel({
   const [cells, setCells] = useState(init.cells);
   const [cat, setCat] = useState(init.cat);
   const [saved, setSaved] = useState(JSON.stringify(init));
-  const [semua, setSemua] = useState(false);
-  const [cari, setCari] = useState("");
+  const [fType, setFType] = useState("");
+  const [fKond, setFKond] = useState<keyof Cell>("reg");
+  const [fMc, setFMc] = useState("");
+  const [filter, setFilter] = useState<"semua" | Line>("semua");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
   const setCell = (id: number, k: keyof Cell, v: string) => setCells((c) => ({ ...c, [line]: { ...c[line], [id]: { ...c[line][id], [k]: clean(v) } } }));
@@ -124,10 +132,6 @@ export default function InputBarel({
 
   const pakai = new Set(dipakai[line]);
   const adaIsi = (t: TypeRow) => num(cells[line][t.id].reg) + num(cells[line][t.id].ot) > 0;
-  // Utama = type yang ada plan bulan ini / dipakai 31 hari terakhir; type lain dilipat supaya daftar pendek.
-  const utama = types.filter((t) => pakai.has(t.id) || adaIsi(t));
-  const daftar = semua || !utama.length ? types : utama;
-  const tersembunyi = types.length - utama.length;
   const prev = sebelum[line];
   const bisaSalin = !!prev && prev.rows.some((r) => r.mc_reg > 0 && cells[line][r.type_id] && cells[line][r.type_id].reg.trim() === "");
   function salin() {
@@ -138,22 +142,6 @@ export default function InputBarel({
       return { ...c, [line]: L };
     });
   }
-  function nextField(e: React.KeyboardEvent<HTMLInputElement>) {
-    if (e.key !== "Enter") return;
-    e.preventDefault();
-    const all = Array.from(document.querySelectorAll<HTMLInputElement>("input[data-mc]"));
-    const i = all.indexOf(e.currentTarget);
-    (all[i + 2] ?? all[i + 1])?.focus();
-  }
-  const ratioMc = h.execMc > 0 ? h.mcReg / h.execMc : null;
-  // Kelompokkan D1/D2 per type supaya mirip baris di Excel.
-  const grup: { type: string; rows: TypeRow[] }[] = [];
-  for (const t of daftar) {
-    const g = grup.at(-1);
-    if (g && g.type === t.type) g.rows.push(t);
-    else grup.push({ type: t.type, rows: [t] });
-  }
-
   async function simpan() {
     setMsg(null);
     for (const L of LINES) {
@@ -210,138 +198,270 @@ export default function InputBarel({
     }
   }
 
-
   const txt = "w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-[15px] shadow-sm transition placeholder:text-slate-400 focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-100";
   const lbl = "mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500";
-  const q = cari.trim().toLowerCase();
-  const tampil = q ? grup.filter((g) => g.type.toLowerCase().includes(q)) : grup;
-  const nIsi = types.filter((t) => num(cells[line][t.id].reg) + num(cells[line][t.id].ot) > 0).length;
   const kurangMc = Math.max(0, h.execMc - h.mcReg);
-  const tgl = new Date(`${tanggal}T00:00:00Z`);
-  const HARI = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
-  const BLN = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
-  const ubahMc = (id: number, k: keyof Cell, d: number) => {
-    const v = Math.max(0, num(cells[line][id][k]) + d);
-    setCell(id, k, v ? String(v) : "");
+  const tglPendek = `${Number(tanggal.slice(8))}/${Number(tanggal.slice(5, 7))}`;
+
+  // Menit jalan & lost time per line: rumus sama dengan dashboard (menit kerja − prepare/5S − M/c normal × menit per M/c).
+  const waktu = (L: Line) => {
+    const m = menit[L];
+    const jalan = m.mpm ? H[L].mcReg * m.mpm : 0;
+    const lost = H[L].diisi && m.mpm && plan[L].mc > 0 ? Math.max(0, Math.round(m.hari - m.loss - jalan)) : 0;
+    return { jalan: Math.round(jalan), lost, loss: m.loss, hari: m.hari };
   };
+  const W = { kakei: waktu("kakei"), jiki: waktu("jiki") };
+
+  // Form "Tambah ke log": mengisi sel M/c yang sama dengan tabel lama (reguler / lembur per type).
+  const opsi = types.filter((t) => pakai.has(t.id) || adaIsi(t));
+  const lain = types.filter((t) => !opsi.includes(t));
+  const fT = types.find((t) => String(t.id) === fType);
+  const fQty = fT ? (qtyOf(fT, line) ?? 0) : 0;
+  const fAda = fT ? cells[line][fT.id][fKond] : "";
+  const fPcs = num(fMc) * fQty;
+  function tambah(e: React.FormEvent) {
+    e.preventDefault();
+    if (!fT) return setMsg({ ok: false, t: "Pilih part / type dulu." });
+    setCell(fT.id, fKond, fMc);
+    setFMc("");
+  }
+  function edit(L: Line, t: TypeRow, k: keyof Cell) {
+    setLine(L);
+    setFType(String(t.id));
+    setFKond(k);
+    setFMc(cells[L][t.id][k]);
+    document.getElementById("form-barel")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  const hapus = (L: Line, id: number, k: keyof Cell) => setCells((c) => ({ ...c, [L]: { ...c[L], [id]: { ...c[L][id], [k]: "" } } }));
+
+  // Log = semua sel yang terisi, kedua line.
+  const log = LINES.flatMap((L) =>
+    types.flatMap((t) =>
+      (["reg", "ot"] as const)
+        .filter((k) => num(cells[L][t.id][k]) > 0)
+        .map((k) => {
+          const mc = num(cells[L][t.id][k]);
+          const q = qtyOf(t, L) ?? 0;
+          return { L, t, k, mc, q, pcs: mc * q };
+        }),
+    ),
+  ).filter((r) => filter === "semua" || r.L === filter);
+  const totMc = log.reduce((a, r) => a + r.mc, 0);
+  const totPcs = log.reduce((a, r) => a + r.pcs, 0);
+  const lostTotal = H.kakei.diisi || H.jiki.diisi ? W.kakei.lost + W.jiki.lost : null;
+
+  const SaveBtn = ({ cls }: { cls: string }) => (
+    <button type="button" disabled={busy || !berubah} onClick={simpan} className={`btn-primary disabled:opacity-50 ${cls}`}>
+      {busy ? <span className="spinner" /> : null}
+      {busy ? "Menyimpan…" : berubah ? "Simpan laporan" : "✓ Tersimpan"}
+    </button>
+  );
 
   return (
-    <div className="grid gap-5 pb-28 lg:pb-10">
+    <div className="grid gap-5 lg:pb-10">
+      <BarelHeader
+        active="input"
+        canInput
+        canPlan
+        title="Input Harian Barrel"
+        actions={
+          <>
+            {stepper}
+            <a href="/barel#rincian" className="btn-secondary h-10">
+              Riwayat
+            </a>
+            <SaveBtn cls="hidden h-10 lg:inline-flex" />
+          </>
+        }
+      >
+        {badges}
+        {berubah && <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800 ring-1 ring-inset ring-amber-200">Ada perubahan yang belum disimpan</span>}
+      </BarelHeader>
       {msg && <Toast kind={msg.ok ? "ok" : "err"} title={msg.ok ? "Laporan tersimpan" : "Belum bisa disimpan"} text={msg.t.replace(/^Tersimpan\.\s*/, "") || undefined} onClose={() => setMsg(null)} />}
 
-      {/* HERO: tanggal, pilih line, progres hari ini */}
-      <section className="anim-in relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#7a1216] via-brand-700 to-[#b4262b] p-5 text-white shadow-xl shadow-brand-900/20 sm:p-6">
-        <div aria-hidden className="pointer-events-none absolute -right-16 -top-20 h-64 w-64 rounded-full bg-white/10 blur-2xl" />
-        <div aria-hidden className="pointer-events-none absolute -bottom-24 left-1/3 h-56 w-56 rounded-full bg-black/10 blur-2xl" />
-        <div className="relative flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <div className="text-xs font-semibold uppercase tracking-[0.18em] text-white/70">Laporan harian Barrel</div>
-            <div className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">
-              {HARI[tgl.getUTCDay()]}, {tgl.getUTCDate()} {BLN[tgl.getUTCMonth()]}
-            </div>
-            <div className="mt-0.5 text-sm text-white/75">
-              {nIsi} type terisi · plan {n0(h.execMc)} M/c · {n0(h.execPcs)} pcs{c.ubah && c.exec_mc ? " (diubah)" : ""}
-            </div>
+      {/* RINGKASAN HARI INI */}
+      <section className="grid gap-4 md:grid-cols-3">
+        {LINES.map((L) => {
+          const x = H[L];
+          return (
+            <button
+              key={L}
+              type="button"
+              onClick={() => setLine(L)}
+              className={`rounded-2xl bg-white p-5 text-left shadow-sm ring-1 transition hover:ring-slate-300 ${line === L ? "ring-2 ring-brand-600/50" : "ring-slate-200/70"}`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  {LINE_LABEL[L]} ({tglPendek})
+                </span>
+                {x.diisi ? (
+                  <span className={`rounded-full px-2 py-0.5 text-xs font-bold tabular-nums ${x.tidak ? "bg-rose-100 text-rose-800" : "bg-emerald-100 text-emerald-800"}`}>{pct(x.ach)}</span>
+                ) : (
+                  <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-500">Belum diisi</span>
+                )}
+              </div>
+              <div className="mt-2 flex items-baseline gap-1.5">
+                <span className="text-2xl font-bold tabular-nums text-slate-900">{n0(x.pcs)}</span>
+                <span className="text-sm text-slate-500">pcs</span>
+              </div>
+              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100">
+                <div
+                  className={`h-full rounded-full transition-all duration-500 ${!x.diisi ? "bg-slate-300" : x.tidak ? "bg-rose-500" : "bg-emerald-500"}`}
+                  style={{ width: `${x.execMc > 0 ? Math.min(100, (x.mcReg / x.execMc) * 100) : 0}%` }}
+                />
+              </div>
+              <div className="mt-1.5 text-xs tabular-nums text-slate-500">
+                {n0(x.mcReg)} / {n0(x.execMc)} M/c · {x.mcOt ? <span className="font-semibold text-amber-700">+{n0(x.mcOt)} M/c OT</span> : `plan ${n0(x.execPcs)} pcs`}
+              </div>
+              {x.pdcaKurang && <div className="mt-2 text-xs font-semibold text-amber-700">Tidak target: pilih sebabnya ↓</div>}
+            </button>
+          );
+        })}
+        <div className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">Waktu jalan & lost time</span>
+            {lostTotal != null && (
+              <span className={`rounded-full px-2 py-0.5 text-xs font-bold tabular-nums ${lostTotal > 0 ? "bg-rose-100 text-rose-800" : "bg-emerald-100 text-emerald-800"}`}>{n0(lostTotal)} mnt lost</span>
+            )}
           </div>
-          {/* pilih line */}
-          <div className="flex rounded-2xl bg-black/20 p-1 ring-1 ring-white/15 backdrop-blur">
+          <div className="mt-3 grid gap-2.5">
             {LINES.map((L) => (
-              <button
-                key={L}
-                type="button"
-                onClick={() => setLine(L)}
-                className={`relative rounded-xl px-4 py-2 text-left transition ${line === L ? "bg-white text-brand-700 shadow-lg" : "text-white/80 hover:text-white"}`}
-              >
-                <div className="text-sm font-bold">{LINE_LABEL[L]}</div>
-                <div className={`text-[11px] tabular-nums ${line === L ? "text-slate-500" : "text-white/60"}`}>{H[L].diisi ? `${n0(H[L].mcReg)} M/c · ${pct(H[L].ach)}` : "belum diisi"}</div>
-                {H[L].pdcaKurang && <span className="absolute -right-1 -top-1 h-3 w-3 rounded-full bg-amber-400 ring-2 ring-brand-700" title="Sebab tidak target belum diisi" />}
-              </button>
+              <div key={L} className="flex items-baseline justify-between gap-3 text-sm">
+                <span className="font-medium text-slate-700">{LINE_LABEL[L]}</span>
+                <span className="tabular-nums text-slate-500">
+                  jalan <b className="text-slate-900">{H[L].diisi ? n0(W[L].jalan) : "–"}</b> · lost <b className={W[L].lost > 0 ? "text-rose-700" : "text-slate-900"}>{H[L].diisi ? n0(W[L].lost) : "–"}</b> mnt
+                </span>
+              </div>
             ))}
           </div>
-        </div>
-
-        <div className="relative mt-5 grid items-center gap-5 sm:grid-cols-[auto_1fr]">
-          <Ring v={ratioMc} label={`${n0(h.mcReg)}`} sub={`dari ${n0(h.execMc)} M/c`} />
-          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-            <Stat k="M/c normal" v={n0(h.mcReg)} s={h.diisi ? (kurangMc ? `kurang ${n0(kurangMc)} M/c` : "✓ capai plan") : "belum diisi"} warn={h.diisi && kurangMc > 0} />
-            <Stat k="M/c lembur" v={h.mcOt ? `+${n0(h.mcOt)}` : "0"} s="overtime" amber={h.mcOt > 0} />
-            <Stat k="Actual pcs" v={n0(h.pcs)} s={`plan ${n0(h.execPcs)}`} />
-            <Stat k="Achievement" v={h.diisi ? pct(h.ach) : "–"} s={h.diisi ? (h.tidak ? "tidak target" : "target") : "pcs ÷ plan"} warn={h.tidak} good={h.diisi && !h.tidak} />
+          <div className="mt-3 text-xs text-slate-500">
+            Standar {n0(W.kakei.hari)} mnt/hari · prepare + 5S {n0(W.kakei.loss)} / {n0(W.jiki.loss)} mnt
           </div>
         </div>
       </section>
 
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
-        {/* DAFTAR TYPE */}
-        <section className="card anim-in overflow-hidden">
-          <div className="sticky top-[57px] z-20 flex flex-wrap items-center gap-2 border-b border-slate-100 bg-white/95 px-4 py-3 backdrop-blur lg:top-0">
-            <div className="mr-auto">
-              <div className="text-base font-bold text-slate-900">Jumlah M/c per type</div>
-              <div className="text-xs text-slate-500">Ketik angka atau pakai tombol − / +. Enter = pindah ke kolom berikutnya.</div>
+      <div className="grid items-start gap-5 xl:grid-cols-12">
+        <div className="grid gap-5 xl:col-span-5">
+          {/* FORM */}
+          <section id="form-barel" className="scroll-mt-4 rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70">
+            <div className="border-b border-slate-100 pb-3">
+              <div className="text-base font-bold text-slate-900">Tambah catatan produksi</div>
+              <div className="text-xs text-slate-500">Isi jumlah M/c per part. Pcs dihitung otomatis dari QTY per M/c di Master.</div>
             </div>
-            <div className="relative">
-              <svg viewBox="0 0 24 24" className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" fill="none" stroke="currentColor" strokeWidth={2}>
-                <path d="M21 21l-4.3-4.3M17 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0z" />
-              </svg>
-              <input value={cari} onChange={(e) => setCari(e.target.value)} placeholder="Cari type…" className="h-9 w-36 rounded-xl border border-slate-200 bg-slate-50 pl-8 pr-3 text-sm focus:border-brand-500 focus:bg-white focus:outline-none focus:ring-4 focus:ring-brand-100 sm:w-44" />
-            </div>
-            {bisaSalin && prev && (
-              <button type="button" onClick={salin} className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-brand-50 px-3 text-xs font-semibold text-brand-700 ring-1 ring-inset ring-brand-100 transition hover:bg-brand-100">
-                <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2}>
-                  <path d="M8 8h11v11H8zM5 16V5h11" />
-                </svg>
-                Salin dari {Number(prev.tanggal.slice(8))}/{Number(prev.tanggal.slice(5, 7))}
-              </button>
-            )}
-          </div>
-          <div className="hidden grid-cols-[minmax(0,1fr)_170px_170px_110px] gap-x-3 bg-slate-50/80 px-5 py-2 text-[11px] font-semibold uppercase tracking-wider text-slate-500 sm:grid">
-            <span>Type</span>
-            <span className="text-center">Reguler (M/c)</span>
-            <span className="text-center text-amber-700">Lembur (M/c)</span>
-            <span className="text-right">pcs</span>
-          </div>
-          <ul className="divide-y divide-slate-100">
-            {tampil.map((g) => (
-              <li key={g.type} className="px-3 py-2 sm:px-4">
-                {g.rows.map((t, i) => {
-                  const qty = qtyOf(t, line) ?? 0;
-                  const cl = cells[line][t.id];
-                  const pcs = (num(cl.reg) + num(cl.ot)) * qty;
-                  const isi = num(cl.reg) + num(cl.ot) > 0;
-                  return (
-                    <div key={t.id} className={`group relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 rounded-2xl px-3 py-2 transition sm:grid-cols-[minmax(0,1fr)_170px_170px_110px] ${isi ? "bg-emerald-50/70 ring-1 ring-emerald-100" : "hover:bg-slate-50"}`}>
-                      {isi && <span aria-hidden className="absolute inset-y-2 left-0 w-1 rounded-full bg-emerald-500" />}
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <span className={`truncate text-[15px] ${i === 0 ? "font-bold text-slate-900" : "font-medium text-slate-400"}`}>{t.type}</span>
-                          <span className={`rounded-md px-1.5 py-0.5 text-[11px] font-bold ${t.d === "D1" ? "bg-slate-900 text-white" : "bg-slate-200 text-slate-700"}`}>{t.d}</span>
-                        </div>
-                        <div className={`text-xs tabular-nums ${qty ? "text-slate-400" : "font-semibold text-rose-600"}`}>{qty ? `${n0(qty)} pcs / M/c` : "QTY belum diisi di Master"}</div>
-                      </div>
-                      <div className="text-right text-sm font-bold tabular-nums text-emerald-700 sm:hidden">{pcs ? n0(pcs) : ""}</div>
-                      <div className="col-span-2 grid grid-cols-2 gap-2 sm:contents">
-                        <Spin aria={`${t.type} ${t.d} reguler`} value={cl.reg} onChange={(v) => setCell(t.id, "reg", v)} onStep={(d) => ubahMc(t.id, "reg", d)} onKeyDown={nextField} label="Reguler" />
-                        <Spin aria={`${t.type} ${t.d} lembur`} value={cl.ot} onChange={(v) => setCell(t.id, "ot", v)} onStep={(d) => ubahMc(t.id, "ot", d)} onKeyDown={nextField} label="Lembur" amber />
-                      </div>
-                      <div className="hidden text-right text-[15px] font-bold tabular-nums text-slate-900 sm:block">{pcs ? n0(pcs) : <span className="text-slate-300">–</span>}</div>
-                    </div>
-                  );
-                })}
-              </li>
-            ))}
-            {!tampil.length && <li className="px-5 py-10 text-center text-sm text-slate-400">Type “{cari}” tidak ditemukan.</li>}
-          </ul>
-          {tersembunyi > 0 && !q && (
-            <button type="button" onClick={() => setSemua(!semua)} className="flex w-full items-center justify-center gap-2 border-t border-slate-100 px-4 py-3.5 text-sm font-semibold text-brand-600 transition hover:bg-brand-50/50">
-              {semua ? "▲ Tampilkan type yang biasa dipakai saja" : `▼ Tampilkan ${tersembunyi} type lain`}
-            </button>
-          )}
-        </section>
+            <form onSubmit={tambah} className="mt-4 grid gap-4">
+              <div>
+                <span className={lbl}>Proses Barrel</span>
+                <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1">
+                  {LINES.map((L) => (
+                    <button
+                      key={L}
+                      type="button"
+                      onClick={() => setLine(L)}
+                      className={`rounded-lg py-2 text-sm font-semibold transition ${line === L ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800"}`}
+                    >
+                      {LINE_LABEL[L]}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="f-type" className={lbl}>
+                    Part / Type
+                  </label>
+                  <select id="f-type" className={txt} value={fType} onChange={(e) => setFType(e.target.value)}>
+                    <option value="">Pilih type…</option>
+                    <optgroup label="Biasa dipakai">
+                      {opsi.map((t) => (
+                        <option key={t.id} value={t.id}>
+                          {t.type} {t.d}
+                        </option>
+                      ))}
+                    </optgroup>
+                    {lain.length > 0 && (
+                      <optgroup label="Type lain">
+                        {lain.map((t) => (
+                          <option key={t.id} value={t.id}>
+                            {t.type} {t.d}
+                          </option>
+                        ))}
+                      </optgroup>
+                    )}
+                  </select>
+                </div>
+                <div>
+                  <span className={lbl}>Kondisi kerja</span>
+                  <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1">
+                    {(["reg", "ot"] as const).map((k) => (
+                      <button
+                        key={k}
+                        type="button"
+                        onClick={() => setFKond(k)}
+                        className={`rounded-lg py-2 text-sm font-semibold transition ${fKond === k ? (k === "ot" ? "bg-amber-500 text-white shadow-sm" : "bg-white text-slate-900 shadow-sm") : "text-slate-500 hover:text-slate-800"}`}
+                      >
+                        {k === "reg" ? "Normal" : "OT (lembur)"}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <span className={lbl}>Jumlah mesin (M/c)</span>
+                  <Spin
+                    aria="Jumlah M/c"
+                    value={fMc}
+                    onChange={(v) => setFMc(clean(v))}
+                    onStep={(d) =>
+                      setFMc((s) => {
+                        const v = Math.max(0, num(s) + d);
+                        return v ? String(v) : "";
+                      })
+                    }
+                    label="0"
+                    amber={fKond === "ot"}
+                  />
+                </div>
+                <div>
+                  <span className={lbl}>Output (pcs)</span>
+                  <div className="flex h-11 items-center justify-end rounded-xl bg-slate-50 px-3.5 text-base font-bold tabular-nums text-slate-900 ring-1 ring-inset ring-slate-200">
+                    {fPcs ? n0(fPcs) : <span className="text-slate-300">otomatis</span>}
+                  </div>
+                  <div className={`mt-1 text-xs tabular-nums ${fT && !fQty ? "font-semibold text-rose-600" : "text-slate-400"}`}>
+                    {fT ? (fQty ? `${n0(fQty)} pcs / M/c` : "QTY belum diisi di Master") : "M/c × QTY per M/c"}
+                  </div>
+                </div>
+              </div>
+              {fT && fAda && (
+                <div className="rounded-xl bg-sky-50 px-3 py-2 text-xs text-sky-900 ring-1 ring-inset ring-sky-100">
+                  Sudah ada {fAda} M/c {fKond === "ot" ? "lembur" : "normal"} untuk type ini. Simpan ke log akan menggantinya.
+                </div>
+              )}
+              <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 pt-4">
+                {bisaSalin && prev && (
+                  <button type="button" onClick={salin} className="mr-auto text-xs font-semibold text-brand-700 hover:underline">
+                    Salin M/c normal dari {Number(prev.tanggal.slice(8))}/{Number(prev.tanggal.slice(5, 7))}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="btn-secondary h-10"
+                  onClick={() => {
+                    setFType("");
+                    setFMc("");
+                    setFKond("reg");
+                  }}
+                >
+                  Reset
+                </button>
+                <button type="submit" className="btn-primary h-10" disabled={!fT || fMc.trim() === ""}>
+                  {fAda ? "Perbarui log" : "Tambah ke log"}
+                </button>
+              </div>
+            </form>
+          </section>
 
-        {/* PANEL KANAN */}
-        <aside className="grid gap-5 lg:sticky lg:top-4">
-          {/* plan hari ini */}
-          <section className="card anim-in p-5">
+          <section className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70">
             <div className="flex items-center justify-between gap-3">
               <div>
                 <div className={lbl}>Plan hari ini · {LINE_LABEL[line]}</div>
@@ -367,13 +487,25 @@ export default function InputBarel({
               <div className="anim-in mt-4 grid gap-3">
                 <div>
                   <label className={lbl}>Exec plan (M/c)</label>
-                  <input inputMode="decimal" className={`${txt} text-right text-lg font-bold tabular-nums`} value={c.exec_mc} onChange={(e) => setC({ exec_mc: clean(e.target.value) })} placeholder={String(plan[line].mc)} />
+                  <input
+                    inputMode="decimal"
+                    className={`${txt} text-right text-lg font-bold tabular-nums`}
+                    value={c.exec_mc}
+                    onChange={(e) => setC({ exec_mc: clean(e.target.value) })}
+                    placeholder={String(plan[line].mc)}
+                  />
                 </div>
                 <div>
                   <label className={lbl}>Alasan perubahan</label>
                   <div className="flex flex-wrap gap-1.5">
                     {ALASAN_PLAN.map((a) => (
-                      <button key={a.k} type="button" title={a.ket} onClick={() => setC({ alasan_plan: c.alasan_plan === a.k ? "" : a.k })} className={`rounded-full px-3 py-1.5 text-xs font-semibold ring-1 transition ${c.alasan_plan === a.k ? "bg-slate-900 text-white ring-slate-900" : "bg-white text-slate-600 ring-slate-200 hover:ring-slate-400"}`}>
+                      <button
+                        key={a.k}
+                        type="button"
+                        title={a.ket}
+                        onClick={() => setC({ alasan_plan: c.alasan_plan === a.k ? "" : a.k })}
+                        className={`rounded-full px-3 py-1.5 text-xs font-semibold ring-1 transition ${c.alasan_plan === a.k ? "bg-slate-900 text-white ring-slate-900" : "bg-white text-slate-600 ring-slate-200 hover:ring-slate-400"}`}
+                      >
                         {a.k}
                       </button>
                     ))}
@@ -383,24 +515,13 @@ export default function InputBarel({
             )}
           </section>
 
-          {/* sebab tidak target */}
-          {h.tidak && (
-            <section className="anim-in overflow-hidden rounded-2xl border border-rose-200 bg-gradient-to-b from-rose-50 to-white p-5 shadow-sm">
-              <div className="flex items-start gap-3">
-                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-rose-600 text-white shadow-md shadow-rose-600/30">
-                  <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round">
-                    <path d="M12 8v5M12 17h.01" />
-                    <circle cx="12" cy="12" r="9" />
-                  </svg>
-                </span>
-                <div>
-                  <div className="font-bold text-rose-900">Tidak target</div>
-                  <div className="text-sm text-rose-800/80">
-                    Kurang {n0(kurangMc)} M/c dari plan. Apa sebabnya?
-                  </div>
-                </div>
+          {h.tidak ? (
+            <section className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-rose-200">
+              <div className="flex items-center justify-between gap-2">
+                <div className={lbl}>Sebab tidak target · {LINE_LABEL[line]}</div>
+                <span className="shrink-0 whitespace-nowrap rounded-full bg-rose-100 px-2 py-0.5 text-xs font-bold text-rose-800">kurang {n0(kurangMc)} M/c</span>
               </div>
-              <div className="mt-4 grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-2 gap-2">
                 {(["Other job", "Masalah"] as const).map((k) => {
                   const on = c.sebab === k;
                   return (
@@ -408,10 +529,9 @@ export default function InputBarel({
                       key={k}
                       type="button"
                       onClick={() => setC({ sebab: on ? "" : k })}
-                      className={`rounded-2xl p-3 text-left ring-1 transition ${on ? (k === "Masalah" ? "bg-rose-600 text-white shadow-lg shadow-rose-600/25 ring-rose-600" : "bg-amber-500 text-white shadow-lg shadow-amber-500/25 ring-amber-500") : "bg-white text-slate-700 ring-slate-200 hover:ring-slate-400"}`}
+                      className={`rounded-xl p-3 text-left ring-1 transition ${on ? (k === "Masalah" ? "bg-rose-600 text-white ring-rose-600" : "bg-amber-500 text-white ring-amber-500") : "bg-white text-slate-700 ring-slate-200 hover:ring-slate-400"}`}
                     >
-                      <div className="text-lg">{k === "Other job" ? "🔁" : "⚠️"}</div>
-                      <div className="mt-1 text-sm font-bold">{k}</div>
+                      <div className="text-sm font-bold">{k}</div>
                       <div className={`text-[11px] leading-snug ${on ? "text-white/85" : "text-slate-500"}`}>{k === "Other job" ? "M/c atau operator dipakai pekerjaan lain" : "Ada problem, wajib dibuat PDCA"}</div>
                     </button>
                   );
@@ -433,12 +553,17 @@ export default function InputBarel({
                 </div>
               )}
             </section>
+          ) : (
+            <section className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70">
+              <div className={lbl}>Status · {LINE_LABEL[line]}</div>
+              <div className={`text-lg font-bold ${h.diisi ? "text-emerald-700" : "text-slate-400"}`}>{h.diisi ? "✓ Target tercapai" : "Belum ada input"}</div>
+              <div className="mt-1 text-xs text-slate-500">Target bila M/c normal ≥ plan M/c. Kalau tidak target, di sini muncul pilihan sebab (Other job / Masalah).</div>
+            </section>
           )}
 
-          {/* catatan harian */}
-          <section className="card anim-in p-5">
-            <div className="text-sm font-bold text-slate-900">Catatan harian</div>
-            <div className="mt-3 grid gap-3">
+          <section className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70">
+            <div className={lbl}>Catatan harian · {LINE_LABEL[line]}</div>
+            <div className="grid gap-3">
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className={lbl}>Stop time (jam)</label>
@@ -455,75 +580,126 @@ export default function InputBarel({
               </div>
             </div>
           </section>
+        </div>
 
-          {/* simpan (desktop) */}
-          <section className="card anim-in hidden p-5 lg:block">
-            <Ringkas H={H} />
-            <button type="button" disabled={busy || !berubah} onClick={simpan} className="btn-primary mt-4 h-12 w-full text-base disabled:opacity-50">
-              {busy ? <span className="spinner" /> : null}
-              {busy ? "Menyimpan…" : berubah ? "Simpan laporan" : "✓ Tersimpan"}
-            </button>
-            {berubah && !busy && <div className="mt-2 text-center text-xs text-amber-700">Ada perubahan yang belum disimpan</div>}
-          </section>
-        </aside>
+        {/* LOG HARI INI */}
+        <section className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70 xl:col-span-7">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="text-base font-bold text-slate-900">Log input {tglPendek}</span>
+                <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold tabular-nums text-slate-700">{log.length} baris</span>
+              </div>
+              <div className="text-xs text-slate-500">Hasil Barrel yang sudah dicatat untuk tanggal ini. Tekan Simpan laporan setelah selesai.</div>
+            </div>
+            <div className="flex gap-1 rounded-xl bg-slate-100 p-1">
+              {(["semua", ...LINES] as const).map((f) => (
+                <button
+                  key={f}
+                  type="button"
+                  onClick={() => setFilter(f)}
+                  className={`rounded-lg px-3 py-1 text-xs font-semibold transition ${filter === f ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800"}`}
+                >
+                  {f === "semua" ? "Semua" : LINE_LABEL[f]}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="bg-slate-50 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                <tr>
+                  <th className="px-5 py-2.5">Part / Type</th>
+                  <th className="px-2 py-2.5">Proses</th>
+                  <th className="px-2 py-2.5">Kondisi</th>
+                  <th className="px-2 py-2.5 text-right">M/c</th>
+                  <th className="px-2 py-2.5 text-right">Output pcs</th>
+                  <th className="px-5 py-2.5 text-right">Aksi</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {log.map((r) => (
+                  <tr key={`${r.L}-${r.t.id}-${r.k}`} className="hover:bg-slate-50/70">
+                    <td className="whitespace-nowrap px-5 py-2.5">
+                      <div className="font-semibold text-slate-900">
+                        {r.t.type} <span className="text-slate-500">{r.t.d}</span>
+                      </div>
+                      <div className={`text-xs tabular-nums ${r.q ? "text-slate-400" : "font-semibold text-rose-600"}`}>{r.q ? `${n0(r.q)} pcs / M/c` : "QTY belum diisi di Master"}</div>
+                    </td>
+                    <td className="px-2 py-2.5">
+                      <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${r.L === "kakei" ? "bg-sky-100 text-sky-800" : "bg-slate-100 text-slate-700"}`}>{LINE_LABEL[r.L]}</span>
+                    </td>
+                    <td className="px-2 py-2.5">
+                      <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${r.k === "ot" ? "bg-amber-100 text-amber-800" : "bg-emerald-100 text-emerald-800"}`}>{r.k === "ot" ? "OT" : "Normal"}</span>
+                    </td>
+                    <td className="px-2 py-2.5 text-right font-semibold tabular-nums text-slate-900">{n0(r.mc)}</td>
+                    <td className="px-2 py-2.5 text-right font-semibold tabular-nums text-slate-900">{n0(r.pcs)}</td>
+                    <td className="whitespace-nowrap px-5 py-2.5 text-right">
+                      <button type="button" onClick={() => edit(r.L, r.t, r.k)} className="rounded-lg px-2 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-100">
+                        Ubah
+                      </button>
+                      <button type="button" onClick={() => hapus(r.L, r.t.id, r.k)} aria-label={`Hapus ${r.t.type} ${r.t.d}`} className="rounded-lg px-2 py-1 text-xs font-semibold text-rose-600 hover:bg-rose-50">
+                        Hapus
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+                {!log.length && (
+                  <tr>
+                    <td colSpan={6} className="px-5 py-12 text-center text-sm text-slate-400">
+                      Belum ada input{filter !== "semua" ? ` ${LINE_LABEL[filter]}` : ""}. Pilih type di form lalu tekan Tambah ke log.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 bg-slate-50 px-5 py-3 text-sm text-slate-600">
+            <span>
+              Total tampil: <b className="tabular-nums text-slate-900">{n0(totMc)} M/c</b> · <b className="tabular-nums text-slate-900">{n0(totPcs)} pcs</b>
+            </span>
+            {!berubah && log.length > 0 && <span className="text-xs font-semibold text-emerald-700">✓ Tersimpan</span>}
+          </div>
+        </section>
       </div>
 
       {/* bar simpan (HP) */}
-      <div className="fixed inset-x-0 bottom-16 z-30 border-t border-slate-200 bg-white/95 px-4 py-3 shadow-[0_-8px_24px_-12px_rgba(15,23,42,0.25)] backdrop-blur lg:hidden">
+      <div className="sticky bottom-16 z-30 -mx-4 border-t border-slate-200 bg-white/95 px-4 py-3 shadow-[0_-8px_24px_-12px_rgba(15,23,42,0.25)] backdrop-blur lg:hidden">
         <div className="flex items-center gap-3">
           <div className="min-w-0 flex-1">
             <Ringkas H={H} compact />
           </div>
-          <button type="button" disabled={busy || !berubah} onClick={simpan} className="btn-primary h-12 min-w-[128px] disabled:opacity-50">
-            {busy ? "Menyimpan…" : berubah ? "Simpan" : "✓ Tersimpan"}
-          </button>
+          <SaveBtn cls="h-12 min-w-[128px]" />
         </div>
       </div>
-    </div>
-  );
-}
-
-/** Cincin progres M/c normal vs plan. */
-function Ring({ v, label, sub }: { v: number | null; label: string; sub: string }) {
-  const r = 46;
-  const C = 2 * Math.PI * r;
-  const p = Math.max(0, Math.min(1, v ?? 0));
-  const col = v == null ? "#ffffff55" : v >= 1 ? "#34d399" : v >= 0.9 ? "#fbbf24" : "#fda4af";
-  return (
-    <div className="relative mx-auto h-32 w-32 shrink-0">
-      <svg viewBox="0 0 110 110" className="h-full w-full -rotate-90">
-        <circle cx="55" cy="55" r={r} fill="none" stroke="rgba(255,255,255,0.15)" strokeWidth="10" />
-        <circle cx="55" cy="55" r={r} fill="none" stroke={col} strokeWidth="10" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - p)} style={{ transition: "stroke-dashoffset .6s cubic-bezier(.2,.7,.2,1), stroke .3s" }} />
-      </svg>
-      <div className="absolute inset-0 grid place-items-center text-center">
-        <div>
-          <div className="text-3xl font-bold leading-none tabular-nums">{label}</div>
-          <div className="mt-1 text-[11px] text-white/70">{sub}</div>
-          <div className="text-xs font-bold tabular-nums" style={{ color: col }}>
-            {v == null ? "" : `${Math.round(v * 100)}%`}
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function Stat({ k, v, s, warn, good, amber }: { k: string; v: string; s: string; warn?: boolean; good?: boolean; amber?: boolean }) {
-  return (
-    <div className="rounded-2xl bg-white/10 px-3.5 py-3 ring-1 ring-white/15 backdrop-blur-sm">
-      <div className="text-[11px] font-semibold uppercase tracking-wide text-white/65">{k}</div>
-      <div className={`mt-0.5 text-xl font-bold tabular-nums ${amber ? "text-amber-300" : ""}`}>{v}</div>
-      <div className={`text-[11px] font-medium ${warn ? "text-rose-200" : good ? "text-emerald-300" : "text-white/60"}`}>{s}</div>
     </div>
   );
 }
 
 /** Input angka M/c dengan tombol − / + (besar, enak di HP). */
-function Spin({ value, onChange, onStep, onKeyDown, aria, label, amber }: { value: string; onChange: (v: string) => void; onStep: (d: number) => void; onKeyDown: (e: React.KeyboardEvent<HTMLInputElement>) => void; aria: string; label: string; amber?: boolean }) {
+function Spin({
+  value,
+  onChange,
+  onStep,
+  onKeyDown,
+  aria,
+  label,
+  amber,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  onStep: (d: number) => void;
+  onKeyDown?: (e: React.KeyboardEvent<HTMLInputElement>) => void;
+  aria: string;
+  label: string;
+  amber?: boolean;
+}) {
   const isi = value.trim() !== "" && value !== "0";
   const btn = `grid h-full w-9 shrink-0 place-items-center text-lg font-semibold transition active:scale-90 ${amber ? "text-amber-700 hover:bg-amber-100" : "text-slate-500 hover:bg-slate-100"}`;
   return (
-    <div className={`flex h-11 items-stretch overflow-hidden rounded-xl border bg-white shadow-sm transition focus-within:ring-4 ${amber ? "border-amber-200 focus-within:border-amber-400 focus-within:ring-amber-100" : "border-slate-200 focus-within:border-brand-500 focus-within:ring-brand-100"} ${isi ? (amber ? "bg-amber-50" : "border-emerald-300") : ""}`}>
+    <div
+      className={`flex h-11 items-stretch overflow-hidden rounded-xl border bg-white shadow-sm transition focus-within:ring-4 ${amber ? "border-amber-200 focus-within:border-amber-400 focus-within:ring-amber-100" : "border-slate-200 focus-within:border-brand-500 focus-within:ring-brand-100"} ${isi ? (amber ? "bg-amber-50" : "border-emerald-300") : ""}`}
+    >
       <button type="button" tabIndex={-1} aria-label={`Kurangi ${aria}`} className={btn} onClick={() => onStep(-1)}>
         −
       </button>

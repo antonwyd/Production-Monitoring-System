@@ -1,7 +1,7 @@
 import "server-only";
 import { HttpError } from "../auth";
 import { audit, del, sel, upd, ups } from "../db/supa";
-import { daysOfMonth, hariLine, type MasalahRingkas, kalender, LINES, masalahHari, normalSetting, qtyOf, rekapHarianType, rekapType, ringkasLine, tidakStatus, type TidakStatus, type Harian, type HasilRow, type Kal, type Line, type PlanType, type Setting, type TypeRow } from "./logic";
+import { daysOfMonth, hariLine, type MasalahRingkas, kalender, LINES, masalahHari, menitPerMc, normalSetting, qtyOf, rekapHarianType, rekapType, ringkasLine, tidakStatus, type TidakStatus, type Harian, type HasilRow, type Kal, type Line, type PlanType, type Setting, type TypeRow } from "./logic";
 import type { LossHari } from "../press/data";
 
 const rangeOf = (bulan: string) => {
@@ -68,7 +68,14 @@ export async function dataInput(tanggal: string) {
       return [line, { mc: hariIni?.kerja ? Number(s?.plan_mc_hari ?? 0) : 0, pcs: hariIni?.kerja && hk ? Number(s?.plan_pcs ?? 0) / hk : 0 }];
     }),
   ) as Record<Line, { mc: number; pcs: number }>;
-  return { types: types.filter((t) => t.aktif), hasil, harian, plan: planHari, kerja: !!hariIni?.kerja, adaSetting: setting.length > 0, dipakai, sebelum };
+  // Menit per M/c dan lost time terencana, untuk menampilkan menit jalan & lost time (rumus sama dengan dashboard).
+  const menit = Object.fromEntries(
+    LINES.map((line) => {
+      const s = setting.find((x) => x.line === line);
+      return [line, { mpm: menitPerMc(s), hari: Number(s?.menit_hari) || 480, loss: Number(s?.loss_terencana ?? 0) }];
+    }),
+  ) as Record<Line, { mpm: number | null; hari: number; loss: number }>;
+  return { types: types.filter((t) => t.aktif), hasil, harian, plan: planHari, kerja: !!hariIni?.kerja, adaSetting: setting.length > 0, dipakai, sebelum, menit };
 }
 
 export type InputLine = {
