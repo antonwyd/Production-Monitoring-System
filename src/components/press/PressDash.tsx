@@ -24,7 +24,12 @@ const short = (v: number) =>
 const dow = (d: string) => new Date(`${d}T00:00:00Z`).getUTCDay();
 
 /** Kartu KPI: ikon dalam gelembung, judul kecil kapital, angka besar berjalan. */
-export function Kpi({ icon, title, help, tone = "brand", children }: { icon: string; title: string; help: string; tone?: "brand" | "violet" | "blue" | "rose"; children: React.ReactNode }) {
+export type BadgeTone = "ok" | "warn" | "bad" | "info" | "muted";
+const BADGE: Record<BadgeTone, string> = { ok: "bg-emerald-50 text-emerald-700", warn: "bg-amber-50 text-amber-700", bad: "bg-rose-50 text-rose-700", info: "bg-sky-50 text-sky-700", muted: "bg-slate-100 text-slate-500" };
+/** Warna badge pencapaian: hijau >= 100%, kuning 90–99%, merah < 90%, abu-abu tanpa data. */
+export const toneAch = (v: number | null): BadgeTone => (v == null ? "muted" : v >= 1 ? "ok" : v >= 0.9 ? "warn" : "bad");
+
+export function Kpi({ icon, title, help, tone = "brand", badge, children }: { icon: string; title: string; help: string; tone?: "brand" | "violet" | "blue" | "rose"; badge?: { t: string; tone: BadgeTone }; children: React.ReactNode }) {
   const bubble = { brand: "bg-brand-50 text-brand-600", violet: "bg-violet-50 text-violet-700", blue: "bg-blue-50 text-blue-700", rose: "bg-rose-50 text-rose-600" }[tone];
   return (
     <div className="card lift anim-in flex flex-col gap-2.5 p-5" title={help}>
@@ -34,7 +39,8 @@ export function Kpi({ icon, title, help, tone = "brand", children }: { icon: str
             <path d={icon} />
           </svg>
         </span>
-        <span className="text-[12px] font-semibold uppercase tracking-[0.08em] text-slate-500">{title}</span>
+        <span className="whitespace-nowrap text-[12px] font-semibold uppercase tracking-[0.06em] text-slate-500">{title}</span>
+        {badge && <span className={`ml-auto whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-bold tabular-nums ${BADGE[badge.tone]}`}>{badge.t}</span>}
       </div>
       {children}
     </div>
@@ -205,9 +211,9 @@ export const Leg = ({ c, t, line, dash }: { c: string; t: string; line?: boolean
 function Spark({ r }: { r: RingkasMc }) {
   const max = Math.max(1, ...r.hari.map((h) => Math.max(h.plan, h.actual ?? 0)));
   const n = r.hari.length;
-  const w = 6,
+  const w = 5,
     g = 2,
-    h = 30;
+    h = 28;
   return (
     <svg viewBox={`0 0 ${n * (w + g)} ${h}`} width={n * (w + g)} height={h} className="block" role="img" aria-label={`Harian ${r.mesin.kode}`}>
       {r.hari.map((d, i) => {
@@ -242,18 +248,18 @@ export function TabelMc({ rows, stok, sd }: { rows: RingkasMc[]; stok: StokMc[];
   const th = "px-3 py-3 text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500";
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[1200px] text-sm tabular-nums">
+      <table className="w-full min-w-[1060px] whitespace-nowrap text-sm tabular-nums">
         <thead>
           <tr className="border-b border-slate-200 bg-slate-50/70 text-left">
             <th className={`${th} pl-5`}>Mesin</th>
             <th className={`${th} text-right`}>Plan s/d</th>
             <th className={`${th} text-right`}>Result</th>
-            <th className={`${th} w-[180px]`}>Pencapaian</th>
-            <th className={th}>Harian (tgl 1 – akhir bulan)</th>
-            <th className={`${th} text-right`}>Running time</th>
-            <th className={`${th} text-center`}>Grafik</th>
-            <th className={`${th} text-right text-violet-700`}>Kirim Barrel</th>
-            <th className={`${th} pr-5 text-right`}>Stok</th>
+            <th className={`${th} w-[150px]`}>Pencapaian</th>
+            <th className={th}>Harian 1–31</th>
+            <th className={`${th} text-right`}>Jam jalan</th>
+            <th className={`${th} text-right text-violet-700`}>Kirim</th>
+            <th className={`${th} text-right`}>Stok</th>
+            <th className={`${th} pr-5 text-right`}>Aksi</th>
           </tr>
         </thead>
         <tbody>
@@ -298,11 +304,12 @@ export function TabelMc({ rows, stok, sd }: { rows: RingkasMc[]; stok: StokMc[];
                   <span className="font-medium text-slate-800">{n0(jam)}</span>
                   <span className="text-slate-400"> / {n0(jamPlan)} j</span>
                 </td>
-                <td className="px-3 text-center">
+
+                <td className="px-3 text-right font-semibold text-violet-700">{s?.kirim ? n0(s.kirim) : <span className="font-normal text-slate-300">–</span>}</td>
+                <td title={s ? `${n0(s.akhir)} pcs` : undefined} className={`px-3 text-right font-semibold ${s && s.akhir < 0 ? "text-rose-600" : "text-slate-900"}`}>{s ? n0(s.akhir) : "-"}</td>
+                <td className="py-3 pl-3 pr-5 text-right">
                   <McGrafik kode={r.mesin.kode} type={r.type || r.mesin.type_utama || "-"} operator={r.operator} planSd={r.planSd} actualSd={r.actualSd} planBulan={r.planBulan} data={r.hari.map((h) => ({ d: h.tanggal, plan: h.plan, act: h.tanggal <= sd ? h.actual : null, mati: h.mati, ket: h.penyebab }))} />
                 </td>
-                <td className="px-3 text-right font-semibold text-violet-700">{s?.kirim ? n0(s.kirim) : <span className="font-normal text-slate-300">–</span>}</td>
-                <td className={`py-3 pl-3 pr-5 text-right font-semibold ${s && s.akhir < 0 ? "text-rose-600" : "text-slate-900"}`}>{s ? short(s.akhir) : "-"}</td>
               </tr>
             );
           })}

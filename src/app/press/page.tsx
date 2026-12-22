@@ -1,7 +1,8 @@
 import AppShell from "@/components/AppShell";
 import DownloadMenu from "@/components/report/DownloadMenu";
-import { Bar, GrafikHarian, QtyHarianMc, GrafikKumulatif, ICO, Kpi, KpiAngka, Leg, TabelMc, type Harian } from "@/components/press/PressDash";
-import { PressHeader, geserBulan, n0, namaBulan, Panel, pct, Stepper } from "@/components/press/ui";
+import { Bar, GrafikHarian, GrafikKumulatif, ICO, Kpi, KpiAngka, Leg, toneAch, type Harian } from "@/components/press/PressDash";
+import PerformaMesin from "@/components/press/PerformaMesin";
+import { PressHeader, geserBulan, n0, nK, namaBulan, Panel, pct, Stepper } from "@/components/press/ui";
 import { daftarMasalah } from "@/lib/press/pdca";
 import { requirePageRole } from "@/lib/auth";
 import { addDays, todayJakarta } from "@/lib/dates";
@@ -100,14 +101,19 @@ export default async function PressPage({ searchParams }: { searchParams: Promis
           <div className="grid min-w-0 gap-6 [&>*]:min-w-0">
             {/* ---- KPI ---- */}
             <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-              <Kpi icon={ICO.box} title="Result vs plan" help="Total pcs semua MC s/d tanggal data, dibanding plan s/d tanggal yang sama.">
+              <Kpi icon={ICO.box} title="Result" help="Total pcs semua MC s/d tanggal data, dibanding plan s/d tanggal yang sama." badge={{ t: pct(ach), tone: toneAch(ach) }}>
                 <KpiAngka value={actSd} unit="pcs" />
                 <Bar v={ach} />
-                <div className="text-[13px] text-slate-500">
-                  <b className={ach == null ? "" : ach >= 1 ? "text-emerald-600" : ach >= 0.9 ? "text-amber-600" : "text-rose-600"}>{pct(ach)}</b> dari plan {n0(planSd)} · bulan {n0(planBulan)}
+                <div className="mt-auto flex justify-between border-t border-slate-100 pt-2.5 text-[13px] text-slate-500">
+                  <span>
+                    Plan s/d <b className="font-semibold tabular-nums text-slate-700">{n0(planSd)}</b>
+                  </span>
+                  <span title={`${n0(planBulan)} pcs`}>
+                    Bulan <b className="font-semibold tabular-nums text-slate-700">{nK(planBulan)}</b>
+                  </span>
                 </div>
               </Kpi>
-              <Kpi icon={ICO.stock} title="Stok Press" tone="violet" help="Stok akhir = stok awal bulan + result − kirim ke Barrel (seperti Excel Control Daily Production).">
+              <Kpi icon={ICO.stock} title="Stok Press" tone="violet" help="Stok akhir = stok awal bulan + result − kirim ke Barrel (seperti Excel Control Daily Production)." badge={{ t: "Sekarang", tone: "muted" }}>
                 <KpiAngka value={S.akhir} unit="pcs" cls={S.akhir < 0 ? "text-rose-600" : "text-slate-900"} />
                 <div className="grid grid-cols-2 gap-2 text-[13px]">
                   <div className="rounded-lg bg-slate-50 px-2.5 py-1.5">
@@ -120,19 +126,23 @@ export default async function PressPage({ searchParams }: { searchParams: Promis
                   </div>
                 </div>
               </Kpi>
-              <Kpi icon={ICO.clock} title="Running time" tone="blue" help="Jam jalan semua MC (normal + OT) dibanding plan: hari ada plan × running time standar MC.">
+              <Kpi icon={ICO.clock} title="Running time" tone="blue" help="Jam jalan semua MC (normal + OT) dibanding plan: hari ada plan × running time standar MC." badge={{ t: pct(jamPlan ? jam / jamPlan : null), tone: toneAch(jamPlan ? jam / jamPlan : null) }}>
                 <KpiAngka value={jam} unit="jam" />
                 <Bar v={jamPlan ? jam / jamPlan : null} />
-                <div className="text-[13px] text-slate-500">
-                  <b className="text-slate-700">{pct(jamPlan ? jam / jamPlan : null)}</b> dari plan {n0(jamPlan)} jam
+                <div className="mt-auto flex justify-between border-t border-slate-100 pt-2.5 text-[13px] text-slate-500">
+                  <span>
+                    Plan <b className="font-semibold tabular-nums text-slate-700">{n0(jamPlan)} jam</b>
+                  </span>
+                  <span>
+                    <b className="font-semibold tabular-nums text-slate-700">{rows.length}</b> MC
+                  </span>
                 </div>
               </Kpi>
-              <Kpi icon={ICO.alert} title="Perlu perhatian" tone="rose" help="MC mati di input terakhir, MC yang result-nya di bawah plan, dan masalah PDCA yang masih Open.">
-                <KpiAngka value={matiSekarang.length} unit="MC mati" cls={matiSekarang.length ? "text-rose-600" : "text-slate-900"} />
+              <Kpi icon={ICO.alert} title="Perhatian" tone="rose" help="MC mati di input terakhir, MC yang result-nya di bawah plan, dan masalah PDCA yang masih Open." badge={{ t: `${matiSekarang.length} MC mati`, tone: matiSekarang.length ? "bad" : "ok" }}>
                 <ul className="space-y-1 text-[13px] text-slate-600">
                   <li className="flex justify-between">
                     <span>MC di bawah plan</span>
-                    <b className={kurangMc.length ? "text-rose-600" : "text-emerald-600"}>{kurangMc.length}</b>
+                    <b className={kurangMc.length ? "text-rose-600" : "text-emerald-600"}>{kurangMc.length} MC</b>
                   </li>
                   <li className="flex justify-between">
                     <span>Penyebab belum diisi</span>
@@ -142,7 +152,7 @@ export default async function PressPage({ searchParams }: { searchParams: Promis
                     <a href="/press/pdca" className="hover:underline">
                       PDCA open →
                     </a>
-                    <b className={nOpen ? "text-rose-600" : "text-slate-400"}>{nOpen}</b>
+                    <b className={nOpen ? "text-rose-600" : "text-slate-400"}>{nOpen} kasus</b>
                   </li>
                 </ul>
               </Kpi>
@@ -177,19 +187,8 @@ export default async function PressPage({ searchParams }: { searchParams: Promis
               </Panel>
             </section>
 
-            {/* ---- Per MC ---- */}
-            <Panel
-              title="Per mesin"
-              sub="Batang kecil = result tiap hari (hijau capai, merah kurang, merah penuh = MC mati). Arahkan kursor untuk angka & penyebab."
-              pad={false}
-            >
-              <TabelMc rows={rows} stok={stok.rows} sd={sd} />
-            </Panel>
-
-            {/* ---- Qty per hari per mesin ---- */}
-            <Panel title="Qty per hari per mesin" sub={`Result tiap MC per tanggal s/d ${nTgl(sd)}`} pad={false}>
-              <QtyHarianMc rows={rows} days={days} sd={sd} />
-            </Panel>
+            {/* ---- Performa mesin: per mesin / qty per hari ---- */}
+            <PerformaMesin rows={rows} stok={stok.rows} days={days} sd={sd} />
           </div>
         )}
       </div>
