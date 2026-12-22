@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { KATEGORI_4M, type Hasil, type McStatus, type Mesin, type PlanCell } from "@/lib/press/logic";
+import OibanPanel from "./OibanPanel";
 import { fmtDigits, n0, parseId, pct } from "./ui";
 
 type Row = {
@@ -460,6 +461,7 @@ export default function InputHasil({ tanggal, mesin, plan, hasil, stok = [], ope
                       </div>
                     </div>
                   )}
+                  <OibanPanel key={`${tanggal}|${r.mesin.id}`} tanggal={tanggal} mesinId={r.mesin.id} item={r.type} onTotal={(q) => q > 0 && set(sel, { pcs: n0(q) })} />
                 </Langkah>
               )}
 
