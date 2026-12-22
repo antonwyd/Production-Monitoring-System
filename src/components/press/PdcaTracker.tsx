@@ -20,7 +20,8 @@ export type KasusRow = {
   prio: Prioritas;
   l: { P: boolean; D: boolean; C: boolean; A: boolean };
 };
-export type PerluRow = { id: number; mc: string; type: string; loss: number; down: number; frek: number };
+/** href/aksi opsional: Barrel memakai baris per line per hari (bukan per MC). */
+export type PerluRow = { id: number; mc: string; type: string; loss: number; down: number; frek: number; href?: string; aksi?: string };
 
 const n0 = (v: number) => v.toLocaleString("id-ID");
 const tgl = (s: string | null) => {
@@ -31,7 +32,28 @@ const tgl = (s: string | null) => {
 
 type St = "all" | "open" | "overdue" | "closed";
 
-export default function PdcaTracker({ rows, perlu, bulan, bulanKey, canEdit, filterLain, filterAktif }: { rows: KasusRow[]; perlu: PerluRow[]; bulan: string; bulanKey: string; canEdit: boolean; filterLain: React.ReactNode; filterAktif: number }) {
+export default function PdcaTracker({
+  rows,
+  perlu,
+  bulan,
+  bulanKey,
+  canEdit,
+  filterLain,
+  filterAktif,
+  base = "/press",
+  label = { mesin: "Mesin", perlu: "MC loss", ket: "" },
+}: {
+  rows: KasusRow[];
+  perlu: PerluRow[];
+  bulan: string;
+  bulanKey: string;
+  canEdit: boolean;
+  filterLain: React.ReactNode;
+  filterAktif: number;
+  /** Awalan URL modul: /press, /barel, /molding. */
+  base?: string;
+  label?: { mesin: string; perlu: string; ket: string };
+}) {
   const [tab, setTab] = useState<"kasus" | "perlu">("kasus");
   const [st, setSt] = useState<St>("all");
   const [cari, setCari] = useState("");
@@ -122,7 +144,7 @@ export default function PdcaTracker({ rows, perlu, bulan, bulanKey, canEdit, fil
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {list.map((r) => (
-                      <tr key={r.id} onClick={() => (location.href = `/press/pdca/${r.id}`)} className={`cursor-pointer align-middle transition hover:bg-slate-50 ${r.over ? "bg-rose-50/40" : ""}`}>
+                      <tr key={r.id} onClick={() => (location.href = `${base}/pdca/${r.id}`)} className={`cursor-pointer align-middle transition hover:bg-slate-50 ${r.over ? "bg-rose-50/40" : ""}`}>
                         <td className="whitespace-nowrap py-3 pl-5 pr-2">
                           <div className="flex items-center gap-2.5">
                             <span className="rounded-md bg-slate-900 px-1.5 py-0.5 font-mono text-xs font-semibold text-white">{r.mc}</span>
@@ -157,7 +179,7 @@ export default function PdcaTracker({ rows, perlu, bulan, bulanKey, canEdit, fil
                           )}
                         </td>
                         <td className="whitespace-nowrap py-3 pl-2 pr-5 text-right">
-                          <a href={`/press/pdca/${r.id}`} onClick={(e) => e.stopPropagation()} className="inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-xs font-semibold text-slate-700 ring-1 ring-slate-200 hover:bg-white hover:ring-slate-300">
+                          <a href={`${base}/pdca/${r.id}`} onClick={(e) => e.stopPropagation()} className="inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-xs font-semibold text-slate-700 ring-1 ring-slate-200 hover:bg-white hover:ring-slate-300">
                             Detail →
                           </a>
                         </td>
@@ -169,7 +191,7 @@ export default function PdcaTracker({ rows, perlu, bulan, bulanKey, canEdit, fil
               <ul className="grid gap-2 p-3 lg:hidden">
                 {list.map((r) => (
                   <li key={r.id}>
-                    <a href={`/press/pdca/${r.id}`} className={`block rounded-xl p-3 ring-1 ${r.over ? "bg-rose-50/60 ring-rose-200" : "bg-white ring-slate-200"}`}>
+                    <a href={`${base}/pdca/${r.id}`} className={`block rounded-xl p-3 ring-1 ${r.over ? "bg-rose-50/60 ring-rose-200" : "bg-white ring-slate-200"}`}>
                       <div className="flex items-center gap-2 text-xs">
                         <span className="rounded-md bg-slate-900 px-1.5 py-0.5 font-mono font-semibold text-white">{r.mc}</span>
                         <b className="text-slate-900">#{r.id}</b>
@@ -195,15 +217,15 @@ export default function PdcaTracker({ rows, perlu, bulan, bulanKey, canEdit, fil
         </>
       ) : (
         <>
-          <div className="border-b border-slate-100 bg-slate-50/70 px-5 py-2.5 text-xs text-slate-500">MC yang di bawah plan pada {bulan} dan belum punya PDCA. Setiap MC loss wajib dibuatkan PDCA.</div>
+          <div className="border-b border-slate-100 bg-slate-50/70 px-5 py-2.5 text-xs text-slate-500">{label.ket || `MC yang di bawah plan pada ${bulan} dan belum punya PDCA. Setiap MC loss wajib dibuatkan PDCA.`}</div>
           {listPerlu.length === 0 ? (
-            <p className="px-5 py-10 text-center text-sm text-emerald-700">{perlu.length ? "Tidak ada MC yang cocok." : "Semua MC loss sudah punya PDCA."}</p>
+            <p className="px-5 py-10 text-center text-sm text-emerald-700">{perlu.length ? "Tidak ada yang cocok." : `Semua ${label.perlu} sudah punya PDCA.`}</p>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full min-w-[560px] text-sm">
                 <thead>
                   <tr className="border-b border-slate-100 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                    <th className="py-2.5 pl-5 pr-2">Mesin</th>
+                    <th className="py-2.5 pl-5 pr-2">{label.mesin}</th>
                     <th className="px-2 text-right">Total loss</th>
                     <th className="px-2 text-right">Downtime</th>
                     <th className="px-2 text-right">Frekuensi</th>
@@ -212,7 +234,7 @@ export default function PdcaTracker({ rows, perlu, bulan, bulanKey, canEdit, fil
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {listPerlu.map((p) => (
-                    <tr key={p.id} className="hover:bg-slate-50">
+                    <tr key={`${p.id}-${p.href ?? ""}`} className="hover:bg-slate-50">
                       <td className="whitespace-nowrap py-3 pl-5 pr-2">
                         <span className="rounded-md bg-slate-900 px-1.5 py-0.5 font-mono text-xs font-semibold text-white">{p.mc}</span> <span className="ml-1 text-xs text-slate-500">{p.type}</span>
                       </td>
@@ -221,8 +243,8 @@ export default function PdcaTracker({ rows, perlu, bulan, bulanKey, canEdit, fil
                       <td className="px-2 text-right tabular-nums text-slate-700">{p.frek} hari</td>
                       <td className="py-2 pl-2 pr-5 text-right">
                         {canEdit ? (
-                          <a href={`/press/pdca/baru?mesin=${p.id}&bulan=${bulanKey}`} className="inline-flex h-8 items-center rounded-lg bg-brand-600 px-3 text-xs font-semibold text-white hover:bg-brand-700">
-                            Buat PDCA
+                          <a href={p.href ?? `${base}/pdca/baru?mesin=${p.id}&bulan=${bulanKey}`} className="inline-flex h-8 items-center rounded-lg bg-brand-600 px-3 text-xs font-semibold text-white hover:bg-brand-700">
+                            {p.aksi ?? "Buat PDCA"}
                           </a>
                         ) : (
                           <span className="text-xs text-slate-400">Leader membuat PDCA</span>
