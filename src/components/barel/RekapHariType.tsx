@@ -6,7 +6,7 @@ const HARI = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"];
 const rb = nK;
 
 /** Matriks type × tanggal (pcs normal + OT) untuk satu line, dengan tab Kakeishiki / Jiki. */
-export default function RekapHariType({ L, rows, hari, sd, hrefLine }: { L: Line; rows: Row[]; hari: HariLine[]; sd: string; hrefLine: (l: Line) => string }) {
+export default function RekapHariType({ L, rows, hari, sd, hrefLine, bare }: { L: Line; rows: Row[]; hari: HariLine[]; sd: string; hrefLine: (l: Line) => string; bare?: boolean }) {
   const days = hari.filter((h) => h.tanggal <= sd && (h.kerja || h.mcReg + h.mcOt > 0));
   const max = Math.max(1, ...rows.flatMap((r) => days.map((d) => r.hari[d.tanggal]?.pcs ?? 0)));
   const shade = (v: number) => {
@@ -16,7 +16,7 @@ export default function RekapHariType({ L, rows, hari, sd, hrefLine }: { L: Line
   };
   const tot = rows.reduce((a, r) => a + r.pcs, 0);
   return (
-    <section id="rekap-hari" className="card anim-in overflow-hidden">
+    <section id={bare ? undefined : "rekap-hari"} className={bare ? "" : "card anim-in overflow-hidden"}>
       <div className="flex flex-wrap items-center gap-3 px-5 pb-3 pt-4">
         <div className="mr-auto">
           <h2 className="text-base font-bold text-slate-900">Rekap type per hari</h2>
@@ -24,7 +24,11 @@ export default function RekapHariType({ L, rows, hari, sd, hrefLine }: { L: Line
         </div>
         <div className="flex gap-1 rounded-xl bg-slate-50 p-1 ring-1 ring-slate-200">
           {LINES.map((l) => (
-            <a key={l} href={hrefLine(l)} className={`rounded-lg px-3 py-1.5 text-sm font-semibold transition ${l === L ? "bg-white text-brand-700 shadow-sm ring-1 ring-slate-200" : "text-slate-500 hover:text-slate-900"}`}>
+            <a
+              key={l}
+              href={hrefLine(l)}
+              className={`rounded-lg px-3 py-1.5 text-sm font-semibold transition ${l === L ? "bg-white text-brand-700 shadow-sm ring-1 ring-slate-200" : "text-slate-500 hover:text-slate-900"}`}
+            >
               {LINE_LABEL[l]}
             </a>
           ))}
@@ -54,7 +58,12 @@ export default function RekapHariType({ L, rows, hari, sd, hrefLine }: { L: Line
                 {days.map((d) => {
                   const x = r.hari[d.tanggal];
                   return (
-                    <td key={d.tanggal} className="border-b border-white px-1 py-1.5 text-center tabular-nums text-slate-800" style={shade(x?.pcs ?? 0)} title={x ? `${r.nama} ${r.d} · ${d.tanggal.slice(8)}/${d.tanggal.slice(5, 7)}\nNormal ${n0(x.reg)} pcs\nOT ${n0(x.ot)} pcs\n${n0(x.mc)} M/c` : undefined}>
+                    <td
+                      key={d.tanggal}
+                      className="border-b border-white px-1 py-1.5 text-center tabular-nums text-slate-800"
+                      style={shade(x?.pcs ?? 0)}
+                      title={x ? `${r.nama} ${r.d} · ${d.tanggal.slice(8)}/${d.tanggal.slice(5, 7)}\nNormal ${n0(x.reg)} pcs\nOT ${n0(x.ot)} pcs\n${n0(x.mc)} M/c` : undefined}
+                    >
                       {x?.pcs ? rb(x.pcs) : <span className="text-slate-200">·</span>}
                       {x?.ot ? <span className="ml-0.5 inline-block h-1.5 w-1.5 rounded-full bg-amber-500 align-middle" title="ada OT" /> : null}
                     </td>

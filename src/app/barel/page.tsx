@@ -1,5 +1,6 @@
 import AppShell from "@/components/AppShell";
 import { BarelHeader } from "@/components/barel/ui";
+import BarelTabs from "@/components/barel/BarelTabs";
 import GrafikBarel from "@/components/barel/GrafikBarel";
 import RekapHariType from "@/components/barel/RekapHariType";
 import { CountUp } from "@/components/Motion";
@@ -16,6 +17,8 @@ export const dynamic = "force-dynamic";
 
 const HARI = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"];
 const tgl = (d: string) => `${Number(d.slice(8))}/${Number(d.slice(5, 7))}`;
+const achBadge = (v: number | null) =>
+  v == null ? "bg-slate-50 text-slate-500 ring-slate-200" : v >= 1 ? "bg-emerald-50 text-emerald-700 ring-emerald-200" : v >= 0.9 ? "bg-amber-50 text-amber-800 ring-amber-200" : "bg-rose-50 text-rose-700 ring-rose-200";
 const achText = (v: number | null) => (v == null ? "text-slate-400" : v >= 1 ? "text-emerald-600" : "text-rose-600");
 
 /** Info sebab tidak target per hari: Other job / Masalah (+ status PDCA). */
@@ -71,21 +74,39 @@ const ICO = {
   alert: "M12 9v4M12 17h.01M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z",
   check: "M9 11l3 3L22 4M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11",
 };
-/** Kartu KPI gaya dashboard QA: ikon dalam gelembung, judul huruf kapital, angka besar berjalan. */
-function Kpi({ icon, title, help, tone = "brand", children }: { icon: string; title: string; help: string; tone?: "brand" | "amber" | "blue" | "rose"; children: React.ReactNode }) {
-  const bubble = { brand: "bg-brand-50 text-brand-600", amber: "bg-amber-50 text-amber-700", blue: "bg-blue-50 text-blue-700", rose: "bg-rose-50 text-rose-600" }[tone];
+/** Kartu KPI: judul huruf kapital di kiri, badge/ikon di kanan, angka besar berjalan. */
+function Kpi({
+  icon,
+  title,
+  help,
+  tone = "brand",
+  badge,
+  children,
+}: {
+  icon: string;
+  title: string;
+  help: string;
+  tone?: "brand" | "amber" | "blue" | "rose";
+  badge?: { l: string; c: string };
+  children: React.ReactNode;
+}) {
+  const ic = {
+    brand: "text-brand-600",
+    amber: "text-amber-600",
+    blue: "text-sky-700",
+    rose: "text-rose-600",
+  }[tone];
   return (
-    <div className="card lift anim-in flex flex-col gap-2 p-4" title={help}>
-      <div className="flex items-center gap-2.5">
-        <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg ${bubble}`}>
-          <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+    <div className="anim-in flex flex-col gap-2.5 rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70" title={help}>
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">{title}</span>
+        {badge ? (
+          <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums ring-1 ${badge.c}`}>{badge.l}</span>
+        ) : (
+          <svg viewBox="0 0 24 24" className={`h-[18px] w-[18px] ${ic}`} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
             <path d={icon} />
           </svg>
-        </span>
-        <span className="text-[13px] font-semibold uppercase tracking-wide text-slate-600">{title}</span>
-        <span className="ml-auto cursor-help text-xs text-slate-400" aria-label={help}>
-          ⓘ
-        </span>
+        )}
       </div>
       {children}
     </div>
@@ -114,9 +135,9 @@ function LineCard({ L, r, hari, sd, mcPerJam, lossHari, info }: { L: Line; r: Ri
   const ach = r.execSd > 0 ? r.act / r.execSd : null;
   const achMc = r.mcExecSd > 0 ? r.mcReg / r.mcExecSd : null;
   return (
-    <section className="card lift anim-in p-5">
-      <div className="flex items-start justify-between gap-3">
-        <div className="text-base font-bold text-slate-900">{LINE_LABEL[L]}</div>
+    <section className="anim-in rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70">
+      <div className="flex flex-wrap items-baseline justify-between gap-3 border-b border-slate-100 pb-3">
+        <div className="text-lg font-semibold text-slate-900">{LINE_LABEL[L]}</div>
         <div className="text-right text-xs text-slate-500">
           Plan / hari <b className="text-sm tabular-nums text-slate-900">{n0(kerja?.planMc ?? 0)} M/c</b> · <span className="tabular-nums">{n0(kerja?.planPcs ?? 0)} pcs</span>
         </div>
@@ -127,7 +148,8 @@ function LineCard({ L, r, hari, sd, mcPerJam, lossHari, info }: { L: Line; r: Ri
           <div className={`mt-0.5 text-3xl font-bold tabular-nums tracking-tight ${achText(achMc)}`}>{achMc == null ? "–" : <CountUp value={achMc * 100} decimals={1} suffix="%" />}</div>
           <Bar v={achMc} />
           <div className="text-xs tabular-nums text-slate-500">
-            {n0(r.mcReg)} / {n0(r.mcExecSd)} M/c{r.mcOt > 0 && <span className="text-amber-700"> · OT +{n0(r.mcOt)}</span>}
+            {n0(r.mcReg)} / {n0(r.mcExecSd)} M/c
+            {r.mcOt > 0 && <span className="text-amber-700"> · OT +{n0(r.mcOt)}</span>}
           </div>
         </div>
         <div className="rounded-xl bg-slate-50 px-4 py-3">
@@ -191,9 +213,9 @@ function LineCard({ L, r, hari, sd, mcPerJam, lossHari, info }: { L: Line; r: Ri
 function TabelHarian({ L, hari, sd, mcPerJam, info, canInput }: { L: Line; hari: HariLine[]; sd: string; mcPerJam: number | null | undefined; info: Map<string, Info>; canInput: boolean }) {
   const rows = hari.filter((h) => h.tanggal <= sd && (h.kerja || h.mcReg + h.mcOt > 0));
   return (
-    <section className="card anim-in overflow-hidden">
-      <div className="flex items-center justify-between px-5 pb-3 pt-4">
-        <h2 className="text-base font-bold text-slate-900">{LINE_LABEL[L]} per hari</h2>
+    <div>
+      <div className="flex items-center justify-between bg-slate-50/70 px-5 py-2.5">
+        <span className="text-sm font-semibold text-slate-700">{LINE_LABEL[L]} per hari</span>
         <span className="text-xs text-slate-500">M/c = mesin{mcPerJam ? ` · 1 jam = ${n1(Number(mcPerJam))} M/c` : ""}</span>
       </div>
       <div className="overflow-x-auto">
@@ -222,9 +244,15 @@ function TabelHarian({ L, hari, sd, mcPerJam, info, canInput }: { L: Line; hari:
               <th className="border-l border-slate-200 px-3 pb-2 text-right font-medium">M/c normal</th>
               <th className="px-3 pb-2 text-right font-medium">M/c OT</th>
               <th className="px-3 pb-2 text-right font-medium">pcs</th>
-              <th className="border-l border-slate-200 px-3 pb-2 text-right font-medium" title="Lost time terencana: prepare + 5S">Prep + 5S</th>
-              <th className="px-3 pb-2 text-right font-medium" title="M/c normal × menit per M/c">Jalan</th>
-              <th className="px-3 pb-2 text-right font-medium" title="Menit kerja − prepare/5S − jalan">Lost time</th>
+              <th className="border-l border-slate-200 px-3 pb-2 text-right font-medium" title="Lost time terencana: prepare + 5S">
+                Prep + 5S
+              </th>
+              <th className="px-3 pb-2 text-right font-medium" title="M/c normal × menit per M/c">
+                Jalan
+              </th>
+              <th className="px-3 pb-2 text-right font-medium" title="Menit kerja − prepare/5S − jalan">
+                Lost time
+              </th>
               <th className="px-3 pb-2 text-right font-medium">OT</th>
             </tr>
           </thead>
@@ -266,8 +294,11 @@ function TabelHarian({ L, hari, sd, mcPerJam, info, canInput }: { L: Line; hari:
           </tbody>
         </table>
       </div>
-      <p className="border-t border-slate-100 px-5 py-2.5 text-xs text-slate-500">Target bila M/c jam normal ≥ plan M/c. Pcs = normal + OT. Menit jalan = M/c normal × menit per M/c. Lost time = menit kerja − prepare/5S − menit jalan. * = plan hari itu diubah. Tidak target: Other job (M/c dipakai pekerjaan lain) atau Masalah (wajib PDCA).</p>
-    </section>
+      <p className="border-t border-slate-100 px-5 py-2.5 text-xs text-slate-500">
+        Target bila M/c jam normal ≥ plan M/c. Pcs = normal + OT. Menit jalan = M/c normal × menit per M/c. Lost time = menit kerja − prepare/5S − menit jalan. * = plan hari itu diubah. Tidak target: Other job (M/c
+        dipakai pekerjaan lain) atau Masalah (wajib PDCA).
+      </p>
+    </div>
   );
 }
 
@@ -331,9 +362,21 @@ export default async function BarelPage({ searchParams }: { searchParams: Promis
                 compact
                 secondary
                 links={[
-                  { label: "Presentasi (PowerPoint)", hint: "Lihat pratinjau slide dulu, lalu unduh", href: `/barel/presentasi?bulan=${bulan}&sd=${sd}` },
-                  { label: "Laporan Barrel (Excel)", hint: "Ringkasan + grafik, per hari, rekap type per hari, PDCA", href: `/api/barel/laporan.xlsx?bulan=${bulan}&sd=${sd}` },
-                  { label: "Laporan Barrel (PDF)", hint: "Untuk rapat atau dikirim ke WhatsApp", href: `/api/barel/laporan.pdf?bulan=${bulan}&sd=${sd}` },
+                  {
+                    label: "Presentasi (PowerPoint)",
+                    hint: "Lihat pratinjau slide dulu, lalu unduh",
+                    href: `/barel/presentasi?bulan=${bulan}&sd=${sd}`,
+                  },
+                  {
+                    label: "Laporan Barrel (Excel)",
+                    hint: "Ringkasan + grafik, per hari, rekap type per hari, PDCA",
+                    href: `/api/barel/laporan.xlsx?bulan=${bulan}&sd=${sd}`,
+                  },
+                  {
+                    label: "Laporan Barrel (PDF)",
+                    hint: "Untuk rapat atau dikirim ke WhatsApp",
+                    href: `/api/barel/laporan.pdf?bulan=${bulan}&sd=${sd}`,
+                  },
                 ]}
               />
               {canInput && (
@@ -357,13 +400,13 @@ export default async function BarelPage({ searchParams }: { searchParams: Promis
         </BarelHeader>
 
         <section className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <Kpi icon={ICO.box} title="Total produksi" help="Pcs actual Kakeishiki + Jiki (jam normal + overtime) s/d tanggal data.">
+          <Kpi icon={ICO.box} title="Total produksi" badge={planSd ? { l: pct(act / planSd), c: achBadge(act / planSd) } : undefined} help="Pcs actual Kakeishiki + Jiki (jam normal + overtime) s/d tanggal data.">
             <div className="text-[28px] font-bold leading-none">
               <CountUp value={act} /> <span className="text-sm font-semibold text-slate-500">pcs</span>
             </div>
             <Bar v={planSd ? act / planSd : null} />
             <div className="text-xs text-slate-500">
-              <b className={achText(planSd ? act / planSd : null)}>{pct(planSd ? act / planSd : null)}</b> dari plan s/d {n0(planSd)} pcs
+              dari plan s/d <b className="text-slate-700">{n0(planSd)}</b> pcs
             </div>
           </Kpi>
           <Kpi icon={ICO.clock} title="Jam kerja" tone="blue" help="Jam jalan = M/c × menit per M/c. Lost time tak terencana = menit kerja − prepare/5S − menit jalan.">
@@ -391,7 +434,25 @@ export default async function BarelPage({ searchParams }: { searchParams: Promis
             </div>
             {tidakRows.length - nMasalah - nOther > 0 && <div className="text-xs font-medium text-orange-700">{tidakRows.length - nMasalah - nOther} hari sebab belum diisi</div>}
           </Kpi>
-          <Kpi icon={ICO.check} title="PDCA" tone="amber" help="Masalah Barrel yang masih Open, dan hari masalah yang belum dibuat PDCA-nya.">
+          <Kpi
+            icon={ICO.check}
+            title="PDCA"
+            tone="amber"
+            badge={
+              !pdcaOpen && !belumPdca
+                ? {
+                    l: "Clear",
+                    c: "bg-emerald-50 text-emerald-700 ring-emerald-200",
+                  }
+                : belumPdca
+                  ? {
+                      l: `${belumPdca} belum PDCA`,
+                      c: "bg-rose-50 text-rose-700 ring-rose-200",
+                    }
+                  : undefined
+            }
+            help="Masalah Barrel yang masih Open, dan hari masalah yang belum dibuat PDCA-nya."
+          >
             <div className="text-[28px] font-bold leading-none">
               <CountUp value={pdcaOpen} /> <span className="text-sm font-semibold text-slate-500">Open</span>
             </div>
@@ -415,90 +476,108 @@ export default async function BarelPage({ searchParams }: { searchParams: Promis
             ))}
           </div>
 
-          <div className="grid grid-cols-1 gap-5">
-            {LINES.map((L) => (
-              <TabelHarian key={L} L={L} hari={d.lines[L].hari} sd={sd} mcPerJam={d.lines[L].setting?.mc_per_jam} info={info} canInput={canInput} />
-            ))}
-          </div>
-
-          <RekapHariType L={rkLine} rows={d.rekapHari[rkLine]} hari={d.lines[rkLine].hari} sd={sd} hrefLine={(l) => `${qs({ rk: l })}#rekap-hari`} />
-
-          <section className="card anim-in overflow-hidden">
-            <div className="flex flex-wrap items-center justify-between gap-2 px-5 pb-3 pt-4">
-              <h2 className="text-base font-bold text-slate-900">Rekap per part (bulan ini)</h2>
-              <span className="text-xs text-slate-500">Actual pcs s/d {tgl(sd)}</span>
-            </div>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[640px] text-sm">
-                <thead>
-                  <tr className="border-t border-slate-200 bg-slate-50 text-xs text-slate-500">
-                    <th className="px-4 pb-1 pt-2.5 text-left font-medium" rowSpan={2}>
-                      Part
-                    </th>
-                    {LINES.map((L) => (
-                      <th key={L} colSpan={2} className="border-l border-slate-200 px-3 pb-1 pt-2.5 text-center font-medium">
-                        {LINE_LABEL[L]}
-                      </th>
-                    ))}
-                    <th className="border-l border-slate-200 px-4 pb-1 pt-2.5 text-right font-medium" rowSpan={2}>
-                      Total pcs
-                    </th>
-                  </tr>
-                  <tr className="border-b border-slate-200 bg-slate-50 text-[11px] text-slate-500">
-                    {LINES.map((L) => [
-                      <th key={`${L}n`} className="border-l border-slate-200 px-3 pb-2 text-right font-medium">
-                        Normal
-                      </th>,
-                      <th key={`${L}o`} className="px-3 pb-2 text-right font-medium">
-                        OT
-                      </th>,
-                    ])}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {rekap.map((r) => (
-                    <tr key={r.t.id} className="hover:bg-slate-50">
-                      <td className="whitespace-nowrap px-4 py-2 font-medium text-slate-900">
-                        {r.t.type} <span className="text-xs font-normal text-slate-400">{r.t.d}</span>
-                      </td>
-                      {LINES.map((L) => [
-                        <td key={`${L}n`} className="border-l border-slate-100 px-3 py-2 text-right tabular-nums text-slate-700">
-                          {dash(r.reg[L])}
-                        </td>,
-                        <td key={`${L}o`} className="px-3 py-2 text-right tabular-nums">
-                          {dash(r.ot[L], "text-amber-700")}
-                        </td>,
-                      ])}
-                      <td className="border-l border-slate-100 px-4 py-2 text-right font-semibold tabular-nums text-slate-900">{n0(r.total)}</td>
-                    </tr>
-                  ))}
-                  {!rekap.length && (
-                    <tr>
-                      <td colSpan={6} className="px-4 py-8 text-center text-slate-400">
-                        Belum ada hasil bulan ini.
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-                {rekap.length > 0 && (
-                  <tfoot>
-                    <tr className="border-t-2 border-slate-200 bg-slate-50 font-semibold text-slate-900">
-                      <td className="px-4 py-2.5">Total</td>
-                      {LINES.map((L) => [
-                        <td key={`${L}n`} className="border-l border-slate-200 px-3 py-2.5 text-right tabular-nums">
-                          {dash(sumR((r) => r.reg[L]))}
-                        </td>,
-                        <td key={`${L}o`} className="px-3 py-2.5 text-right tabular-nums">
-                          {dash(sumR((r) => r.ot[L]), "text-amber-700")}
-                        </td>,
-                      ])}
-                      <td className="border-l border-slate-200 px-4 py-2.5 text-right tabular-nums">{n0(sumR((r) => r.total))}</td>
-                    </tr>
-                  </tfoot>
-                )}
-              </table>
-            </div>
-          </section>
+          <BarelTabs
+            title="Rincian harian & rekap part"
+            sub="Pilih tab untuk melihat per hari Kakeishiki, Jiki, rekap type per hari, atau total per part bulan ini."
+            awal={q.rk ? "type" : undefined}
+            tabs={[
+              ...LINES.map((L) => ({
+                key: L,
+                label: `${LINE_LABEL[L]} per hari`,
+                node: <TabelHarian L={L} hari={d.lines[L].hari} sd={sd} mcPerJam={d.lines[L].setting?.mc_per_jam} info={info} canInput={canInput} />,
+              })),
+              {
+                key: "type",
+                label: "Rekap type",
+                node: <RekapHariType bare L={rkLine} rows={d.rekapHari[rkLine]} hari={d.lines[rkLine].hari} sd={sd} hrefLine={(l) => `${qs({ rk: l })}#rincian`} />,
+              },
+              {
+                key: "part",
+                label: "Rekap per part",
+                node: (
+                  <div>
+                    <div className="flex items-center justify-between bg-slate-50/70 px-5 py-2.5">
+                      <span className="text-sm font-semibold text-slate-700">Rekap per part (bulan ini)</span>
+                      <span className="text-xs text-slate-500">Actual pcs s/d {tgl(sd)}, tanpa plan</span>
+                    </div>
+                    <div className="overflow-x-auto">
+                      <table className="w-full min-w-[640px] text-sm">
+                        <thead>
+                          <tr className="border-t border-slate-200 bg-slate-50 text-xs text-slate-500">
+                            <th className="px-4 pb-1 pt-2.5 text-left font-medium" rowSpan={2}>
+                              Part
+                            </th>
+                            {LINES.map((L) => (
+                              <th key={L} colSpan={2} className="border-l border-slate-200 px-3 pb-1 pt-2.5 text-center font-medium">
+                                {LINE_LABEL[L]}
+                              </th>
+                            ))}
+                            <th className="border-l border-slate-200 px-4 pb-1 pt-2.5 text-right font-medium" rowSpan={2}>
+                              Total pcs
+                            </th>
+                          </tr>
+                          <tr className="border-b border-slate-200 bg-slate-50 text-[11px] text-slate-500">
+                            {LINES.map((L) => [
+                              <th key={`${L}n`} className="border-l border-slate-200 px-3 pb-2 text-right font-medium">
+                                Normal
+                              </th>,
+                              <th key={`${L}o`} className="px-3 pb-2 text-right font-medium">
+                                OT
+                              </th>,
+                            ])}
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {rekap.map((r) => (
+                            <tr key={r.t.id} className="hover:bg-slate-50">
+                              <td className="whitespace-nowrap px-4 py-2 font-medium text-slate-900">
+                                {r.t.type} <span className="text-xs font-normal text-slate-400">{r.t.d}</span>
+                              </td>
+                              {LINES.map((L) => [
+                                <td key={`${L}n`} className="border-l border-slate-100 px-3 py-2 text-right tabular-nums text-slate-700">
+                                  {dash(r.reg[L])}
+                                </td>,
+                                <td key={`${L}o`} className="px-3 py-2 text-right tabular-nums">
+                                  {dash(r.ot[L], "text-amber-700")}
+                                </td>,
+                              ])}
+                              <td className="border-l border-slate-100 px-4 py-2 text-right font-semibold tabular-nums text-slate-900">{n0(r.total)}</td>
+                            </tr>
+                          ))}
+                          {!rekap.length && (
+                            <tr>
+                              <td colSpan={6} className="px-4 py-8 text-center text-slate-400">
+                                Belum ada hasil bulan ini.
+                              </td>
+                            </tr>
+                          )}
+                        </tbody>
+                        {rekap.length > 0 && (
+                          <tfoot>
+                            <tr className="border-t-2 border-slate-200 bg-slate-50 font-semibold text-slate-900">
+                              <td className="px-4 py-2.5">Total</td>
+                              {LINES.map((L) => [
+                                <td key={`${L}n`} className="border-l border-slate-200 px-3 py-2.5 text-right tabular-nums">
+                                  {dash(sumR((r) => r.reg[L]))}
+                                </td>,
+                                <td key={`${L}o`} className="px-3 py-2.5 text-right tabular-nums">
+                                  {dash(
+                                    sumR((r) => r.ot[L]),
+                                    "text-amber-700",
+                                  )}
+                                </td>,
+                              ])}
+                              <td className="border-l border-slate-200 px-4 py-2.5 text-right tabular-nums">{n0(sumR((r) => r.total))}</td>
+                            </tr>
+                          </tfoot>
+                        )}
+                      </table>
+                    </div>
+                  </div>
+                ),
+              },
+            ]}
+          />
         </div>
       </div>
     </AppShell>
