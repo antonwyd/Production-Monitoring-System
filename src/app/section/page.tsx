@@ -22,7 +22,7 @@ type Info = { stats: Stat[]; alerts: Alert[] } | null;
 const pct = (x: number) => `${(x * 100).toLocaleString("id-ID", { maximumFractionDigits: 1 })}%`;
 const achTone = (x: number): Stat["tone"] => (x >= 1 ? "good" : x >= 0.9 ? "warn" : "bad");
 const nShort = (n: number) =>
-  n >= 1e6 ? `${(n / 1e6).toLocaleString("id-ID", { maximumFractionDigits: 2 })} jt` : n >= 1e4 ? `${(n / 1e3).toLocaleString("id-ID", { maximumFractionDigits: 1 })} rb` : n.toLocaleString("id-ID");
+  n >= 1e6 ? `${(n / 1e6).toLocaleString("id-ID", { maximumFractionDigits: 2 })} jt` : n >= 1e4 ? `${(n / 1e3).toLocaleString("id-ID", { maximumFractionDigits: 1 })}K` : n.toLocaleString("id-ID");
 
 /** Ringkasan dibatasi waktu: kalau sumber data lambat/gagal, kartu tetap tampil tanpa angka. */
 async function safe<T>(p: () => Promise<T>, ms = 6000): Promise<T | null> {
@@ -55,7 +55,10 @@ async function infoBarel(sd: string): Promise<Info> {
 }
 
 async function infoPress(sd: string): Promise<Info> {
-  const d = await pressDashboard(sd.slice(0, 7), sd);
+  let d = await pressDashboard(sd.slice(0, 7), sd);
+  // Sama seperti dashboard Press: s/d tanggal input terakhir.
+  const terakhir = d.rows.flatMap((r) => r.hari.filter((h) => h.actual != null && h.tanggal <= sd).map((h) => h.tanggal)).sort().at(-1);
+  if (terakhir && terakhir < sd) d = await pressDashboard(sd.slice(0, 7), terakhir);
   const plan = d.rows.reduce((s, r) => s + r.planSd, 0);
   const act = d.rows.reduce((s, r) => s + r.actualSd, 0);
   if (!plan) return null;

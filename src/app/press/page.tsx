@@ -14,6 +14,8 @@ export const dynamic = "force-dynamic";
 
 const nTgl = (d: string) => `${Number(d.slice(8))} ${namaBulan(d.slice(0, 7)).split(" ")[0]}`;
 
+const jamSekarang = () => new Date().toLocaleTimeString("id-ID", { timeZone: "Asia/Jakarta", hour: "2-digit", minute: "2-digit" });
+
 export default async function PressPage({ searchParams }: { searchParams: Promise<{ bulan?: string; sd?: string }> }) {
   const session = await requirePageRole(["leader", "manager", "admin", "ppic"]);
   const canInput = session.role === "leader" || session.role === "admin";
@@ -27,9 +29,18 @@ export default async function PressPage({ searchParams }: { searchParams: Promis
   const today = todayJakarta();
   const bulan = q.bulan && /^\d{4}-\d{2}$/.test(q.bulan) ? q.bulan : today.slice(0, 7);
   const days = daysOfMonth(bulan);
-  // Data s/d hari ini (laporan Press diisi di hari yang sama); bulan lalu = s/d akhir bulan.
-  const sd = q.sd && /^\d{4}-\d{2}-\d{2}$/.test(q.sd) && q.sd.startsWith(bulan) ? q.sd : today < days[0] ? days[0] : today > days.at(-1)! ? days.at(-1)! : today;
-  const [{ uploads, rows }, masalah, stok] = await Promise.all([dashboard(bulan, sd), daftarMasalah(), stokPress(bulan, sd)]);
+  // Default: s/d tanggal input terakhir (bukan hari ini yang belum diisi), supaya plan s/d tidak menghitung hari tanpa laporan.
+  const sdPilih = q.sd && /^\d{4}-\d{2}-\d{2}$/.test(q.sd) && q.sd.startsWith(bulan) ? q.sd : null;
+  const batas = today < days[0] ? days[0] : today > days.at(-1)! ? days.at(-1)! : today;
+  let sd = sdPilih ?? batas;
+  let [{ uploads, rows }, masalah, stok] = await Promise.all([dashboard(bulan, sd), daftarMasalah(), stokPress(bulan, sd)]);
+  if (!sdPilih) {
+    const terakhir = days.filter((d) => d <= sd && rows.some((r) => r.hari[days.indexOf(d)]?.actual != null)).at(-1);
+    if (terakhir && terakhir < sd) {
+      sd = terakhir;
+      [{ uploads, rows }, stok] = await Promise.all([dashboard(bulan, sd), stokPress(bulan, sd)]);
+    }
+  }
   const exec = uploads.at(-1);
   const bulanDepan = geserBulan(bulan, 1);
 
@@ -64,7 +75,7 @@ export default async function PressPage({ searchParams }: { searchParams: Promis
           active="dash"
           canInput={canInput}
           title={`Produksi ${namaBulan(bulan)}`}
-          sub={<>Data s/d {nTgl(sd)} · Plan {exec ? (exec.revisi === 0 ? "Original" : `revisi ${exec.revisi}`) : <b className="text-amber-700">belum diisi PPIC</b>}</>}
+          sub={<>Data s/d {nTgl(sd)}{!sdPilih && sd < batas ? " (input terakhir)" : ""} · diperbarui {jamSekarang()} WIB · Plan {exec ? (exec.revisi === 0 ? "Original" : `revisi ${exec.revisi}`) : <b className="text-amber-700">belum diisi PPIC</b>}</>}
           actions={
             <>
               <Stepper label={namaBulan(bulan)} prev={`/press?bulan=${geserBulan(bulan, -1)}`} next={bulanDepan <= today.slice(0, 7) ? `/press?bulan=${bulanDepan}` : null} />

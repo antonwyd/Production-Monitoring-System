@@ -323,7 +323,7 @@ export default async function BarelPage({ searchParams }: { searchParams: Promis
           canInput={canInput}
           canPlan={canPlan}
           title="Dashboard Barrel"
-          sub={`Data s/d ${tgl(sd)} · hari kerja ${K.hariKerjaSd} dari ${K.hariKerja}`}
+          sub={`Data s/d ${tgl(sd)} · hari kerja ${K.hariKerjaSd} dari ${K.hariKerja} · diperbarui ${new Date().toLocaleTimeString("id-ID", { timeZone: "Asia/Jakarta", hour: "2-digit", minute: "2-digit" })} WIB`}
           actions={
             <>
               <Stepper label={namaBulan(bulan)} prev={`/barel?bulan=${geserBulan(bulan, -1)}`} next={`/barel?bulan=${geserBulan(bulan, 1)}`} />

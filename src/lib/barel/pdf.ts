@@ -33,7 +33,7 @@ const int = (v: number | null | undefined) => (v == null || !Number.isFinite(v) 
 const dec1 = (v: number | null | undefined) => (v == null || !Number.isFinite(v) ? "-" : v.toLocaleString("id-ID", { minimumFractionDigits: 1, maximumFractionDigits: 1 }));
 const pct = (v: number | null | undefined) => (v == null || !Number.isFinite(v) ? "-" : `${(v * 100).toLocaleString("id-ID", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`);
 const tg = (d: string) => `${Number(d.slice(8))}/${Number(d.slice(5, 7))}`;
-const short = (v: number) => (v >= 1e6 ? `${(v / 1e6).toLocaleString("id-ID", { maximumFractionDigits: 1 })} jt` : v >= 1e3 ? `${Math.round(v / 1e3)} rb` : String(Math.round(v)));
+const short = (v: number) => (v >= 1e6 ? `${(v / 1e6).toLocaleString("id-ID", { maximumFractionDigits: 1 })} jt` : v >= 1e3 ? `${Math.round(v / 1e3)}K` : String(Math.round(v)));
 const achColor = (v: number | null): RGB => (v == null ? MUTED : v >= 1 ? GOOD : v >= 0.9 ? WARN : BAD);
 
 function kop(doc: jsPDF, r: LaporanBarel, judul: string) {

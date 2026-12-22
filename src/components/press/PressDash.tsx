@@ -2,7 +2,7 @@ import { CountUp } from "@/components/Motion";
 import type { RingkasMc } from "@/lib/press/logic";
 import type { StokMc } from "@/lib/press/stok";
 import McGrafik from "./McGrafik";
-import { n0, pct } from "./ui";
+import { n0, nK, pct } from "./ui";
 
 /* ------------------------------------------------------------------ */
 /* Dashboard Press: kartu KPI, grafik harian, tabel MC.                */
@@ -20,7 +20,7 @@ export const ICO = {
 const achText = (v: number | null) => (v == null ? "text-slate-400" : v >= 1 ? "text-emerald-600" : v >= 0.9 ? "text-amber-600" : "text-rose-600");
 const achBg = (v: number | null) => (v == null ? "bg-slate-300" : v >= 1 ? "bg-emerald-500" : v >= 0.9 ? "bg-amber-400" : "bg-rose-500");
 const short = (v: number) =>
-  Math.abs(v) >= 1e6 ? `${(v / 1e6).toLocaleString("id-ID", { maximumFractionDigits: 1 })} jt` : Math.abs(v) >= 1e3 ? `${(v / 1e3).toLocaleString("id-ID", { maximumFractionDigits: 0 })} rb` : n0(v);
+  Math.abs(v) >= 1e6 ? `${(v / 1e6).toLocaleString("id-ID", { maximumFractionDigits: 1 })} jt` : Math.abs(v) >= 1e3 ? `${(v / 1e3).toLocaleString("id-ID", { maximumFractionDigits: 0 })}K` : n0(v);
 const dow = (d: string) => new Date(`${d}T00:00:00Z`).getUTCDay();
 
 /** Kartu KPI: ikon dalam gelembung, judul kecil kapital, angka besar berjalan. */
@@ -70,7 +70,8 @@ const nice = (v: number) => {
   if (v <= 0) return 1;
   const p = 10 ** Math.floor(Math.log10(v));
   const m = v / p;
-  return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 2.5 ? 2.5 : m <= 5 ? 5 : 10) * p;
+  // Skala rapat supaya grafik tidak banyak ruang kosong (mis. plan 27 jt -> sumbu 30 jt, bukan 50 jt).
+  return ([1, 1.2, 1.6, 2, 2.4, 3, 4, 5, 6, 8, 10].find((x) => m <= x) ?? 10) * p;
 };
 
 function Grid({ max }: { max: number }) {
@@ -300,7 +301,7 @@ export function TabelMc({ rows, stok, sd }: { rows: RingkasMc[]; stok: StokMc[];
                 <td className="px-3 text-center">
                   <McGrafik kode={r.mesin.kode} type={r.type || r.mesin.type_utama || "-"} operator={r.operator} planSd={r.planSd} actualSd={r.actualSd} planBulan={r.planBulan} data={r.hari.map((h) => ({ d: h.tanggal, plan: h.plan, act: h.tanggal <= sd ? h.actual : null, mati: h.mati, ket: h.penyebab }))} />
                 </td>
-                <td className="px-3 text-right font-semibold text-violet-700">{s?.kirim ? short(s.kirim) : <span className="font-normal text-slate-300">–</span>}</td>
+                <td className="px-3 text-right font-semibold text-violet-700">{s?.kirim ? n0(s.kirim) : <span className="font-normal text-slate-300">–</span>}</td>
                 <td className={`py-3 pl-3 pr-5 text-right font-semibold ${s && s.akhir < 0 ? "text-rose-600" : "text-slate-900"}`}>{s ? short(s.akhir) : "-"}</td>
               </tr>
             );
@@ -314,7 +315,6 @@ export function TabelMc({ rows, stok, sd }: { rows: RingkasMc[]; stok: StokMc[];
 /* ---------------------- Qty per hari per mesin ---------------------- */
 
 const HARI1 = ["M", "S", "S", "R", "K", "J", "S"];
-const ribu = (v: number) => (v / 1000).toLocaleString("id-ID", { maximumFractionDigits: 1 });
 
 /**
  * Qty harian per MC (ribu pcs). Hanya warna yang perlu: hijau muda = capai plan, merah muda = kurang,
@@ -355,13 +355,14 @@ export function QtyHarianMc({ rows, days, sd }: { rows: RingkasMc[]; days: strin
                 </td>
                 {tampil.map((d) => {
                   const h = r.hari[idx.get(d)!];
-                  const tip = `${r.mesin.kode} · ${Number(d.slice(8))}/${Number(d.slice(5, 7))} · plan ${n0(h.plan)} · result ${h.actual == null ? "-" : n0(h.actual)}${h.mati ? " · MC MATI" : ""}${h.penyebab ? ` · ${h.penyebab}` : ""}`;
+                  const tip = `${r.mesin.kode} · ${Number(d.slice(8))}/${Number(d.slice(5, 7))} · plan ${n0(h.plan)} pcs · result ${h.actual == null ? "belum diinput" : `${n0(h.actual)} pcs`}${h.mati ? " · MC MATI" : ""}${h.penyebab ? ` · ${h.penyebab}` : ""}`;
                   let cls = "text-slate-700";
-                  let isi: React.ReactNode = h.actual == null ? "" : h.actual === 0 ? "0" : ribu(h.actual);
+                  let isi: React.ReactNode = h.actual == null ? "" : h.actual === 0 ? "0" : nK(h.actual);
                   if (h.mati) {
                     cls = "bg-rose-600 font-bold text-white";
                     isi = "M";
                   } else if (h.actual != null && h.plan > 0) cls = h.actual >= h.plan ? "bg-emerald-50 text-emerald-800" : "bg-rose-50 font-semibold text-rose-700";
+                  else if (h.actual != null && h.actual > 0) cls = "bg-sky-50 text-sky-800";
                   else if (h.actual == null && h.plan > 0 && d <= sd) {
                     cls = "text-amber-500";
                     isi = "·";
@@ -393,8 +394,8 @@ export function QtyHarianMc({ rows, days, sd }: { rows: RingkasMc[]; days: strin
               const p = totPlan(i);
               const ada = rows.some((r) => r.hari[i].actual != null);
               return (
-                <td key={d} title={`Plan ${n0(p)}`} className={`bg-slate-900 px-0.5 py-2.5 text-center ${ada ? (a >= p ? "text-emerald-300" : "text-rose-300") : "text-slate-500"}`}>
-                  {ada ? ribu(a) : ""}
+                <td key={d} title={`Total ${n0(a)} pcs · plan ${n0(p)} pcs`} className={`bg-slate-900 px-0.5 py-2.5 text-center ${ada ? (a >= p ? "text-emerald-300" : "text-rose-300") : "text-slate-500"}`}>
+                  {ada ? nK(a) : ""}
                 </td>
               );
             })}
@@ -405,7 +406,7 @@ export function QtyHarianMc({ rows, days, sd }: { rows: RingkasMc[]; days: strin
         </tbody>
       </table>
       <div className="flex flex-wrap items-center gap-x-5 gap-y-1 px-5 py-3 text-xs text-slate-500">
-        <span>Angka dalam ribu pcs (24 = 24.000)</span>
+        <span><b className="text-slate-700">K</b> = ribu pcs (24K = 24.000 pcs) · arahkan kursor untuk angka penuh, plan dan penyebab</span>
         <span className="inline-flex items-center gap-1.5">
           <span className="h-3 w-5 rounded bg-emerald-50 ring-1 ring-emerald-200" /> capai plan
         </span>
@@ -413,12 +414,14 @@ export function QtyHarianMc({ rows, days, sd }: { rows: RingkasMc[]; days: strin
           <span className="h-3 w-5 rounded bg-rose-50 ring-1 ring-rose-200" /> di bawah plan
         </span>
         <span className="inline-flex items-center gap-1.5">
+          <span className="h-3 w-5 rounded bg-sky-50 ring-1 ring-sky-200" /> produksi tanpa plan (mis. hari libur)
+        </span>
+        <span className="inline-flex items-center gap-1.5">
           <span className="grid h-3.5 w-5 place-items-center rounded bg-rose-600 text-[9px] font-bold text-white">M</span> MC mati
         </span>
         <span className="inline-flex items-center gap-1.5">
           <b className="text-amber-500">·</b> belum diinput
         </span>
-        <span>Arahkan kursor ke angka untuk plan dan penyebab.</span>
       </div>
     </div>
   );

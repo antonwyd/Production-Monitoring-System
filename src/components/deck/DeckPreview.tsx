@@ -34,7 +34,7 @@ function axis(vmax: number) {
   for (let t = 0; t <= max + step / 2; t += step) ticks.push(t);
   return { max, ticks };
 }
-const short = (v: number, pct?: boolean) => (pct ? `${Math.round(v * 100)}%` : v >= 1e6 ? `${(v / 1e6).toLocaleString("id-ID", { maximumFractionDigits: 2 })} jt` : v >= 1e3 ? `${Math.round(v / 1e3).toLocaleString("id-ID")} rb` : String(Math.round(v)));
+const short = (v: number, pct?: boolean) => (pct ? `${Math.round(v * 100)}%` : v >= 1e6 ? `${(v / 1e6).toLocaleString("id-ID", { maximumFractionDigits: 2 })} jt` : v >= 1e3 ? `${Math.round(v / 1e3).toLocaleString("id-ID")}K` : String(Math.round(v)));
 
 /** Grafik SVG sederhana (kolom/batang + garis) dengan gaya yang sama seperti grafik PowerPoint. */
 function SvgChart({ c, w, h }: { c: Chart; w: number; h: number }) {

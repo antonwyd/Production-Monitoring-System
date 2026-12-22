@@ -1,5 +1,5 @@
 import type { RingkasMc } from "@/lib/press/logic";
-import { n0, n1, nShort, pct } from "./ui";
+import { n0, n1, nK, pct } from "./ui";
 
 const tgl = (d: string) => `${Number(d.slice(8))}/${Number(d.slice(5, 7))}`;
 
@@ -102,7 +102,7 @@ export function McPlanActualChart({ rows }: { rows: RingkasMc[] }) {
               />
             </div>
             <span className="text-right tabular-nums">
-              <b className={p == null ? "text-slate-600" : p >= 1 ? "text-emerald-700" : "text-rose-600"}>{pct(p)}</b> <span className="text-slate-400">{nShort(r.actualSd)}</span>
+              <b className={p == null ? "text-slate-600" : p >= 1 ? "text-emerald-700" : "text-rose-600"}>{pct(p)}</b> <span className="text-slate-400">{nK(r.actualSd)}</span>
             </span>
           </div>
         );

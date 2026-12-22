@@ -1,9 +1,9 @@
-import { n0 } from "@/components/press/ui";
+import { n0, nK } from "@/components/press/ui";
 import { dow, LINE_LABEL, LINES, type HariLine, type Line, type RekapHariType as Row } from "@/lib/barel/logic";
 
 const HARI = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"];
 /** Angka ringkas di sel matriks: 1.465.200 -> 1.465 rb. */
-const rb = (v: number) => (v >= 1000 ? `${(v / 1000).toLocaleString("id-ID", { maximumFractionDigits: v >= 100000 ? 0 : 1 })}` : n0(v));
+const rb = nK;
 
 /** Matriks type × tanggal (pcs normal + OT) untuk satu line, dengan tab Kakeishiki / Jiki. */
 export default function RekapHariType({ L, rows, hari, sd, hrefLine }: { L: Line; rows: Row[]; hari: HariLine[]; sd: string; hrefLine: (l: Line) => string }) {
@@ -20,7 +20,7 @@ export default function RekapHariType({ L, rows, hari, sd, hrefLine }: { L: Line
       <div className="flex flex-wrap items-center gap-3 px-5 pb-3 pt-4">
         <div className="mr-auto">
           <h2 className="text-base font-bold text-slate-900">Rekap type per hari</h2>
-          <p className="text-xs text-slate-500">Pcs per type per tanggal (normal + OT), dalam ribuan pcs. Warna makin tua = makin banyak.</p>
+          <p className="text-xs text-slate-500">Pcs per type per tanggal (normal + OT), K = ribu pcs (24K = 24.000 pcs). Warna makin tua = makin banyak.</p>
         </div>
         <div className="flex gap-1 rounded-xl bg-slate-50 p-1 ring-1 ring-slate-200">
           {LINES.map((l) => (

@@ -141,6 +141,9 @@ export const pct = (v: number | null | undefined) => (v == null ? "-" : `${(v * 
 /** Angka ringkas: 25,5 jt / 120 rb. */
 export const nShort = (v: number) =>
   Math.abs(v) >= 1e6 ? `${(v / 1e6).toLocaleString("id-ID", { maximumFractionDigits: 2 })} jt` : Math.abs(v) >= 1e4 ? `${(v / 1e3).toLocaleString("id-ID", { maximumFractionDigits: 1 })} rb` : n0(v);
+/** Angka ringkas untuk modul produksi: 24.000 -> 24K, 86.400 -> 86,4K, 1.010.400 -> 1,01 jt. Selalu beri tooltip angka penuh. */
+export const nK = (v: number) =>
+  Math.abs(v) >= 1e6 ? `${(v / 1e6).toLocaleString("id-ID", { maximumFractionDigits: 2 })} jt` : Math.abs(v) >= 1e3 ? `${(v / 1e3).toLocaleString("id-ID", { maximumFractionDigits: 1 })}K` : n0(v);
 /** "24.000" -> 24000; kosong -> null. */
 export const parseId = (s: string) => {
   const t = s.replace(/\./g, "").replace(/\s/g, "").replace(",", ".");

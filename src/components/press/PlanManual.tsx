@@ -1,7 +1,7 @@
 "use client";
 import { useMemo, useState } from "react";
 import { capacityHari, daysOfMonth, type Mesin, type PlanCell } from "@/lib/press/logic";
-import { fmtDigits, n0, nShort, parseId } from "./ui";
+import { fmtDigits, n0, nK, parseId } from "./ui";
 
 type Baris = { mesin: Mesin; type: string; q: Record<string, string> };
 const HARI = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"];
@@ -165,7 +165,7 @@ export default function PlanManual({ bulan, jam, mesin, cells, revisiBerlaku, re
                           <input value={r.type} onChange={(e) => setType(i, e.target.value)} placeholder="type" className="-ml-1 w-20 rounded border border-transparent px-1 hover:border-slate-200 focus:border-brand-600 focus:outline-none" aria-label={`Type ${r.mesin.kode}`} />
                         )}
                         <span className="text-slate-300">·</span>
-                        <span title="Kapasitas per hari = std pcs/jam × jam kerja">{cap == null ? <span className="text-amber-600">std belum diisi</span> : `kap ${nShort(cap)}`}</span>
+                        <span title="Kapasitas per hari = std pcs/jam × jam kerja">{cap == null ? <span className="text-amber-600">std belum diisi</span> : `kap ${nK(cap)}`}</span>
                       </div>
                     </td>
                     {days.map((d) => {
@@ -203,7 +203,7 @@ export default function PlanManual({ bulan, jam, mesin, cells, revisiBerlaku, re
                 <td className="sticky left-0 z-30 border-r border-t border-slate-200 bg-slate-50 py-2 pl-4 text-xs uppercase tracking-wider text-slate-500">Total per hari</td>
                 {totalHari.map((t, k) => (
                   <td key={days[k]} className="border-t border-slate-200 px-1.5 text-right text-xs tabular-nums text-slate-600">
-                    {t ? nShort(t) : ""}
+                    {t ? nK(t) : ""}
                   </td>
                 ))}
                 <td className="sticky right-0 z-30 border-l border-t border-slate-200 bg-slate-50 px-3 text-right tabular-nums text-slate-900">{n0(totalAll)}</td>

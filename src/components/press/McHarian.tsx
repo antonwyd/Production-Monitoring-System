@@ -1,5 +1,5 @@
 import type { Hari, RingkasMc } from "@/lib/press/logic";
-import { n0, n1, nShort, pct } from "./ui";
+import { n0, n1, nK, pct } from "./ui";
 
 const HARI1 = ["M", "S", "S", "R", "K", "J", "S"];
 const dow = (d: string) => new Date(`${d}T00:00:00Z`).getUTCDay();
@@ -64,7 +64,7 @@ function McDaily({ r, sd }: { r: RingkasMc; sd: string }) {
           <g key={t}>
             <line x1={L} x2={W - R} y1={y(t * max)} y2={y(t * max)} stroke="#eef2f6" />
             <text x={L - 4} y={y(t * max) + 3} textAnchor="end" fontSize="8" fill="#94a3b8">
-              {nShort(t * max)}
+              {nK(t * max)}
             </text>
           </g>
         ))}
@@ -111,7 +111,7 @@ function McDaily({ r, sd }: { r: RingkasMc; sd: string }) {
               <span className="min-w-0 flex-1 truncate text-slate-600" title={e.teks}>
                 {e.teks}
               </span>
-              <span className="shrink-0 tabular-nums text-rose-600">−{nShort(e.kurang)}</span>
+              <span className="shrink-0 tabular-nums text-rose-600">−{nK(e.kurang)}</span>
             </li>
           ))}
           {ev.length > 4 && <li className="text-slate-400">+{ev.length - 4} hari lain (arahkan kursor ke batang untuk detail)</li>}

@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import AppShell from "@/components/AppShell";
 import PdcaFilter, { type FilterDef } from "@/components/press/PdcaFilter";
 import { Pdca, PrioBadge, StatusBadge } from "@/components/press/pdcaUi";
-import { geserBulan, n0, n1, namaBulan, nShort, Panel, PressHeader } from "@/components/press/ui";
+import { geserBulan, n0, n1, namaBulan, nK, Panel, PressHeader } from "@/components/press/ui";
 import { requirePageRole } from "@/lib/auth";
 import { addDays, todayJakarta } from "@/lib/dates";
 import { supaReady } from "@/lib/db/supa";
@@ -223,7 +223,7 @@ export default async function PdcaPage({ searchParams }: { searchParams: Promise
                       <td className="py-2.5 pl-5 pr-2">
                         <b className="text-slate-900">{r.mesin.kode}</b> <span className="text-xs text-slate-500">{r.type}</span>
                       </td>
-                      <td className="px-2 text-right tabular-nums text-rose-700">{nShort(loss)} pcs</td>
+                      <td className="px-2 text-right tabular-nums text-rose-700">{nK(loss)} pcs</td>
                       <td className="px-2 text-right tabular-nums text-slate-700">{down > 0 ? `${n1(down)} jam` : <span className="text-slate-400">-</span>}</td>
                       <td className="px-2 text-right tabular-nums text-slate-700">{frek}× loss</td>
                       <td className="py-2 pl-2 pr-5 text-right">
@@ -247,7 +247,7 @@ export default async function PdcaPage({ searchParams }: { searchParams: Promise
                           <td className="py-2.5 pl-5 pr-2">
                             <b className="text-slate-900">{r.mesin.kode}</b> <span className="text-xs text-slate-500">{r.type}</span>
                           </td>
-                          <td className="px-2 text-right tabular-nums text-rose-700">{nShort(loss)} pcs</td>
+                          <td className="px-2 text-right tabular-nums text-rose-700">{nK(loss)} pcs</td>
                           <td className="px-2 text-right tabular-nums text-slate-700">{down > 0 ? `${n1(down)} jam` : <span className="text-slate-400">-</span>}</td>
                           <td className="px-2 text-right tabular-nums text-slate-700">{frek}× loss</td>
                           <td className="py-2 pl-2 pr-5 text-right">

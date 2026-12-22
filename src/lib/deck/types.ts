@@ -64,6 +64,6 @@ export const fmtPct = (v: number | null) => (v == null ? "–" : `${(v * 100).to
 export const fmtShort = (v: number) => {
   const a = Math.abs(v);
   if (a >= 1e6) return `${(v / 1e6).toLocaleString("id-ID", { maximumFractionDigits: 1 })} jt`;
-  if (a >= 1e3) return `${(v / 1e3).toLocaleString("id-ID", { maximumFractionDigits: 0 })} rb`;
+  if (a >= 1e3) return `${(v / 1e3).toLocaleString("id-ID", { maximumFractionDigits: 0 })}K`;
   return fmt(v);
 };

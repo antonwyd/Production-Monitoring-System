@@ -11,9 +11,9 @@ const nice = (v: number) => {
   if (v <= 0) return 1;
   const p = 10 ** Math.floor(Math.log10(v));
   const m = v / p;
-  return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 2.5 ? 2.5 : m <= 5 ? 5 : 10) * p;
+  return ([1, 1.2, 1.6, 2, 2.4, 3, 4, 5, 6, 8, 10].find((x) => m <= x) ?? 10) * p;
 };
-const short = (v: number) => (v >= 1e6 ? `${(v / 1e6).toLocaleString("id-ID", { maximumFractionDigits: 1 })} jt` : v >= 1e3 ? `${(v / 1e3).toLocaleString("id-ID", { maximumFractionDigits: 0 })} rb` : n0(v));
+const short = (v: number) => (v >= 1e6 ? `${(v / 1e6).toLocaleString("id-ID", { maximumFractionDigits: 1 })} jt` : v >= 1e3 ? `${(v / 1e3).toLocaleString("id-ID", { maximumFractionDigits: 0 })}K` : n0(v));
 
 function Axis({ max, fmt }: { max: number; fmt: (v: number) => string }) {
   const ih = H - PT - PB;

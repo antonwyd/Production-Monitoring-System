@@ -31,7 +31,10 @@ export default async function PressStokPage({ searchParams }: { searchParams: Pr
     (a, r) => ({ awal: a.awal + r.awal, plan: a.plan + r.plan, planSd: a.planSd + r.planSd, result: a.result + r.result, kirim: a.kirim + r.kirim, akhir: a.akhir + r.akhir, jam: a.jam + r.jam }),
     { awal: 0, plan: 0, planSd: 0, result: 0, kirim: 0, akhir: 0, jam: 0 },
   );
-  const jamPlan = rows.reduce((a, r) => a + r.hari.filter((h) => h.plan > 0 && h.tanggal <= asOf).length * Number(r.mesin.jam_plan_hari ?? 8), 0);
+  // Pencapaian dihitung s/d tanggal input terakhir (hari ini yang belum diisi tidak ikut dihitung sebagai kurang).
+  const inputSd = rows.flatMap((r) => r.hari.filter((h) => h.result != null && h.tanggal <= asOf).map((h) => h.tanggal)).sort().at(-1) ?? asOf;
+  T.planSd = rows.reduce((a, r) => a + r.hari.filter((h) => h.tanggal <= inputSd).reduce((b, h) => b + h.plan, 0), 0);
+  const jamPlan = rows.reduce((a, r) => a + r.hari.filter((h) => h.plan > 0 && h.tanggal <= inputSd).length * Number(r.mesin.jam_plan_hari ?? 8), 0);
   const types = perType(rows);
   const kosong = rows.filter((r) => r.sumber === "kosong").length;
   const minus = rows.filter((r) => r.akhir < 0);
@@ -41,7 +44,7 @@ export default async function PressStokPage({ searchParams }: { searchParams: Pr
 
   const kpi = [
     { t: "Stok awal", v: n0(T.awal), s: kosong ? `${kosong} MC belum diisi` : `1 ${namaBulan(bulan)}`, tone: "text-slate-900", bar: "bg-slate-400" },
-    { t: "Result Press", v: n0(T.result), s: T.planSd ? `${pct(T.result / T.planSd)} dari plan s/d hari ini (${n0(T.planSd)})` : "plan belum ada", tone: T.planSd && T.result < T.planSd ? "text-rose-600" : "text-emerald-700", bar: "bg-emerald-500" },
+    { t: "Result Press", v: n0(T.result), s: T.planSd ? `${pct(T.result / T.planSd)} dari plan s/d ${Number(inputSd.slice(8))}/${Number(inputSd.slice(5, 7))} (${n0(T.planSd)})` : "plan belum ada", tone: T.planSd && T.result < T.planSd ? "text-rose-600" : "text-emerald-700", bar: "bg-emerald-500" },
     { t: "Kirim ke Barrel", v: n0(T.kirim), s: `${kirimHari.size} hari kirim · ${kirimBulan.length} lot`, tone: "text-violet-700", bar: "bg-violet-500" },
     { t: "Stok akhir (sekarang)", v: n0(T.akhir), s: minus.length ? `Minus: ${minus.map((r) => r.mesin.kode).join(", ")}` : `awal + result − kirim`, tone: minus.length ? "text-rose-600" : "text-slate-900", bar: "bg-brand-600" },
     { t: "Running time", v: `${n0(T.jam)} jam`, s: jamPlan ? `${pct(T.jam / jamPlan)} dari plan ${n0(jamPlan)} jam` : "-", tone: "text-slate-900", bar: "bg-sky-500" },
@@ -67,7 +70,7 @@ export default async function PressStokPage({ searchParams }: { searchParams: Pr
           }
         >
           <Pill tone={revisi == null ? "amber" : "slate"}>{revisi == null ? "Plan belum diisi PPIC" : `Plan ${revisi === 0 ? "Original" : `revisi ${revisi}`}`}</Pill>
-          <span className="text-xs text-slate-500">Data s/d {Number(asOf.slice(8))} {namaBulan(bulan)}</span>
+          <span className="text-xs text-slate-500">Stok s/d {Number(asOf.slice(8))} {namaBulan(bulan)} · input hasil terakhir {Number(inputSd.slice(8))}/{Number(inputSd.slice(5, 7))} · diperbarui {new Date().toLocaleTimeString("id-ID", { timeZone: "Asia/Jakarta", hour: "2-digit", minute: "2-digit" })} WIB</span>
         </PressHeader>
 
         <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
