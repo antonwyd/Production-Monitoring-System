@@ -24,7 +24,7 @@ const STATUS_TXT: Record<string, { t: string; fg: string; bg: string }> = {
   nanti: { t: "–", fg: C.faint, bg: C.white },
 };
 
-function sebabTxt(r: LaporanBarel, L: Line, h: HariLine): { sebab: string; ket: string; pdca: string } {
+export function sebabTxt(r: LaporanBarel, L: Line, h: HariLine): { sebab: string; ket: string; pdca: string } {
   if (h.status !== "tidak") return { sebab: "", ket: "", pdca: "" };
   const i = r.info.get(`${h.tanggal}|${L}`);
   if (!i || i.s === "sebab") return { sebab: "Belum diisi", ket: "", pdca: "" };

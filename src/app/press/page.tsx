@@ -68,7 +68,7 @@ export default async function PressPage({ searchParams }: { searchParams: Promis
           actions={
             <>
               <Stepper label={namaBulan(bulan)} prev={`/press?bulan=${geserBulan(bulan, -1)}`} next={bulanDepan <= today.slice(0, 7) ? `/press?bulan=${bulanDepan}` : null} />
-              <DownloadMenu secondary links={[{ label: "Laporan Excel", hint: `Ringkasan, harian + grafik, qty per MC, stok & kirim, hasil input, PDCA · s/d ${nTgl(sd)}`, href: `/api/press/laporan.xlsx?bulan=${bulan}&sd=${sd}` }]} />
+              <DownloadMenu secondary links={[{ label: "Presentasi (PowerPoint)", hint: "Lihat pratinjau slide dulu, lalu unduh", href: `/press/presentasi?bulan=${bulan}&sd=${sd}` }, { label: "Laporan Excel", hint: `Ringkasan, harian + grafik, qty per MC, stok & kirim, hasil input, PDCA · s/d ${nTgl(sd)}`, href: `/api/press/laporan.xlsx?bulan=${bulan}&sd=${sd}` }]} />
               {canInput && (
                 <a href="/press/input" className="btn-primary h-10 px-4 text-sm">
                   + Input hasil

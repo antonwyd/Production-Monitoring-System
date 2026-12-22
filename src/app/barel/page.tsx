@@ -331,6 +331,7 @@ export default async function BarelPage({ searchParams }: { searchParams: Promis
                 compact
                 secondary
                 links={[
+                  { label: "Presentasi (PowerPoint)", hint: "Lihat pratinjau slide dulu, lalu unduh", href: `/barel/presentasi?bulan=${bulan}&sd=${sd}` },
                   { label: "Laporan Barrel (Excel)", hint: "Ringkasan + grafik, per hari, rekap type per hari, PDCA", href: `/api/barel/laporan.xlsx?bulan=${bulan}&sd=${sd}` },
                   { label: "Laporan Barrel (PDF)", hint: "Untuk rapat atau dikirim ke WhatsApp", href: `/api/barel/laporan.pdf?bulan=${bulan}&sd=${sd}` },
                 ]}
