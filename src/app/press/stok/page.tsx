@@ -1,11 +1,14 @@
 import AppShell from "@/components/AppShell";
 import { StokAwalForm, StokHarianTable } from "@/components/press/StokPress";
-import { geserBulan, n0, namaBulan, Panel, pct, Pill, PressHeader, Stepper } from "@/components/press/ui";
+import StokTracker, { type StokItem, type StokLot } from "@/components/press/StokTracker";
+import { geserBulan, n0, namaBulan, pct, Pill, PressHeader, Stepper } from "@/components/press/ui";
 import { requirePageRole } from "@/lib/auth";
 import { addDays, todayJakarta } from "@/lib/dates";
 import { supaReady } from "@/lib/db/supa";
 import { daftarMesin, stokPress } from "@/lib/press/data";
 import { daysOfMonth } from "@/lib/press/logic";
+import { oibanStok } from "@/lib/press/oiban";
+import { teksRentang } from "@/lib/press/oibanParse";
 import { perType } from "@/lib/press/stok";
 
 export const metadata = { title: "Press: Stok & Kirim ke Barrel · PPCIMS" };
@@ -42,13 +45,44 @@ export default async function PressStokPage({ searchParams }: { searchParams: Pr
   for (const k of kirimBulan) kirimHari.set(k.tanggal, (kirimHari.get(k.tanggal) ?? 0) + Number(k.qty));
   const kirimTerbaru = [...kirimBulan].sort((a, b) => (a.tanggal < b.tanggal ? 1 : a.tanggal > b.tanggal ? -1 : (kode.get(a.mesin_id) ?? "").localeCompare(kode.get(b.mesin_id) ?? "")));
 
-  const kpi = [
-    { t: "Stok awal", v: n0(T.awal), s: kosong ? `${kosong} MC belum diisi` : `1 ${namaBulan(bulan)}`, tone: "text-slate-900", bar: "bg-slate-400" },
-    { t: "Result Press", v: n0(T.result), s: T.planSd ? `${pct(T.result / T.planSd)} dari plan s/d ${Number(inputSd.slice(8))}/${Number(inputSd.slice(5, 7))} (${n0(T.planSd)})` : "plan belum ada", tone: T.planSd && T.result < T.planSd ? "text-rose-600" : "text-emerald-700", bar: "bg-emerald-500" },
-    { t: "Kirim ke Barrel", v: n0(T.kirim), s: `${kirimHari.size} hari kirim · ${kirimBulan.length} lot`, tone: "text-violet-700", bar: "bg-violet-500" },
-    { t: "Stok akhir (sekarang)", v: n0(T.akhir), s: minus.length ? `Minus: ${minus.map((r) => r.mesin.kode).join(", ")}` : `awal + result − kirim`, tone: minus.length ? "text-rose-600" : "text-slate-900", bar: "bg-brand-600" },
-    { t: "Running time", v: `${n0(T.jam)} jam`, s: jamPlan ? `${pct(T.jam / jamPlan)} dari plan ${n0(jamPlan)} jam` : "-", tone: "text-slate-900", bar: "bg-sky-500" },
-  ];
+  // Oiban yang masih di stok (belum dikirim) sampai tanggal stok.
+  const oiban = (await oibanStok()).filter((o) => o.tanggal <= asOf);
+  const hari = (d: string) => Math.round((Date.parse(asOf) - Date.parse(d)) / 864e5);
+  const mcOf = new Map(rows.map((r) => [r.mesin.id, r]));
+  const items: StokItem[] = types.map((t) => {
+    const mcRows = rows.filter((r) => (r.type || "(tanpa type)") === t.type);
+    const ids = new Set(mcRows.map((r) => r.mesin.id));
+    const ob = oiban.filter((o) => ids.has(o.mesin_id));
+    return {
+      type: t.type,
+      line: [...new Set(mcRows.map((r) => r.mesin.jenis ?? "").filter(Boolean))].sort(),
+      mc: t.mc,
+      awal: t.awal,
+      result: t.result,
+      kirim: t.kirim,
+      akhir: t.akhir,
+      oiban: ob.length,
+      qtyOiban: ob.reduce((a, o) => a + o.qty, 0),
+      umurMax: ob.length ? Math.max(...ob.map((o) => hari(o.tanggal))) : null,
+    };
+  });
+  const lotMap = new Map<string, StokLot & { list: number[] }>();
+  for (const o of oiban) {
+    const key = `${o.item}|${o.lot}|${o.mesin_id}`;
+    const x = lotMap.get(key) ?? { key, lot: o.lot, item: o.item, mc: kode.get(o.mesin_id) ?? "-", line: mcOf.get(o.mesin_id)?.mesin.jenis ?? "", oiban: "", n: 0, qty: 0, masuk: o.tanggal, umur: 0, list: [] };
+    x.list.push(o.oiban);
+    x.n += 1;
+    x.qty += o.qty;
+    if (o.tanggal < x.masuk) x.masuk = o.tanggal;
+    lotMap.set(key, x);
+  }
+  const lots: StokLot[] = [...lotMap.values()]
+    .map(({ list, ...l }) => ({ ...l, oiban: teksRentang(list), umur: hari(l.masuk) }))
+    .sort((a, b) => a.masuk.localeCompare(b.masuk) || a.item.localeCompare(b.item) || a.lot.localeCompare(b.lot));
+  const terbanyak = [...items].sort((a, b) => b.akhir - a.akhir)[0];
+  const tua = lots.filter((l) => l.umur > 3);
+  const stokPositif = items.reduce((a, i) => a + Math.max(0, i.akhir), 0);
+  const unduh = `/api/press/laporan.xlsx?bulan=${bulan}`;
 
   return (
     <AppShell session={session} active="press-stok">
@@ -57,12 +91,15 @@ export default async function PressStokPage({ searchParams }: { searchParams: Pr
           active="stok"
           canInput={canInput}
           title="Stok Press"
-          sub="Stok akhir = stok awal + hasil produksi − kirim ke Barrel. Per MC dan per type, sama seperti Excel Control Daily Production."
+          sub="Saldo stok Press per item, oiban yang tersedia, dan prioritas kirim FIFO ke Barrel. Stok akhir = stok awal + hasil produksi − kirim ke Barrel."
           actions={
             <>
               <Stepper label={namaBulan(bulan)} prev={`/press/stok?bulan=${geserBulan(bulan, -1)}`} next={`/press/stok?bulan=${geserBulan(bulan, 1)}`} />
+              <a href={unduh} className="btn-secondary h-10 px-4 text-sm">
+                Unduh Excel
+              </a>
               {canInput && (
-                <a href="/press/kirim" className="btn-primary h-10 px-4 text-sm">
+                <a href="/press/kirim?tab=pilih" className="btn-primary h-10 px-4 text-sm">
                   Kirim ke Barrel
                 </a>
               )}
@@ -73,66 +110,53 @@ export default async function PressStokPage({ searchParams }: { searchParams: Pr
           <span className="text-xs text-slate-500">Stok s/d {Number(asOf.slice(8))} {namaBulan(bulan)} · input hasil terakhir {Number(inputSd.slice(8))}/{Number(inputSd.slice(5, 7))} · diperbarui {new Date().toLocaleTimeString("id-ID", { timeZone: "Asia/Jakarta", hour: "2-digit", minute: "2-digit" })} WIB</span>
         </PressHeader>
 
-        <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
-          {kpi.map((k) => (
-            <div key={k.t} className="card p-4">
-              <div className="flex items-center gap-2 text-xs font-medium text-slate-500">
-                <span className={`h-2 w-2 rounded-full ${k.bar}`} />
-                {k.t}
-              </div>
-              <div className={`mt-1 text-2xl font-semibold tabular-nums ${k.tone}`}>{k.v}</div>
-              <div className="mt-0.5 text-xs text-slate-500">{k.s}</div>
-            </div>
-          ))}
-        </div>
+        <section aria-label="Ringkasan stok Press" className="mb-3 grid grid-cols-1 gap-4 md:grid-cols-3">
+          <Kartu
+            t="Total stok Press"
+            v={n0(T.akhir)}
+            unit="pcs"
+            c={minus.length ? "text-rose-600" : "text-slate-900"}
+            s={minus.length ? `Stok minus di ${minus.map((r) => r.mesin.kode).join(", ")}` : oiban.length ? `${n0(oiban.length)} oiban tercatat · ${n0(oiban.reduce((a, o) => a + o.qty, 0))} pcs` : "Belum ada oiban tercatat"}
+          />
+          <Kartu
+            t="Item terbanyak"
+            badge={terbanyak && terbanyak.akhir > 0 ? { l: terbanyak.type, c: "bg-sky-50 text-sky-700 ring-sky-200" } : undefined}
+            v={terbanyak && terbanyak.akhir > 0 ? n0(terbanyak.akhir) : "-"}
+            unit="pcs"
+            c="text-slate-900"
+            s={terbanyak && terbanyak.akhir > 0 && stokPositif ? `${((terbanyak.akhir / stokPositif) * 100).toLocaleString("id-ID", { maximumFractionDigits: 1 })}% dari total stok Press` : "Belum ada stok"}
+          />
+          <Kartu
+            t="Umur stok > 3 hari"
+            v={lots.length ? n0(tua.length) : "-"}
+            unit="lot"
+            c={tua.length ? "text-amber-700" : "text-emerald-700"}
+            s={!lots.length ? "Umur dihitung dari oiban yang tercatat" : tua.length ? `${n0(tua.reduce((a, l) => a + l.qty, 0))} pcs perlu dikirim dulu (FIFO)` : "Semua oiban masih baru"}
+          />
+        </section>
+        <p className="mb-5 text-xs tabular-nums text-slate-500">
+          Stok awal <b className="font-semibold text-slate-700">{n0(T.awal)}</b>
+          {kosong ? <span className="text-amber-700"> ({kosong} MC belum diisi)</span> : null} + Result <b className="font-semibold text-slate-700">{n0(T.result)}</b>
+          {T.planSd ? ` (${pct(T.result / T.planSd)} dari plan s/d ${Number(inputSd.slice(8))}/${Number(inputSd.slice(5, 7))})` : ""} − Kirim Barrel <b className="font-semibold text-violet-700">{n0(T.kirim)}</b> = Stok akhir{" "}
+          <b className="font-semibold text-slate-900">{n0(T.akhir)}</b> pcs · Running time {n0(T.jam)} jam{jamPlan ? ` (${pct(T.jam / jamPlan)} dari plan ${n0(jamPlan)} jam)` : ""}
+        </p>
 
-        {canInput && (
-          <div className="mb-5">
-            <StokAwalForm bulan={bulan} rows={rows} />
-          </div>
-        )}
+        <StokTracker items={items} lots={lots} harian={<StokHarianTable rows={rows} asOf={asOf} />} />
 
-        <div className="mb-5 grid grid-cols-1 gap-5 2xl:grid-cols-[1.1fr_1fr]">
-          <Panel title="Stok per type" sub="Gabungan MC dengan type yang sama. Stok akhir = stok yang siap dikirim ke Barrel." pad={false}>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[720px] text-sm tabular-nums">
-                <thead>
-                  <tr className="border-b border-slate-100 bg-slate-50/60 text-right text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                    <th className="py-2.5 pl-5 pr-2 text-left">Type</th>
-                    <th className="px-2">Stok awal</th>
-                    <th className="px-2">Plan</th>
-                    <th className="px-2">Result</th>
-                    <th className="px-2">Balance</th>
-                    <th className="px-2 text-violet-700">Kirim Barrel</th>
-                    <th className="py-2.5 pl-2 pr-5 text-slate-800">Stok akhir</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {types.map((t) => (
-                    <tr key={t.type} className="border-b border-slate-100 text-right last:border-0">
-                      <td className="py-2.5 pl-5 pr-2 text-left">
-                        <div className="font-semibold text-slate-900">{t.type}</div>
-                        <div className="text-xs text-slate-400">{t.mc.join(", ")}</div>
-                      </td>
-                      <td className="px-2 text-slate-600">{n0(t.awal)}</td>
-                      <td className="px-2 text-slate-600">{n0(t.plan)}</td>
-                      <td className="px-2 font-semibold text-slate-900">{n0(t.result)}</td>
-                      <td className={`px-2 ${t.balance < 0 ? "text-rose-600" : "text-emerald-700"}`}>
-                        {t.balance > 0 ? "+" : ""}
-                        {n0(t.balance)}
-                      </td>
-                      <td className="px-2 font-semibold text-violet-700">{t.kirim ? n0(t.kirim) : "-"}</td>
-                      <td className={`py-2.5 pl-2 pr-5 text-base font-bold ${t.akhir < 0 ? "text-rose-600" : "text-slate-900"}`}>{n0(t.akhir)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </Panel>
-
-          <Panel title="Kirim ke Barrel" sub={`${kirimBulan.length} pengiriman di ${namaBulan(bulan)}, terbaru di atas.`} pad={false}>
+        <div className="mt-5 grid grid-cols-1 gap-5 2xl:grid-cols-2">
+          {canInput && <StokAwalForm bulan={bulan} rows={rows} />}
+          <details className="group rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4">
+              <span>
+                <span className="block text-base font-semibold text-slate-900">Riwayat kirim ke Barrel</span>
+                <span className="text-sm text-slate-500">
+                  {kirimBulan.length} pengiriman di {namaBulan(bulan)} · {kirimHari.size} hari kirim · {n0(T.kirim)} pcs
+                </span>
+              </span>
+              <span className="text-slate-400 transition-transform group-open:rotate-180">▾</span>
+            </summary>
             {kirimTerbaru.length ? (
-              <div className="max-h-[420px] overflow-y-auto">
+              <div className="max-h-[420px] overflow-y-auto border-t border-slate-100">
                 <table className="w-full text-sm tabular-nums">
                   <thead className="sticky top-0 bg-white">
                     <tr className="border-b border-slate-100 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">
@@ -159,15 +183,27 @@ export default async function PressStokPage({ searchParams }: { searchParams: Pr
                 </table>
               </div>
             ) : (
-              <p className="px-5 py-8 text-center text-sm text-slate-500">Belum ada kiriman ke Barrel bulan ini.</p>
+              <p className="border-t border-slate-100 px-5 py-8 text-center text-sm text-slate-500">Belum ada kiriman ke Barrel bulan ini.</p>
             )}
-          </Panel>
+          </details>
         </div>
-
-        <Panel title="Control daily production per MC" sub="Format sama dengan sheet INPUT DAILY: Result, Out to Barrel, Running time per tanggal." pad={false}>
-          <StokHarianTable rows={rows} asOf={asOf} />
-        </Panel>
       </div>
     </AppShell>
+  );
+}
+
+function Kartu({ t, v, unit, s, c, badge }: { t: string; v: string; unit: string; s: string; c: string; badge?: { l: string; c: string } }) {
+  return (
+    <article className="flex flex-col justify-between gap-2 rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70">
+      <header className="flex items-center justify-between gap-2">
+        <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">{t}</span>
+        {badge && <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ${badge.c}`}>{badge.l}</span>}
+      </header>
+      <div className="flex items-baseline gap-1.5">
+        <span className={`text-3xl font-semibold tabular-nums ${c}`}>{v}</span>
+        <span className="text-sm text-slate-500">{unit}</span>
+      </div>
+      <span className="line-clamp-1 text-sm text-slate-500">{s}</span>
+    </article>
   );
 }
