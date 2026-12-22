@@ -1,8 +1,8 @@
 "use client";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { KATEGORI_4M, type Hasil, type McStatus, type Mesin, type PlanCell } from "@/lib/press/logic";
 import OibanPanel from "./OibanPanel";
-import { fmtDigits, n0, parseId, pct } from "./ui";
+import { n0, parseId, pct } from "./ui";
 
 type Row = {
   mesin: Mesin;
@@ -81,7 +81,6 @@ export default function InputHasil({ tanggal, mesin, plan, hasil, stok = [], ope
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<{ ok: boolean; t: string } | null>(null);
   const [yakinHapus, setYakinHapus] = useState(false);
-  const qtyRef = useRef<HTMLInputElement>(null);
 
   const set = (i: number, patch: Partial<Row>) => setRows((rs) => rs.map((r, j) => (j === i ? { ...r, ...patch } : r)));
 
@@ -122,7 +121,7 @@ export default function InputHasil({ tanggal, mesin, plan, hasil, stok = [], ope
   }
 
   function cekLengkap(v: (typeof view)[number]): string | null {
-    if (v.a == null && !v.mati) return `${v.r.mesin.kode}: isi qty hasil produksi.`;
+    if (v.a == null && !v.mati) return `${v.r.mesin.kode}: tambah lot & oiban hasil produksi.`;
     if (v.wajib && !v.r.m4) return `${v.r.mesin.kode}: pilih penyebab 4M.`;
     if (v.wajib && !v.r.penyebab.trim()) return `${v.r.mesin.kode}: tulis penyebab ${v.mati ? "MC mati" : "kurang dari plan"}.`;
     return null;
@@ -174,7 +173,6 @@ export default function InputHasil({ tanggal, mesin, plan, hasil, stok = [], ope
         const next = urut.find((j) => j > sel && !rows[j].ada) ?? urut.find((j) => !rows[j].ada && j !== sel);
         if (next != null) {
           setSel(next);
-          setTimeout(() => qtyRef.current?.focus(), 50);
         } else setBukaHp(false);
       }
     } catch (e) {
@@ -225,11 +223,6 @@ export default function InputHasil({ tanggal, mesin, plan, hasil, stok = [], ope
     // kembalikan ke snapshot terakhir yang tersimpan
     const [type, operator, mc, pcs, jam, ot, penyebab, m4, catatan, kirim] = JSON.parse(b) as string[];
     set(sel, { type, operator, mc: mc as McStatus, pcs, jam, ot, penyebab, m4, catatan, kirim, stok: asli.stok });
-  }
-
-  function isiSemuaPlan() {
-    setRows((rs) => rs.map((r) => (!r.ada && r.plan > 0 && r.pcs.trim() === "" && r.mc === "running" ? { ...r, pcs: n0(r.plan), jam: r.jam || jamStd(r.mesin) } : r)));
-    setFilter("belum");
   }
 
   const cur = view[sel];
@@ -308,9 +301,7 @@ export default function InputHasil({ tanggal, mesin, plan, hasil, stok = [], ope
                 ))}
               </div>
               <div className="mt-2 flex items-center justify-between gap-2 text-xs">
-                <button type="button" onClick={isiSemuaPlan} className="font-semibold text-emerald-700 hover:underline" title="Isi qty = plan dan jam = running time standar untuk MC yang belum diisi">
-                  Isi cepat semua = plan
-                </button>
+                <span />
                 {(tersembunyi > 0 || semuaMc) && (
                   <button type="button" onClick={() => setSemuaMc((s) => !s)} className="text-slate-500 hover:text-slate-800">
                     {semuaMc ? "Sembunyikan MC tanpa plan" : `+${tersembunyi} MC tanpa plan`}
@@ -432,23 +423,11 @@ export default function InputHasil({ tanggal, mesin, plan, hasil, stok = [], ope
               {/* 3. Hasil */}
               {r.mc === "running" && (
                 <Langkah no={3} judul="Hasil produksi (pcs)">
-                  <div className="flex flex-wrap items-end gap-3">
-                    <input
-                      ref={qtyRef}
-                      inputMode="numeric"
-                      className="w-full max-w-[260px] rounded-xl border-2 border-slate-200 bg-white px-4 py-3 text-right text-3xl font-semibold tabular-nums outline-none transition focus:border-brand-600 focus:ring-4 focus:ring-brand-100"
-                      placeholder="0"
-                      value={r.pcs}
-                      onChange={(e) => set(sel, { pcs: fmtDigits(e.target.value) })}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") simpan(true);
-                      }}
-                    />
-                    {r.plan > 0 && r.pcs !== n0(r.plan) && (
-                      <button type="button" onClick={() => set(sel, { pcs: n0(r.plan), jam: r.jam || jamStd(r.mesin) })} className="rounded-xl bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-700 ring-1 ring-emerald-200 transition hover:bg-emerald-100">
-                        = Plan {n0(r.plan)}
-                      </button>
-                    )}
+                  <div className="flex flex-wrap items-end gap-4">
+                    <div className="min-w-[220px] rounded-xl border-2 border-slate-200 bg-slate-50 px-4 py-3 text-right text-3xl font-semibold tabular-nums text-slate-900" aria-label="Hasil produksi">
+                      {r.pcs || "0"}
+                    </div>
+                    <p className="max-w-sm pb-1 text-sm text-slate-500">Hasil produksi = jumlah oiban di bawah. Tambah lot &amp; oiban, lalu klik Simpan.</p>
                   </div>
                   {r.plan > 0 && (
                     <div className="mt-3 max-w-lg">
@@ -456,12 +435,12 @@ export default function InputHasil({ tanggal, mesin, plan, hasil, stok = [], ope
                         <div className={`h-full rounded-full transition-all duration-300 ${warnaRasio}`} style={{ width: `${Math.min(100, (rasio ?? 0) * 100)}%` }} />
                       </div>
                       <div className="mt-1 flex justify-between text-xs text-slate-500">
-                        <span>{rasio == null ? "Ketik qty, atau klik = Plan" : rasio >= 1 ? `Capai plan (${pct(rasio)})` : `Kurang ${n0(r.plan - (cur.a ?? 0))} pcs (${pct(rasio)})`}</span>
+                        <span>{rasio == null ? "Belum ada oiban" : rasio >= 1 ? `Capai plan (${pct(rasio)})` : `Kurang ${n0(r.plan - (cur.a ?? 0))} pcs (${pct(rasio)})`}</span>
                         <span>plan {n0(r.plan)}</span>
                       </div>
                     </div>
                   )}
-                  <OibanPanel key={`${tanggal}|${r.mesin.id}`} tanggal={tanggal} mesinId={r.mesin.id} item={r.type} onTotal={(q) => q > 0 && set(sel, { pcs: n0(q) })} />
+                  <OibanPanel key={`${tanggal}|${r.mesin.id}`} tanggal={tanggal} mesinId={r.mesin.id} item={r.type} onTotal={(q, awal) => (q > 0 ? set(sel, { pcs: n0(q) }) : !awal && set(sel, { pcs: "" }))} />
                 </Langkah>
               )}
 

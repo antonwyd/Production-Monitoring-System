@@ -9,7 +9,7 @@ type Oiban = OibanBaris & { id: number; kirim_tanggal: string | null };
  * Lot & oiban hasil satu MC. Setiap oiban langsung masuk stok Press.
  * Total qty oiban dikirim ke form lewat onTotal supaya hasil MC = jumlah oiban.
  */
-export default function OibanPanel({ tanggal, mesinId, item, onTotal }: { tanggal: string; mesinId: number; item: string; onTotal: (qty: number) => void }) {
+export default function OibanPanel({ tanggal, mesinId, item, onTotal }: { tanggal: string; mesinId: number; item: string; onTotal: (qty: number, awal: boolean) => void }) {
   const [list, setList] = useState<Oiban[] | null>(null);
   const [cara, setCara] = useState<"ketik" | "tempel">("ketik");
   const [f, setF] = useState({ item, lot: "", oiban: "", qty: "12.000" });
@@ -21,12 +21,16 @@ export default function OibanPanel({ tanggal, mesinId, item, onTotal }: { tangga
   const muat = useCallback(async () => {
     const r = await fetch(`/api/press/oiban?tanggal=${tanggal}&mesin_id=${mesinId}`);
     const j = await r.json().catch(() => ({}));
-    setList(r.ok ? (j.rows ?? []) : []);
+    const rows: Oiban[] = r.ok ? (j.rows ?? []) : [];
+    setList(rows);
+    return rows;
   }, [tanggal, mesinId]);
   useEffect(() => {
     setList(null);
     setPesan(null);
-    void muat();
+    // Data yang sudah punya oiban: hasil MC ikut jumlah oiban. Tanpa oiban (data lama) tidak diubah.
+    void muat().then((rows) => rows.length && onTotal(rows.reduce((a, o) => a + o.qty, 0), true));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [muat]);
   useEffect(() => setF((x) => ({ ...x, item: x.item || item })), [item]);
 
@@ -64,7 +68,7 @@ export default function OibanPanel({ tanggal, mesinId, item, onTotal }: { tangga
       setF((x) => ({ ...x, oiban: "" }));
       setTempel("");
       await muat();
-      onTotal(baru);
+      onTotal(baru, false);
     } catch (e) {
       setPesan({ ok: false, t: (e as Error).message });
     } finally {
@@ -80,7 +84,7 @@ export default function OibanPanel({ tanggal, mesinId, item, onTotal }: { tangga
       if (!r.ok) throw new Error(j.error ?? "Gagal menghapus.");
       const sisa = (list ?? []).filter((o) => !ids.includes(o.id)).reduce((a, o) => a + o.qty, 0);
       await muat();
-      onTotal(sisa);
+      onTotal(sisa, false);
       setPesan({ ok: true, t: `${ids.length} oiban dihapus dari stok.` });
     } catch (e) {
       setPesan({ ok: false, t: (e as Error).message });
