@@ -163,7 +163,10 @@ export default function OibanPanel({ tanggal, mesinId, item, onTotal }: { tangga
             <span className="text-lg leading-none">+</span>
             {calon.rows.length ? `Tambah ${calon.rows.length} oiban · ${n0(calonQty)} pcs` : "Tambah oiban"}
           </button>
-          <button type="button" onClick={() => (setTempelMode((t) => !t), setPesan(null))} className="text-sm font-medium text-slate-500 underline-offset-4 hover:text-slate-900 hover:underline">
+          <button type="button" onClick={() => (setTempelMode((t) => !t), setPesan(null))} className="inline-flex h-11 items-center gap-2 rounded-xl bg-white px-4 text-sm font-semibold text-slate-700 ring-1 ring-slate-200 transition hover:bg-slate-50">
+            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              {tempelMode ? <path d="M4 7h16M4 12h10M4 17h7" /> : <path d="M9 4h6v3H9zM7 5H5v15h14V5h-2" />}
+            </svg>
             {tempelMode ? "Ketik rentang oiban" : "Tempel dari sistem"}
           </button>
           {calon.err && <span className="text-sm font-medium text-amber-700">⚠ {calon.err}</span>}

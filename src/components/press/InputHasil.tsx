@@ -320,20 +320,26 @@ export default function InputHasil({ tanggal, mesin, plan, hasil, stok = [], ope
                 const rr = v.a != null && v.r.plan > 0 ? v.a / v.r.plan : null;
                 return (
                   <li key={v.r.mesin.id}>
-                    <button type="button" onClick={() => pilih(v.i)} className={`group flex w-full items-center gap-3 px-3 py-2.5 text-left transition ${aktif ? "bg-brand-50/70" : "hover:bg-slate-50"}`}>
-                      <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl text-xs font-bold ${aktif ? "bg-brand-600 text-white" : v.k === "mati" ? "bg-rose-100 text-rose-700" : v.k === "tersimpan" ? "bg-emerald-100 text-emerald-700" : v.k === "berubah" ? "bg-amber-100 text-amber-800" : "bg-slate-100 text-slate-600"}`}>
+                    <button type="button" onClick={() => pilih(v.i)} className={`group flex w-full items-center gap-3 border-l-[3px] px-3 py-2.5 text-left transition ${aktif ? "border-brand-600 bg-brand-50/70" : "border-transparent hover:bg-slate-50"}`}>
+                      <span className={`grid h-8 w-9 shrink-0 place-items-center rounded-lg text-xs font-bold tabular-nums ${aktif ? "bg-brand-600 text-white" : v.k === "mati" ? "bg-rose-100 text-rose-700" : v.k === "tersimpan" ? "bg-emerald-100 text-emerald-700" : v.k === "berubah" ? "bg-amber-100 text-amber-800" : "bg-slate-100 text-slate-600"}`}>
                         {v.r.mesin.kode.replace(/^MC/i, "")}
                       </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="flex items-center gap-2">
+                      <span className="min-w-0 flex-1 leading-tight">
+                        <span className="flex items-baseline gap-1.5">
                           <b className="text-sm text-slate-900">{v.r.mesin.kode}</b>
                           <span className="truncate text-xs text-slate-500">{v.r.type || "-"}</span>
                         </span>
-                        <span className="mt-1 flex items-center gap-2">
-                          <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100">
-                            <span className={`block h-full rounded-full ${rr == null ? "" : rr >= 1 ? "bg-emerald-500" : rr >= 0.9 ? "bg-amber-500" : "bg-rose-500"}`} style={{ width: `${Math.min(100, (rr ?? 0) * 100)}%` }} />
-                          </span>
-                          <span className="w-[110px] text-right text-[11px] tabular-nums text-slate-500">{v.a != null ? <><b className="text-slate-800">{n0(v.a)}</b>{v.r.plan ? ` / ${n0(v.r.plan)}` : ""}</> : v.r.plan ? `plan ${n0(v.r.plan)}` : "tanpa plan"}</span>
+                        <span className="mt-0.5 block text-xs tabular-nums text-slate-500">
+                          {v.a != null ? (
+                            <>
+                              <b className={rr == null ? "text-slate-800" : rr >= 1 ? "text-emerald-700" : rr >= 0.9 ? "text-amber-700" : "text-rose-700"}>{n0(v.a)}</b>
+                              {v.r.plan ? ` / plan ${n0(v.r.plan)}` : ""}
+                            </>
+                          ) : v.r.plan ? (
+                            `plan ${n0(v.r.plan)}`
+                          ) : (
+                            "tanpa plan"
+                          )}
                         </span>
                       </span>
                       <Chip k={v.k} />
@@ -363,12 +369,18 @@ export default function InputHasil({ tanggal, mesin, plan, hasil, stok = [], ope
               </button>
               <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                 <div>
-                  <div className="text-xs font-medium uppercase tracking-wider text-white/60">{r.mesin.jenis ?? "Mesin Press"}</div>
-                  <div className="text-3xl font-bold tracking-tight">{r.mesin.kode}</div>
+                  <div className="text-xs font-semibold uppercase tracking-wider text-white/60">Line {r.mesin.jenis ?? "Press"}</div>
+                  <div className="flex items-baseline gap-2">
+                    <span className="text-3xl font-bold tracking-tight">{r.mesin.kode}</span>
+                    <span className="text-base font-medium text-white/70">{r.type || r.mesin.type_utama || ""}</span>
+                  </div>
                 </div>
                 <div className="ml-auto text-right">
                   <div className="text-xs text-white/60">Plan hari ini</div>
-                  <div className="text-2xl font-semibold tabular-nums">{r.plan ? n0(r.plan) : "-"}</div>
+                  <div className="text-2xl font-semibold tabular-nums">
+                    {r.plan ? n0(r.plan) : "-"}
+                    {r.plan ? <span className="ml-1 text-sm font-medium text-white/60">pcs</span> : null}
+                  </div>
                 </div>
               </div>
               <div className="mt-3 text-xs text-white/70">
@@ -428,7 +440,7 @@ export default function InputHasil({ tanggal, mesin, plan, hasil, stok = [], ope
               {/* 3. Output produksi */}
               {r.mc === "running" && (
                 <Langkah no={no("out")} judul="Hasil produksi">
-                  <div className="flex flex-wrap items-end gap-x-8 gap-y-3">
+                  <div className="flex flex-wrap items-end gap-x-8 gap-y-3 rounded-2xl bg-slate-50 p-5 ring-1 ring-slate-200/70">
                     <div>
                       <div className="text-5xl font-bold tracking-tight tabular-nums text-slate-900 sm:text-6xl" aria-live="polite">
                         {cur.a != null ? n0(cur.a) : "0"}
@@ -516,7 +528,7 @@ export default function InputHasil({ tanggal, mesin, plan, hasil, stok = [], ope
             </div>
 
             {/* Aksi */}
-            <div className="sticky bottom-16 z-10 flex flex-wrap items-center gap-2 border-t border-slate-200 bg-white/95 px-5 py-3 backdrop-blur lg:bottom-0">
+            <div className="sticky bottom-16 z-10 flex flex-wrap items-center gap-2 border-t border-slate-200 bg-slate-50/95 px-5 py-3 backdrop-blur lg:bottom-0">
               {r.ada &&
                 (yakinHapus ? (
                   <span className="flex items-center gap-2 text-sm">
