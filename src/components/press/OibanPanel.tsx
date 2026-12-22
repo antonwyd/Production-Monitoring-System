@@ -4,19 +4,23 @@ import { parseTempel, rentangOiban, teksRentang, type OibanBaris } from "@/lib/p
 import { fmtDigits, n0, parseId } from "./ui";
 
 type Oiban = OibanBaris & { id: number; kirim_tanggal: string | null };
+export type OibanInfo = { qty: number; n: number; lot: number };
+type Pesan = { tone: "ok" | "hapus" | "err"; t: string };
 
 /**
  * Lot & oiban hasil satu MC. Setiap oiban langsung masuk stok Press.
- * Total qty oiban dikirim ke form lewat onTotal supaya hasil MC = jumlah oiban.
+ * Jumlah oiban dikirim ke form lewat onTotal: hasil MC = jumlah qty semua oiban.
  */
-export default function OibanPanel({ tanggal, mesinId, item, onTotal }: { tanggal: string; mesinId: number; item: string; onTotal: (qty: number, awal: boolean) => void }) {
+export default function OibanPanel({ tanggal, mesinId, item, onTotal }: { tanggal: string; mesinId: number; item: string; onTotal: (info: OibanInfo, awal: boolean) => void }) {
   const [list, setList] = useState<Oiban[] | null>(null);
-  const [cara, setCara] = useState<"ketik" | "tempel">("ketik");
-  const [f, setF] = useState({ item, lot: "", oiban: "", qty: "12.000" });
+  const [tempelMode, setTempelMode] = useState(false);
+  const [f, setF] = useState({ item, lot: "", dari: "", sampai: "", qty: "12.000" });
   const [tempel, setTempel] = useState("");
   const [busy, setBusy] = useState(false);
-  const [pesan, setPesan] = useState<{ ok: boolean; t: string } | null>(null);
+  const [pesan, setPesan] = useState<Pesan | null>(null);
   const [yakin, setYakin] = useState<string | null>(null);
+
+  const info = (rows: Oiban[]): OibanInfo => ({ qty: rows.reduce((a, o) => a + o.qty, 0), n: rows.length, lot: new Set(rows.map((o) => `${o.item}|${o.lot}`)).size });
 
   const muat = useCallback(async () => {
     const r = await fetch(`/api/press/oiban?tanggal=${tanggal}&mesin_id=${mesinId}`);
@@ -25,175 +29,234 @@ export default function OibanPanel({ tanggal, mesinId, item, onTotal }: { tangga
     setList(rows);
     return rows;
   }, [tanggal, mesinId]);
+
+  // Isian pintar: item = type MC, lot = lot terakhir, oiban mulai = oiban terakhir + 1, qty = qty oiban terakhir.
+  const isiPintar = useCallback(
+    (rows: Oiban[]) => {
+      const last = rows.at(-1);
+      setF((x) => ({ item: x.item || last?.item || item, lot: last?.lot ?? x.lot, dari: last ? String(Math.max(...rows.filter((o) => o.lot === last.lot).map((o) => o.oiban)) + 1) : "", sampai: "", qty: last ? n0(last.qty) : x.qty }));
+    },
+    [item],
+  );
+
   useEffect(() => {
     setList(null);
     setPesan(null);
-    // Data yang sudah punya oiban: hasil MC ikut jumlah oiban. Tanpa oiban (data lama) tidak diubah.
-    void muat().then((rows) => rows.length && onTotal(rows.reduce((a, o) => a + o.qty, 0), true));
+    void muat().then((rows) => {
+      isiPintar(rows);
+      // Data yang sudah punya oiban: hasil MC ikut jumlah oiban. Tanpa oiban (data lama) tidak diubah.
+      if (rows.length) onTotal(info(rows), true);
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [muat]);
   useEffect(() => setF((x) => ({ ...x, item: x.item || item })), [item]);
+  useEffect(() => {
+    if (!pesan || pesan.tone === "err") return;
+    const t = setTimeout(() => setPesan(null), 5000);
+    return () => clearTimeout(t);
+  }, [pesan]);
 
-  const total = (list ?? []).reduce((a, o) => a + o.qty, 0);
+  const ada = useMemo(() => new Set((list ?? []).map((o) => `${o.item}|${o.lot}|${o.oiban}`)), [list]);
 
-  // Pratinjau input sebelum disimpan.
+  // Pratinjau + validasi langsung sebelum disimpan.
   const calon = useMemo((): { rows: OibanBaris[]; err: string | null } => {
     try {
-      if (cara === "tempel") {
+      let rows: OibanBaris[] = [];
+      if (tempelMode) {
         if (!tempel.trim()) return { rows: [], err: null };
         const p = parseTempel(tempel);
-        return { rows: p.rows, err: p.salah.length ? `${p.salah.length} baris tidak terbaca: ${p.salah[0]}` : null };
+        if (p.salah.length && !p.rows.length) return { rows: [], err: `Tidak ada baris yang terbaca. ${p.salah[0]}` };
+        rows = p.rows;
+        if (p.salah.length) return { rows, err: `${p.salah.length} baris dilewati (tidak lengkap).` };
+      } else {
+        if (!f.dari.trim()) return { rows: [], err: null };
+        if (!f.item.trim()) return { rows: [], err: "Isi item." };
+        if (!f.lot.trim()) return { rows: [], err: "Isi nomor lot." };
+        const qty = parseId(f.qty) ?? 0;
+        if (qty <= 0) return { rows: [], err: "Isi qty per oiban." };
+        const teks = f.sampai.trim() ? `${f.dari.trim()}-${f.sampai.trim()}` : f.dari.trim();
+        rows = rentangOiban(teks).map((o) => ({ item: f.item.trim(), item_id: null, lot: f.lot.trim(), oiban: o, qty }));
       }
-      if (!f.oiban.trim()) return { rows: [], err: null };
-      const qty = parseId(f.qty) ?? 0;
-      if (!f.item.trim() || !f.lot.trim()) return { rows: [], err: "Isi item dan lot." };
-      if (qty <= 0) return { rows: [], err: "Isi qty per oiban." };
-      return { rows: rentangOiban(f.oiban).map((o) => ({ item: f.item.trim(), item_id: null, lot: f.lot.trim(), oiban: o, qty })), err: null };
+      const dobel = rows.filter((r) => ada.has(`${r.item}|${r.lot}|${r.oiban}`));
+      if (dobel.length) return { rows: [], err: `Oiban ${teksRentang(dobel.map((d) => d.oiban))} sudah ada di MC ini.` };
+      return { rows, err: null };
     } catch (e) {
       return { rows: [], err: (e as Error).message };
     }
-  }, [cara, tempel, f]);
+  }, [tempelMode, tempel, f, ada]);
   const calonQty = calon.rows.reduce((a, r) => a + r.qty, 0);
 
   async function tambah() {
-    if (!calon.rows.length) return;
+    if (!calon.rows.length || busy) return;
     setBusy(true);
     setPesan(null);
     try {
       const r = await fetch("/api/press/oiban", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tanggal, mesin_id: mesinId, rows: calon.rows }) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error ?? "Gagal menyimpan oiban.");
-      const baru = total + calonQty;
-      setPesan({ ok: true, t: `${calon.rows.length} oiban (${n0(calonQty)} pcs) masuk stok Press.` });
-      setF((x) => ({ ...x, oiban: "" }));
+      setPesan({ tone: "ok", t: `${calon.rows.length} oiban · ${n0(calonQty)} pcs masuk stok Press.` });
       setTempel("");
-      await muat();
-      onTotal(baru, false);
+      const rows = await muat();
+      isiPintar(rows);
+      onTotal(info(rows), false);
     } catch (e) {
-      setPesan({ ok: false, t: (e as Error).message });
+      setPesan({ tone: "err", t: (e as Error).message });
     } finally {
       setBusy(false);
     }
   }
 
-  async function hapus(ids: number[]) {
+  async function hapus(target: Oiban[]) {
     setBusy(true);
+    setYakin(null);
     try {
-      const r = await fetch("/api/press/oiban", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids }) });
+      const r = await fetch("/api/press/oiban", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids: target.map((o) => o.id) }) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error ?? "Gagal menghapus.");
-      const sisa = (list ?? []).filter((o) => !ids.includes(o.id)).reduce((a, o) => a + o.qty, 0);
-      await muat();
-      onTotal(sisa, false);
-      setPesan({ ok: true, t: `${ids.length} oiban dihapus dari stok.` });
+      const rows = await muat();
+      onTotal(info(rows), false);
+      setPesan({ tone: "hapus", t: `Dihapus dari stok Press: ${target[0].item} lot ${target[0].lot}, oiban ${teksRentang(target.map((o) => o.oiban))} (${n0(target.reduce((a, o) => a + o.qty, 0))} pcs).` });
     } catch (e) {
-      setPesan({ ok: false, t: (e as Error).message });
+      setPesan({ tone: "err", t: (e as Error).message });
     } finally {
       setBusy(false);
     }
   }
 
-  // Kelompok item + lot yang sudah tersimpan.
   const grup = useMemo(() => {
     const m = new Map<string, Oiban[]>();
     for (const o of list ?? []) m.set(`${o.item}|${o.lot}`, [...(m.get(`${o.item}|${o.lot}`) ?? []), o]);
     return [...m.values()];
   }, [list]);
+  const tot = info(list ?? []);
 
   return (
-    <div className="mt-4 rounded-2xl border border-slate-200 bg-slate-50/60 p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <div className="text-sm font-semibold text-slate-900">Lot & oiban (masuk stok Press)</div>
-          <div className="text-xs text-slate-500">Setiap oiban jadi 1 baris stok. Hasil MC otomatis = jumlah oiban.</div>
-        </div>
-        <div className="flex rounded-lg bg-white p-0.5 text-xs font-semibold ring-1 ring-slate-200">
-          {(["ketik", "tempel"] as const).map((c) => (
-            <button key={c} type="button" onClick={() => setCara(c)} className={`rounded-md px-3 py-1.5 ${cara === c ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100"}`}>
-              {c === "ketik" ? "Ketik rentang" : "Tempel dari sistem"}
-            </button>
-          ))}
+    <div>
+      {/* Tambah oiban */}
+      <div className="rounded-2xl bg-slate-50 p-4 ring-1 ring-slate-200/70">
+        {!tempelMode ? (
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-[1.1fr_1.3fr_0.8fr_0.8fr_1fr]">
+            <Isian label="Item">
+              <input className="input" placeholder="629-J D1" value={f.item} onChange={(e) => setF({ ...f, item: e.target.value })} />
+            </Isian>
+            <Isian label="Nomor lot">
+              <input className="input tabular-nums" inputMode="numeric" placeholder="312609043" value={f.lot} onChange={(e) => setF({ ...f, lot: e.target.value.trim() })} />
+            </Isian>
+            <Isian label="Oiban dari">
+              <input className="input text-center tabular-nums" inputMode="numeric" placeholder="325" value={f.dari} onChange={(e) => setF({ ...f, dari: e.target.value.replace(/[^\d]/g, "") })} onKeyDown={(e) => e.key === "Enter" && tambah()} />
+            </Isian>
+            <Isian label="sampai">
+              <input className="input text-center tabular-nums" inputMode="numeric" placeholder={f.dari || "333"} value={f.sampai} onChange={(e) => setF({ ...f, sampai: e.target.value.replace(/[^\d]/g, "") })} onKeyDown={(e) => e.key === "Enter" && tambah()} />
+            </Isian>
+            <Isian label="Qty / oiban">
+              <input className="input text-right tabular-nums" inputMode="numeric" value={f.qty} onChange={(e) => setF({ ...f, qty: fmtDigits(e.target.value) })} />
+            </Isian>
+          </div>
+        ) : (
+          <Isian label="Tempel baris dari sistem (ITEMID · ITEM NAME · QTY · UNIT · LOTNUMBER · OIBAN)">
+            <textarea className="input h-28 font-mono text-xs" placeholder={"SPCC-629-J*KD1\t629-J D1\t12000\tPCS\t312609043\t325\nSPCC-629-J*KD1\t629-J D1\t12000\tPCS\t312609043\t326"} value={tempel} onChange={(e) => setTempel(e.target.value)} />
+          </Isian>
+        )}
+
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          <button type="button" disabled={busy || !calon.rows.length} onClick={tambah} className="inline-flex h-11 items-center gap-2 rounded-xl bg-slate-900 px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:bg-slate-300">
+            <span className="text-lg leading-none">+</span>
+            {calon.rows.length ? `Tambah ${calon.rows.length} oiban · ${n0(calonQty)} pcs` : "Tambah oiban"}
+          </button>
+          <button type="button" onClick={() => (setTempelMode((t) => !t), setPesan(null))} className="text-sm font-medium text-slate-500 underline-offset-4 hover:text-slate-900 hover:underline">
+            {tempelMode ? "Ketik rentang oiban" : "Tempel dari sistem"}
+          </button>
+          {calon.err && <span className="text-sm font-medium text-amber-700">⚠ {calon.err}</span>}
         </div>
       </div>
 
-      {cara === "ketik" ? (
-        <div className="mt-3 grid gap-2 sm:grid-cols-[1.2fr_1.2fr_1.4fr_1fr]">
-          <label className="text-xs font-medium text-slate-500">
-            Item
-            <input className="input mt-1" placeholder="629-J D1" value={f.item} onChange={(e) => setF({ ...f, item: e.target.value })} />
-          </label>
-          <label className="text-xs font-medium text-slate-500">
-            Lot
-            <input className="input mt-1" inputMode="numeric" placeholder="312609043" value={f.lot} onChange={(e) => setF({ ...f, lot: e.target.value.trim() })} />
-          </label>
-          <label className="text-xs font-medium text-slate-500">
-            Oiban
-            <input className="input mt-1" placeholder="325-333" value={f.oiban} onChange={(e) => setF({ ...f, oiban: e.target.value })} onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), tambah())} />
-          </label>
-          <label className="text-xs font-medium text-slate-500">
-            Qty / oiban
-            <input className="input mt-1 text-right tabular-nums" inputMode="numeric" value={f.qty} onChange={(e) => setF({ ...f, qty: fmtDigits(e.target.value) })} />
-          </label>
+      {pesan && (
+        <div role="status" className={`mt-3 flex items-start gap-2 rounded-xl px-4 py-3 text-sm font-medium ${pesan.tone === "ok" ? "bg-emerald-50 text-emerald-800" : pesan.tone === "hapus" ? "bg-amber-50 text-amber-900" : "bg-rose-50 text-rose-800"}`}>
+          <span aria-hidden>{pesan.tone === "ok" ? "✓" : pesan.tone === "hapus" ? "🗑" : "!"}</span>
+          <span className="flex-1">{pesan.t}</span>
+          <button type="button" onClick={() => setPesan(null)} className="opacity-60 hover:opacity-100" aria-label="Tutup">
+            ✕
+          </button>
         </div>
-      ) : (
-        <textarea
-          className="input mt-3 h-28 font-mono text-xs"
-          placeholder={"Copy baris dari sistem (ITEMID, ITEM NAME, QTY, UNIT, LOTNUMBER, OIBAN) lalu tempel di sini.\nSPCC-629-J*KD1\t629-J D1\t12000\tPCS\t312609043\t325"}
-          value={tempel}
-          onChange={(e) => setTempel(e.target.value)}
-        />
       )}
 
-      <div className="mt-3 flex flex-wrap items-center gap-3">
-        <button type="button" disabled={busy || !calon.rows.length} onClick={tambah} className="btn-primary h-10 px-4 text-sm disabled:opacity-50">
-          {calon.rows.length ? `Tambah ${calon.rows.length} oiban · ${n0(calonQty)} pcs` : "Tambah ke stok"}
-        </button>
-        {calon.rows.length > 0 && cara === "tempel" && <span className="text-xs text-slate-500">{[...new Set(calon.rows.map((r) => `${r.item} lot ${r.lot}`))].join(" · ")}</span>}
-        {calon.err && <span className="text-xs font-medium text-amber-700">{calon.err}</span>}
-        {pesan && <span className={`text-xs font-medium ${pesan.ok ? "text-emerald-700" : "text-red-700"}`}>{pesan.t}</span>}
-      </div>
-
-      <div className="mt-4 border-t border-slate-200 pt-3">
+      {/* Daftar oiban */}
+      <div className="mt-4">
         {list == null ? (
-          <div className="text-xs text-slate-400">Memuat oiban…</div>
+          <div className="h-16 animate-pulse rounded-xl bg-slate-100" />
         ) : !list.length ? (
-          <div className="text-xs text-slate-500">Belum ada oiban untuk MC ini hari ini.</div>
+          <div className="rounded-xl border border-dashed border-slate-300 px-4 py-6 text-center text-sm text-slate-500">Belum ada oiban. Isi lot dan nomor oiban di atas, lalu klik Tambah.</div>
         ) : (
-          <div className="space-y-2">
-            {grup.map((g) => {
-              const sisa = g.filter((o) => !o.kirim_tanggal);
-              return (
-                <div key={`${g[0].item}|${g[0].lot}`} className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl bg-white px-3 py-2 text-sm ring-1 ring-slate-200">
-                  <span className="font-semibold text-slate-900">{g[0].item}</span>
-                  <span className="text-slate-500">lot {g[0].lot}</span>
-                  <span className="tabular-nums text-slate-700">oiban {teksRentang(g.map((o) => o.oiban))}</span>
-                  <span className="tabular-nums text-slate-500">
-                    {g.length} × · {n0(g.reduce((a, o) => a + o.qty, 0))} pcs
-                  </span>
-                  {g.length > sisa.length && <span className="rounded-full bg-violet-50 px-2 py-0.5 text-xs font-medium text-violet-700">{g.length - sisa.length} sudah dikirim</span>}
-                  {sisa.length > 0 &&
-                    (yakin === `${g[0].item}|${g[0].lot}` ? (
-                      <span className="ml-auto flex items-center gap-2 text-xs">
-                        <span className="text-slate-600">Hapus {sisa.length} oiban dari stok?</span>
-                        <button type="button" disabled={busy} onClick={() => (setYakin(null), hapus(sisa.map((o) => o.id)))} className="rounded-md bg-red-600 px-2 py-1 font-semibold text-white hover:bg-red-700">
-                          Ya, hapus
-                        </button>
-                        <button type="button" onClick={() => setYakin(null)} className="font-semibold text-slate-500 hover:underline">
-                          Batal
-                        </button>
-                      </span>
-                    ) : (
-                      <button type="button" disabled={busy} onClick={() => setYakin(`${g[0].item}|${g[0].lot}`)} className="ml-auto text-xs font-semibold text-red-600 hover:underline">
-                        Hapus
-                      </button>
-                    ))}
-                </div>
-              );
-            })}
-            <div className="text-right text-sm font-semibold tabular-nums text-slate-900">Total oiban: {n0(total)} pcs</div>
+          <div className="overflow-hidden rounded-xl ring-1 ring-slate-200">
+            <div className="hidden grid-cols-[minmax(0,1.1fr)_minmax(0,2fr)_auto] gap-4 bg-slate-50 px-4 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-500 sm:grid">
+              <span>Item · lot</span>
+              <span>Oiban</span>
+              <span className="text-right">Qty</span>
+            </div>
+            <ul className="divide-y divide-slate-100">
+              {grup.map((g) => {
+                const key = `${g[0].item}|${g[0].lot}`;
+                const sisa = g.filter((o) => !o.kirim_tanggal);
+                const terkirim = g.length - sisa.length;
+                return (
+                  <li key={key} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-2 px-4 py-3 sm:grid-cols-[minmax(0,1.1fr)_minmax(0,2fr)_auto]">
+                    <div className="min-w-0">
+                      <div className="font-semibold text-slate-900">{g[0].item}</div>
+                      <div className="text-xs tabular-nums text-slate-500">lot {g[0].lot}</div>
+                    </div>
+                    <div className="col-span-2 row-start-2 min-w-0 sm:col-span-1 sm:row-start-auto">
+                      <div className="flex flex-wrap gap-1">
+                        {g.map((o) => (
+                          <span key={o.id} title={`${n0(o.qty)} pcs${o.kirim_tanggal ? ` · dikirim ${o.kirim_tanggal}` : ""}`} className={`rounded-md px-1.5 py-0.5 text-xs font-semibold tabular-nums ${o.kirim_tanggal ? "bg-violet-50 text-violet-700" : "bg-slate-100 text-slate-700"}`}>
+                            {o.oiban}
+                          </span>
+                        ))}
+                      </div>
+                      <div className="mt-1 text-xs text-slate-500">
+                        {g.length} oiban · {teksRentang(g.map((o) => o.oiban))}
+                        {terkirim > 0 && <span className="text-violet-700"> · {terkirim} sudah dikirim ke Barrel</span>}
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <div className="font-semibold tabular-nums text-slate-900">{n0(g.reduce((a, o) => a + o.qty, 0))}</div>
+                      {sisa.length > 0 &&
+                        (yakin === key ? (
+                          <span className="mt-1 flex items-center justify-end gap-2 text-xs">
+                            <button type="button" disabled={busy} onClick={() => hapus(sisa)} className="rounded-lg bg-rose-600 px-2.5 py-1.5 font-semibold text-white hover:bg-rose-700">
+                              Hapus {sisa.length} oiban
+                            </button>
+                            <button type="button" onClick={() => setYakin(null)} className="font-medium text-slate-500 hover:text-slate-800">
+                              Batal
+                            </button>
+                          </span>
+                        ) : (
+                          <button type="button" disabled={busy} onClick={() => setYakin(key)} className="mt-1 rounded-lg px-2 py-1 text-xs font-semibold text-rose-600 hover:bg-rose-50">
+                            Hapus
+                          </button>
+                        ))}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+            <div className="flex items-center justify-between bg-slate-50 px-4 py-2.5">
+              <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                Total · <span className="normal-case tracking-normal">{tot.n} oiban · {tot.lot} lot</span>
+              </span>
+              <span className="font-bold tabular-nums text-slate-900">{n0(tot.qty)}</span>
+            </div>
           </div>
         )}
       </div>
     </div>
+  );
+}
+
+function Isian({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <label className="block min-w-0">
+      <span className="mb-1 block text-xs font-medium text-slate-500">{label}</span>
+      {children}
+    </label>
   );
 }

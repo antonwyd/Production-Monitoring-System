@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import { KATEGORI_4M, type Hasil, type McStatus, type Mesin, type PlanCell } from "@/lib/press/logic";
-import OibanPanel from "./OibanPanel";
+import OibanPanel, { type OibanInfo } from "./OibanPanel";
 import { n0, parseId, pct } from "./ui";
 
 type Row = {
@@ -81,6 +81,7 @@ export default function InputHasil({ tanggal, mesin, plan, hasil, stok = [], ope
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<{ ok: boolean; t: string } | null>(null);
   const [yakinHapus, setYakinHapus] = useState(false);
+  const [oiban, setOiban] = useState<Record<number, OibanInfo>>({});
 
   const set = (i: number, patch: Partial<Row>) => setRows((rs) => rs.map((r, j) => (j === i ? { ...r, ...patch } : r)));
 
@@ -227,6 +228,10 @@ export default function InputHasil({ tanggal, mesin, plan, hasil, stok = [], ope
 
   const cur = view[sel];
   const r = cur.r;
+  const oi = oiban[r.mesin.id];
+  // Nomor langkah berurutan sesuai langkah yang tampil.
+  const urutan = ["status", "op", ...(r.mc === "running" ? ["out", "oiban"] : []), "jam", ...(cur.wajib ? ["sebab"] : []), "catatan"];
+  const no = (k: string) => urutan.indexOf(k) + 1;
   const rasio = r.plan > 0 && cur.a != null ? cur.a / r.plan : null;
   const warnaRasio = rasio == null ? "bg-slate-300" : rasio >= 1 ? "bg-emerald-500" : rasio >= 0.9 ? "bg-amber-500" : "bg-rose-500";
 
@@ -382,7 +387,7 @@ export default function InputHasil({ tanggal, mesin, plan, hasil, stok = [], ope
 
             <div className="divide-y divide-slate-100">
               {/* 1. Status mesin */}
-              <Langkah no={1} judul="Status mesin">
+              <Langkah no={no("status")} judul="Status mesin">
                 <div className="grid grid-cols-2 gap-2 sm:max-w-md">
                   {(["running", "mati"] as const).map((k) => {
                     const on = r.mc === k;
@@ -402,7 +407,7 @@ export default function InputHasil({ tanggal, mesin, plan, hasil, stok = [], ope
               </Langkah>
 
               {/* 2. Operator & type */}
-              <Langkah no={2} judul="Operator dan type">
+              <Langkah no={no("op")} judul="Operator & type">
                 <div className="grid gap-3 sm:grid-cols-2">
                   <Field label="Operator">
                     <select className="input" value={r.operator} onChange={(e) => set(sel, { operator: e.target.value })}>
@@ -420,32 +425,63 @@ export default function InputHasil({ tanggal, mesin, plan, hasil, stok = [], ope
                 </div>
               </Langkah>
 
-              {/* 3. Hasil */}
+              {/* 3. Output produksi */}
               {r.mc === "running" && (
-                <Langkah no={3} judul="Hasil produksi (pcs)">
-                  <div className="flex flex-wrap items-end gap-4">
-                    <div className="min-w-[220px] rounded-xl border-2 border-slate-200 bg-slate-50 px-4 py-3 text-right text-3xl font-semibold tabular-nums text-slate-900" aria-label="Hasil produksi">
-                      {r.pcs || "0"}
+                <Langkah no={no("out")} judul="Hasil produksi">
+                  <div className="flex flex-wrap items-end gap-x-8 gap-y-3">
+                    <div>
+                      <div className="text-5xl font-bold tracking-tight tabular-nums text-slate-900 sm:text-6xl" aria-live="polite">
+                        {cur.a != null ? n0(cur.a) : "0"}
+                        <span className="ml-2 text-lg font-medium text-slate-400">pcs</span>
+                      </div>
+                      <div className="mt-1 text-sm text-slate-500">
+                        {oi && oi.n > 0 ? (
+                          <>
+                            dari <b className="text-slate-700">{oi.n} oiban</b> · {oi.lot} lot
+                          </>
+                        ) : r.ada && cur.a ? (
+                          "Data lama tanpa oiban. Tambah oiban untuk mengganti."
+                        ) : (
+                          "Dihitung otomatis dari oiban di langkah berikutnya."
+                        )}
+                      </div>
                     </div>
-                    <p className="max-w-sm pb-1 text-sm text-slate-500">Hasil produksi = jumlah oiban di bawah. Tambah lot &amp; oiban, lalu klik Simpan.</p>
+                    {r.plan > 0 && (
+                      <div className="min-w-[240px] flex-1">
+                        <div className="flex items-baseline justify-between text-sm">
+                          <span className={`font-semibold ${rasio == null ? "text-slate-400" : rasio >= 1 ? "text-emerald-700" : rasio >= 0.9 ? "text-amber-700" : "text-rose-700"}`}>
+                            {rasio == null ? "Belum ada hasil" : rasio >= 1 ? `Capai plan · ${pct(rasio)}` : `Kurang ${n0(r.plan - (cur.a ?? 0))} pcs · ${pct(rasio)}`}
+                          </span>
+                          <span className="tabular-nums text-slate-500">plan {n0(r.plan)}</span>
+                        </div>
+                        <div className="mt-2 h-3 overflow-hidden rounded-full bg-slate-100">
+                          <div className={`h-full rounded-full transition-all duration-500 ${warnaRasio}`} style={{ width: `${Math.min(100, (rasio ?? 0) * 100)}%` }} />
+                        </div>
+                      </div>
+                    )}
                   </div>
-                  {r.plan > 0 && (
-                    <div className="mt-3 max-w-lg">
-                      <div className="h-2 overflow-hidden rounded-full bg-slate-100">
-                        <div className={`h-full rounded-full transition-all duration-300 ${warnaRasio}`} style={{ width: `${Math.min(100, (rasio ?? 0) * 100)}%` }} />
-                      </div>
-                      <div className="mt-1 flex justify-between text-xs text-slate-500">
-                        <span>{rasio == null ? "Belum ada oiban" : rasio >= 1 ? `Capai plan (${pct(rasio)})` : `Kurang ${n0(r.plan - (cur.a ?? 0))} pcs (${pct(rasio)})`}</span>
-                        <span>plan {n0(r.plan)}</span>
-                      </div>
-                    </div>
-                  )}
-                  <OibanPanel key={`${tanggal}|${r.mesin.id}`} tanggal={tanggal} mesinId={r.mesin.id} item={r.type} onTotal={(q, awal) => (q > 0 ? set(sel, { pcs: n0(q) }) : !awal && set(sel, { pcs: "" }))} />
                 </Langkah>
               )}
 
-              {/* 4. Jam kerja */}
-              <Langkah no={r.mc === "running" ? 4 : 3} judul="Jam kerja mesin">
+              {/* 4. Lot & oiban */}
+              {r.mc === "running" && (
+                <Langkah no={no("oiban")} judul="Lot & oiban" sub="Setiap oiban langsung masuk stok Press.">
+                  <OibanPanel
+                    key={`${tanggal}|${r.mesin.id}`}
+                    tanggal={tanggal}
+                    mesinId={r.mesin.id}
+                    item={r.type}
+                    onTotal={(x, awal) => {
+                      setOiban((m) => ({ ...m, [r.mesin.id]: x }));
+                      if (x.qty > 0) set(sel, { pcs: n0(x.qty) });
+                      else if (!awal) set(sel, { pcs: "" });
+                    }}
+                  />
+                </Langkah>
+              )}
+
+              {/* 5. Jam kerja & OT */}
+              <Langkah no={no("jam")} judul="Jam kerja & overtime">
                 <div className="grid gap-4 sm:grid-cols-2">
                   {r.mc === "running" && (
                     <Field label="Jam normal">
@@ -458,9 +494,9 @@ export default function InputHasil({ tanggal, mesin, plan, hasil, stok = [], ope
                 </div>
               </Langkah>
 
-              {/* 6. Penyebab */}
+              {/* Penyebab (wajib bila mati / kurang dari plan) */}
               {cur.wajib && (
-                <Langkah no={r.mc === "running" ? 5 : 4} judul={cur.mati ? "Kenapa mesin mati?" : "Kenapa kurang dari plan?"} wajib>
+                <Langkah no={no("sebab")} judul={cur.mati ? "Kenapa mesin mati?" : "Kenapa kurang dari plan?"} wajib>
                   <div className="flex flex-wrap gap-2">
                     {KATEGORI_4M.map((m) => (
                       <button key={m} type="button" onClick={() => set(sel, { m4: m })} className={`rounded-full px-3.5 py-1.5 text-sm font-semibold transition ${r.m4 === m ? "bg-brand-600 text-white shadow-sm" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}>
@@ -468,16 +504,15 @@ export default function InputHasil({ tanggal, mesin, plan, hasil, stok = [], ope
                       </button>
                     ))}
                   </div>
-                  <textarea rows={2} className="input mt-3" placeholder={cur.mati ? "mis. Dies retak, tunggu perbaikan tool room" : "mis. Ganti dies 2 jam, material telat"} value={r.penyebab} onChange={(e) => set(sel, { penyebab: e.target.value })} />
+                  <textarea rows={2} className={`input mt-3 ${!r.penyebab.trim() ? "ring-1 ring-rose-200" : ""}`} placeholder={cur.mati ? "mis. Dies retak, tunggu perbaikan tool room" : "mis. Ganti dies 2 jam, material telat"} value={r.penyebab} onChange={(e) => set(sel, { penyebab: e.target.value })} />
+                  {!r.penyebab.trim() && <p className="mt-1 text-xs font-medium text-rose-600">Penyebab wajib diisi sebelum simpan.</p>}
                 </Langkah>
               )}
 
-              <div className="px-5 py-3">
-                <details open={!!r.catatan}>
-                  <summary className="cursor-pointer text-sm font-medium text-slate-500 hover:text-slate-800">Catatan tambahan (opsional)</summary>
-                  <textarea rows={2} className="input mt-2" value={r.catatan} onChange={(e) => set(sel, { catatan: e.target.value })} />
-                </details>
-              </div>
+              {/* 6. Catatan */}
+              <Langkah no={no("catatan")} judul="Catatan tambahan" sub="Opsional">
+                <textarea rows={2} className="input" placeholder="mis. Ganti dies jam 10, material lot baru" value={r.catatan} onChange={(e) => set(sel, { catatan: e.target.value })} />
+              </Langkah>
             </div>
 
             {/* Aksi */}
@@ -538,13 +573,14 @@ function Chip({ k }: { k: Kondisi }) {
   return <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${m[k][1]}`}>{m[k][0]}</span>;
 }
 
-function Langkah({ no, judul, wajib, children }: { no: number; judul: string; wajib?: boolean; children: React.ReactNode }) {
+function Langkah({ no, judul, sub, wajib, children }: { no: number; judul: string; sub?: string; wajib?: boolean; children: React.ReactNode }) {
   return (
-    <div className="px-5 py-4">
+    <div className="px-5 py-5 sm:px-6">
       <div className="mb-3 flex items-center gap-2.5">
         <span className={`grid h-6 w-6 place-items-center rounded-full text-xs font-bold ${wajib ? "bg-rose-600 text-white" : "bg-slate-900 text-white"}`}>{no}</span>
-        <h3 className="text-sm font-semibold text-slate-800">{judul}</h3>
-        {wajib && <span className="text-xs font-semibold text-rose-600">wajib</span>}
+        <h3 className="text-[15px] font-semibold text-slate-900">{judul}</h3>
+        {wajib && <span className="rounded-full bg-rose-50 px-2 py-0.5 text-xs font-semibold text-rose-600">wajib</span>}
+        {sub && <span className="hidden text-xs text-slate-400 sm:inline">{sub}</span>}
       </div>
       {children}
     </div>
