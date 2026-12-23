@@ -7,6 +7,7 @@ import { supaReady } from "@/lib/db/supa";
 import { dashboard as barelDashboard } from "@/lib/barel/data";
 import { masalahHari, tidakStatus } from "@/lib/barel/logic";
 import { dashboard as pressDashboard, daftarUpload } from "@/lib/press/data";
+import { dashboard as moldingDashboard } from "@/lib/molding/data";
 import { settingBulan } from "@/lib/barel/data";
 import { bolehEditPlan } from "@/lib/ppic";
 import { buildToday } from "@/lib/views";
@@ -66,6 +67,20 @@ async function infoPress(sd: string): Promise<Info> {
   const loss = d.rows.filter((r) => r.status === "loss").length;
   const alerts: Alert[] = [];
   if (tanpa) alerts.push({ tone: "warn", sec: "Press", text: `${tanpa} hari loss belum ada penyebab`, href: "/press" });
+  return { stats: [{ label: "Achv bulan ini", value: pct(act / plan), tone: achTone(act / plan) }, { label: "MC loss", value: `${loss} MC`, tone: loss ? "warn" : undefined }], alerts };
+}
+
+async function infoMolding(sd: string): Promise<Info> {
+  let d = await moldingDashboard(sd.slice(0, 7), sd);
+  const terakhir = d.hasil.map((h) => h.tanggal).filter((t) => t <= sd).sort().at(-1);
+  if (terakhir && terakhir < sd) d = await moldingDashboard(sd.slice(0, 7), terakhir);
+  const plan = d.rows.reduce((s, r) => s + r.planSd, 0);
+  const act = d.rows.reduce((s, r) => s + r.actualSd, 0);
+  if (!plan) return null;
+  const tanpa = d.rows.reduce((s, r) => s + r.tanpaPenyebab, 0);
+  const loss = d.rows.filter((r) => r.status === "loss").length;
+  const alerts: Alert[] = [];
+  if (tanpa) alerts.push({ tone: "warn", sec: "Molding", text: `${tanpa} hari loss belum ada penyebab`, href: "/molding" });
   return { stats: [{ label: "Achv bulan ini", value: pct(act / plan), tone: achTone(act / plan) }, { label: "MC loss", value: `${loss} MC`, tone: loss ? "warn" : undefined }], alerts };
 }
 
@@ -140,9 +155,10 @@ export default async function SectionPage() {
   const qaHref = QA_HOME_BY_ROLE[r] === "/ppic" ? "/hari-ini" : QA_HOME_BY_ROLE[r];
   const lead = r === "leader" || r === "admin";
 
-  const [barel, press, qa, ppic] = await Promise.all([
+  const [barel, press, molding, qa, ppic] = await Promise.all([
     safe(() => infoBarel(sd)),
     safe(() => infoPress(sd)),
+    safe(() => infoMolding(sd)),
     r === "ppic" ? null : safe(() => infoQa(sd), 9000),
     safe(() => infoPpic(today)),
   ]);
@@ -150,7 +166,7 @@ export default async function SectionPage() {
   const SEC: Sec[] = [
     { k: "ppic", nama: "PPIC", ket: "Input plan produksi semua section", href: "/ppic", status: "uji", info: ppic, foto: "/sec-ppic.webp" },
     { k: "press", nama: "Press", ket: "Plan PPIC per MC, hasil harian, loss & PDCA", href: "/press", status: "uji", info: press, foto: "/sec-press.webp" },
-    { k: "molding", nama: "Molding", ket: "Plan per part, kapasitas CT × cavity", status: "segera", foto: "/sec-molding.webp" },
+    { k: "molding", nama: "Molding", ket: "14 MC, type per MC, plan PPIC vs hasil, stok & kirim QA", href: "/molding", status: "uji", info: molding, foto: "/sec-molding.webp" },
     { k: "qa", nama: "QA", ket: "Laporan operator, validasi, NG & produktivitas", href: qaHref, status: "aktif", roles: ["leader", "manager", "admin"], info: qa, foto: "/sec-qa.webp" },
     { k: "barel", nama: "Barrel", ket: "M/c harian Kakeishiki & Jiki, plan vs actual", href: "/barel", status: "uji", info: barel, foto: "/sec-barel.webp" },
     { k: "washing", nama: "Washing", ket: "Kirim contoh laporannya, modul dibuatkan", status: "segera", foto: "/sec-washing.webp" },
@@ -162,16 +178,18 @@ export default async function SectionPage() {
   };
   const TONE = { good: "text-emerald-700", warn: "text-amber-700", bad: "text-rose-700" };
 
-  const alerts = [ppic, barel, press, qa].flatMap((i) => i?.alerts ?? []).sort((a, b) => (a.tone === b.tone ? 0 : a.tone === "bad" ? -1 : 1));
+  const alerts = [ppic, barel, press, molding, qa].flatMap((i) => i?.alerts ?? []).sort((a, b) => (a.tone === b.tone ? 0 : a.tone === "bad" ? -1 : 1));
   const ringkas = [
     { sec: "QA", i: qa },
     { sec: "Press", i: press },
+    { sec: "Molding", i: molding },
     { sec: "Barrel", i: barel },
   ].filter((x) => x.i);
 
   const quick = [
     ...(lead ? [{ t: "Input Barrel", h: "/barel/input", d: "M12 5v14M5 12h14" }] : []),
     ...(lead ? [{ t: "Input Press", h: "/press/input", d: "M12 5v14M5 12h14" }] : []),
+    ...(lead ? [{ t: "Input Molding", h: "/molding/input", d: "M12 5v14M5 12h14" }] : []),
     ...(lead ? [{ t: "Validasi QA", h: "/?page=leader", d: "M5 12l4 4 10-10" }] : []),
     ...(r !== "ppic" ? [{ t: "Production Report", h: REPORT_HOME, d: "M4 20V10M10 20V4M16 20v-7M22 20H2" }] : []),
     ...(bolehEditPlan(r) ? [{ t: "Input Plan (PPIC)", h: "/ppic", d: "M4 5h16v15H4zM4 9h16M9 3v4M15 3v4" }] : []),
