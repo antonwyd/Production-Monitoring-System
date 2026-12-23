@@ -16,7 +16,23 @@ const sig = (f: Form) => JSON.stringify(f);
  * Input hasil harian Molding. Normal: 1 baris per MC dengan type aktif (otomatis dari Type per MC).
  * Hari ganti type: tambah baris type kedua supaya qty tiap type tercatat ke type yang benar.
  */
-export default function InputMolding({ tanggal, mesin, plan, hasil, typeAktif, operators = [] }: { tanggal: string; mesin: Mesin[]; plan: PlanCell[]; hasil: HasilMolding[]; typeAktif: TypeAktif[]; operators?: string[] }) {
+export default function InputMolding({
+  tanggal,
+  mesin,
+  plan,
+  hasil,
+  typeAktif,
+  types = [],
+  operators = [],
+}: {
+  tanggal: string;
+  mesin: Mesin[];
+  plan: PlanCell[];
+  hasil: HasilMolding[];
+  typeAktif: TypeAktif[];
+  types?: string[];
+  operators?: string[];
+}) {
   const init = useMemo(() => {
     const m = new Map<number, Form>();
     for (const x of mesin) {
@@ -27,7 +43,14 @@ export default function InputMolding({ tanggal, mesin, plan, hasil, typeAktif, o
         ? hs.map((h) => ({ type: h.type ?? "", pcs: n0(Number(h.pcs_ok)), jam: jamTxt(h.jam_jalan), ot: h.jam_ot ? jamTxt(h.jam_ot) : "", ada: true }))
         : [{ type: ta?.type ?? p?.type ?? "", pcs: "", jam: "8", ot: "", ada: false }];
       const h0 = hs[0];
-      m.set(x.id, { baris, mc: hs.length && hs.every((h) => h.mc_status === "mati") ? "mati" : "running", operator: h0?.operator ?? x.operator ?? "", penyebab: h0?.penyebab ?? "", m4: h0?.kategori_4m ?? "", catatan: h0?.catatan ?? "" });
+      m.set(x.id, {
+        baris,
+        mc: hs.length && hs.every((h) => h.mc_status === "mati") ? "mati" : "running",
+        operator: h0?.operator ?? x.operator ?? "",
+        penyebab: h0?.penyebab ?? "",
+        m4: h0?.kategori_4m ?? "",
+        catatan: h0?.catatan ?? "",
+      });
     }
     return m;
   }, [mesin, hasil, typeAktif, plan]);
@@ -82,7 +105,10 @@ export default function InputMolding({ tanggal, mesin, plan, hasil, typeAktif, o
         catatan: f.catatan.trim() || null,
       }));
       // Baris type yang dihapus dari form tapi sudah ada di database: hapus dulu.
-      const lama = init.get(m.id)!.baris.filter((b) => b.ada).map((b) => b.type);
+      const lama = init
+        .get(m.id)!
+        .baris.filter((b) => b.ada)
+        .map((b) => b.type);
       for (const t of lama.filter((t) => !rows.some((r) => r.type === t))) await fetch(`/api/molding/hasil?tanggal=${tanggal}&mesin_id=${m.id}&type=${encodeURIComponent(t)}`, { method: "DELETE" });
       const res = await fetch("/api/molding/hasil", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ tanggal, rows }) });
       const j = await res.json().catch(() => ({}));
@@ -115,7 +141,12 @@ export default function InputMolding({ tanggal, mesin, plan, hasil, typeAktif, o
   return (
     <div className="grid gap-5">
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Kartu label="MC sudah diisi" v={`${jmlSimpan} / ${mesin.length}`} sub={jmlSimpan < mesin.length ? `${mesin.length - jmlSimpan} MC belum` : "Semua MC sudah diisi"} tone={jmlSimpan < mesin.length ? "amber" : "emerald"} />
+        <Kartu
+          label="MC sudah diisi"
+          v={`${jmlSimpan} / ${mesin.length}`}
+          sub={jmlSimpan < mesin.length ? `${mesin.length - jmlSimpan} MC belum` : "Semua MC sudah diisi"}
+          tone={jmlSimpan < mesin.length ? "amber" : "emerald"}
+        />
         <Kartu label="Plan hari ini" v={n0(sumPlan)} sub="pcs dari PPIC" />
         <Kartu label="Hasil tersimpan" v={n0(sumAct)} sub={sumPlan ? `${pct(sumAct / sumPlan)} dari plan` : "plan belum ada"} tone={sumPlan && sumAct >= sumPlan ? "emerald" : undefined} />
         <Kartu label="MC mati" v={`${mati}`} sub={mati ? "lihat penyebab di daftar" : "tidak ada"} tone={mati ? "rose" : "emerald"} />
@@ -134,9 +165,16 @@ export default function InputMolding({ tanggal, mesin, plan, hasil, typeAktif, o
               const p = planOf(x.id);
               return (
                 <li key={x.id}>
-                  <button type="button" onClick={() => (setSel(x.id), setMsg(null))} className={`flex w-full items-center gap-3 px-5 py-3 text-left transition ${sel === x.id ? "bg-slate-50 shadow-[inset_3px_0_0_0_var(--color-brand-600)]" : "hover:bg-slate-50/60"}`}>
+                  <button
+                    type="button"
+                    onClick={() => (setSel(x.id), setMsg(null))}
+                    className={`flex w-full items-center gap-3 px-5 py-3 text-left transition ${sel === x.id ? "bg-slate-50 shadow-[inset_3px_0_0_0_var(--color-brand-600)]" : "hover:bg-slate-50/60"}`}
+                  >
                     <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${KCLS[k]}`} title={KTXT[k]} />
-                    <span className="w-12 font-mono text-sm font-semibold text-slate-900">{x.kode}</span>
+                    <span className="w-16 shrink-0">
+                      <span className="block font-mono text-sm font-semibold text-slate-900">{x.kode}</span>
+                      {x.jenis && <span className="block text-[11px] leading-tight text-slate-400">{x.jenis}</span>}
+                    </span>
                     <span className="min-w-0 flex-1 truncate font-mono text-xs text-slate-600">{fx.baris.map((b) => b.type || "?").join(" + ")}</span>
                     <span className="text-right text-xs tabular-nums text-slate-500">
                       {tersimpan.has(x.id) ? <b className="text-slate-900">{n0(totalOf(fx))}</b> : "-"}
@@ -153,16 +191,26 @@ export default function InputMolding({ tanggal, mesin, plan, hasil, typeAktif, o
           <section className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70 xl:col-span-8">
             <header className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-4">
               <div>
-                <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">Hasil {m.kode}</div>
+                <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                  Hasil {m.kode}
+                  {m.jenis && <span className="ml-1 font-normal normal-case tracking-normal text-slate-400">· mesin {m.jenis}</span>}
+                </div>
                 <h2 className="text-xl font-semibold text-slate-900">Plan {n0(planOf(m.id))} pcs</h2>
                 <p className="text-sm text-slate-500">
                   Type aktif: <b className="font-mono text-slate-800">{ta?.type ?? "belum diisi"}</b>
-                  {ta?.sebelumnya && ta.sebelumnya !== ta.type && <span className="ml-2 rounded-full bg-sky-50 px-2 py-0.5 text-xs font-medium text-sky-800 ring-1 ring-sky-200">ganti type dari {ta.sebelumnya} hari ini</span>}
+                  {ta?.sebelumnya && ta.sebelumnya !== ta.type && (
+                    <span className="ml-2 rounded-full bg-sky-50 px-2 py-0.5 text-xs font-medium text-sky-800 ring-1 ring-sky-200">ganti type dari {ta.sebelumnya} hari ini</span>
+                  )}
                 </p>
               </div>
               <div className="inline-flex rounded-xl bg-slate-100 p-1" role="radiogroup" aria-label="Kondisi MC">
                 {(["running", "mati"] as const).map((v) => (
-                  <button key={v} type="button" onClick={() => set({ mc: v })} className={`rounded-lg px-4 py-1.5 text-sm font-semibold transition ${f.mc === v ? (v === "mati" ? "bg-rose-600 text-white shadow-sm" : "bg-white text-slate-900 shadow-sm") : "text-slate-500"}`}>
+                  <button
+                    key={v}
+                    type="button"
+                    onClick={() => set({ mc: v })}
+                    className={`rounded-lg px-4 py-1.5 text-sm font-semibold transition ${f.mc === v ? (v === "mati" ? "bg-rose-600 text-white shadow-sm" : "bg-white text-slate-900 shadow-sm") : "text-slate-500"}`}
+                  >
                     {v === "running" ? "Running" : "Mati"}
                   </button>
                 ))}
@@ -174,16 +222,38 @@ export default function InputMolding({ tanggal, mesin, plan, hasil, typeAktif, o
                 {f.baris.map((b, i) => (
                   <div key={i} className="grid grid-cols-2 items-end gap-3 rounded-xl bg-slate-50 p-3 ring-1 ring-slate-200 sm:grid-cols-[1.4fr_1fr_0.6fr_0.6fr_auto]">
                     <Field label={f.baris.length > 1 ? `Type ${i + 1}` : "Type"}>
-                      <input list="molding-type-list" value={b.type} onChange={(e) => setBaris(i, { type: e.target.value.toUpperCase() })} className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 font-mono text-sm" />
+                      <input
+                        list="molding-type-list"
+                        value={b.type}
+                        onChange={(e) => setBaris(i, { type: e.target.value.toUpperCase() })}
+                        className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 font-mono text-sm"
+                      />
                     </Field>
                     <Field label="Qty OK (pcs)">
-                      <input inputMode="numeric" value={b.pcs} onChange={(e) => setBaris(i, { pcs: fmtDigits(e.target.value) })} className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-right text-sm font-semibold tabular-nums" placeholder="0" />
+                      <input
+                        inputMode="numeric"
+                        value={b.pcs}
+                        onChange={(e) => setBaris(i, { pcs: fmtDigits(e.target.value) })}
+                        className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-right text-sm font-semibold tabular-nums"
+                        placeholder="0"
+                      />
                     </Field>
                     <Field label="Jam normal">
-                      <input inputMode="decimal" value={b.jam} onChange={(e) => setBaris(i, { jam: e.target.value.replace(/[^\d.,]/g, "") })} className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-right text-sm tabular-nums" />
+                      <input
+                        inputMode="decimal"
+                        value={b.jam}
+                        onChange={(e) => setBaris(i, { jam: e.target.value.replace(/[^\d.,]/g, "") })}
+                        className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-right text-sm tabular-nums"
+                      />
                     </Field>
                     <Field label="Jam OT">
-                      <input inputMode="decimal" value={b.ot} onChange={(e) => setBaris(i, { ot: e.target.value.replace(/[^\d.,]/g, "") })} className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-right text-sm tabular-nums" placeholder="0" />
+                      <input
+                        inputMode="decimal"
+                        value={b.ot}
+                        onChange={(e) => setBaris(i, { ot: e.target.value.replace(/[^\d.,]/g, "") })}
+                        className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-right text-sm tabular-nums"
+                        placeholder="0"
+                      />
                     </Field>
                     {f.baris.length > 1 ? (
                       <button type="button" onClick={() => set({ baris: f.baris.filter((_, j) => j !== i) })} className="h-10 rounded-lg px-3 text-sm font-medium text-rose-600 hover:bg-rose-50">
@@ -196,7 +266,11 @@ export default function InputMolding({ tanggal, mesin, plan, hasil, typeAktif, o
                 ))}
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   {f.baris.length < 3 && (
-                    <button type="button" onClick={() => set({ baris: [...f.baris, { type: f.baris.some((b) => b.type === ta?.type) ? (ta?.sebelumnya ?? "") : (ta?.type ?? ""), pcs: "", jam: "", ot: "", ada: false }] })} className="text-sm font-medium text-brand-600 hover:underline">
+                    <button
+                      type="button"
+                      onClick={() => set({ baris: [...f.baris, { type: f.baris.some((b) => b.type === ta?.type) ? (ta?.sebelumnya ?? "") : (ta?.type ?? ""), pcs: "", jam: "", ot: "", ada: false }] })}
+                      className="text-sm font-medium text-brand-600 hover:underline"
+                    >
                       + Tambah type (hari ganti type)
                     </button>
                   )}
@@ -306,7 +380,7 @@ export default function InputMolding({ tanggal, mesin, plan, hasil, typeAktif, o
       </section>
 
       <datalist id="molding-type-list">
-        {[...new Set(typeAktif.flatMap((t) => [t.type, t.sebelumnya]).filter((x): x is string => !!x))].sort().map((t) => (
+        {[...new Set([...types, ...typeAktif.flatMap((t) => [t.type, t.sebelumnya]).filter((x): x is string => !!x)])].map((t) => (
           <option key={t} value={t} />
         ))}
       </datalist>

@@ -26,7 +26,7 @@ export default async function PpicMoldingPage({ searchParams }: { searchParams: 
           active="molding"
           bulan={bulan}
           title="Plan Molding"
-          sub="Qty per MC per tanggal (MC01 sampai MC14). Type terisi dari type aktif tiap MC. Simpan pertama = Original Plan; simpan berikutnya = revisi (wajib alasan)."
+          sub="Qty per MC per tanggal (MC02 sampai MC16). Type terisi dari type aktif tiap MC. Simpan pertama = Original Plan; simpan berikutnya = revisi (wajib alasan)."
         >
           {exec ? <Pill tone="brand">Berlaku: {exec.revisi === 0 ? "Original Plan" : `revisi ${exec.revisi}`}</Pill> : <Pill tone="amber">Belum ada plan</Pill>}
         </PpicHeader>

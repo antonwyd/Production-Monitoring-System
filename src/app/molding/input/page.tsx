@@ -41,7 +41,7 @@ export default async function MoldingInputPage({ searchParams }: { searchParams:
             </a>
           )}
         </MoldingHeader>
-        {d ? <InputMolding key={tanggal} tanggal={tanggal} mesin={d.mesin} plan={d.plan} hasil={d.hasil} typeAktif={d.typeAktif} operators={operators} /> : <div className="card p-6">Database produksi belum disambungkan.</div>}
+        {d ? <InputMolding key={tanggal} tanggal={tanggal} mesin={d.mesin} plan={d.plan} hasil={d.hasil} typeAktif={d.typeAktif} types={d.types} operators={operators} /> : <div className="card p-6">Database produksi belum disambungkan.</div>}
       </div>
     </AppShell>
   );

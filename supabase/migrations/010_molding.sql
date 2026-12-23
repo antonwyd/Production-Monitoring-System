@@ -1,4 +1,4 @@
--- Molding: 14 MC (MC01-MC14). Mirip Press, bedanya type per MC bisa ganti (hitungan minggu/bulan).
+-- Molding: 14 MC (dibuat MC01-MC14, lalu diganti ke nomor pabrik di 011). Mirip Press, bedanya type per MC bisa ganti (hitungan minggu/bulan).
 -- - Type aktif per MC disimpan sebagai riwayat dengan tanggal mulai berlaku.
 -- - Hasil harian dikunci per tanggal + MC + type, supaya hari pergantian type bisa 2 baris.
 -- - Plan memakai plan_upload / plan_harian yang sama dengan Press (proses = 'molding').

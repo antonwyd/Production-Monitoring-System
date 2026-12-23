@@ -23,16 +23,17 @@ export async function prosesMolding(): Promise<Proses> {
 }
 
 export const daftarMesin = () => sel<Mesin>(`mesin?proses=eq.${P}&order=kode&select=id,kode,jenis,type_utama,std_pcs_jam,berat_pcs_gram,aktif,operator,jam_plan_hari`);
-export const daftarUpload = (bulan: string) =>
-  sel<Upload>(`plan_upload?proses=eq.${P}&bulan=eq.${bulan}&order=revisi.asc&select=id,bulan,revisi,alasan,nama_file,diunggah_oleh,diunggah_pada`);
+export const daftarUpload = (bulan: string) => sel<Upload>(`plan_upload?proses=eq.${P}&bulan=eq.${bulan}&order=revisi.asc&select=id,bulan,revisi,alasan,nama_file,diunggah_oleh,diunggah_pada`);
 const planCells = (uploadId: number) => semua<PlanCell>(`plan_harian?upload_id=eq.${uploadId}&select=mesin_id,tanggal,qty,type&order=mesin_id,tanggal`);
+/** Master type part Molding (urut sesuai daftar dari Pak Anton). */
+export const daftarType = async () => (await sel<{ kode: string }>("molding_type?aktif=eq.true&order=urut,kode&select=kode")).map((t) => t.kode);
 export const riwayatType = () => sel<TypeMc>("molding_type_mc?select=mesin_id,berlaku_mulai,type,catatan,diinput_oleh,diinput_pada&order=berlaku_mulai.desc&limit=5000");
 
 /* ---------------- Master MC: type aktif per MC ---------------- */
 
 export async function dataMaster(tanggal: string) {
-  const [mesin, riwayat] = await Promise.all([daftarMesin(), riwayatType()]);
-  return { mesin, riwayat, aktif: mesin.map((m) => ({ mesin_id: m.id, type: typeAktif(riwayat, m.id, tanggal) })) };
+  const [mesin, riwayat, types] = await Promise.all([daftarMesin(), riwayatType(), daftarType()]);
+  return { mesin, riwayat, types, aktif: mesin.map((m) => ({ mesin_id: m.id, type: typeAktif(riwayat, m.id, tanggal) })) };
 }
 
 /** Ganti type MC mulai tanggal tertentu (baris riwayat baru; tanggal yang sama = timpa). */
@@ -40,6 +41,10 @@ export async function simpanType(mesinId: number, berlakuMulai: string, type: st
   const [m] = await sel<Mesin>(`mesin?id=eq.${mesinId}&proses=eq.${P}&select=id,kode`);
   if (!m) throw new Error("MC Molding tidak ditemukan.");
   const [lama] = await sel<TypeMc>(`molding_type_mc?mesin_id=eq.${mesinId}&berlaku_mulai=eq.${berlakuMulai}`);
+  if (!(await daftarType()).includes(type)) {
+    await ins("molding_type", [{ kode: type, urut: 999, diinput_oleh: oleh }]);
+    await audit(oleh, "molding_type", type, "tambah type Molding", null, { kode: type });
+  }
   await ups("molding_type_mc", [{ mesin_id: mesinId, berlaku_mulai: berlakuMulai, type, catatan, diinput_oleh: oleh, diinput_pada: new Date().toISOString() }], "mesin_id,berlaku_mulai");
   await audit(oleh, "molding_type_mc", `${m.kode}|${berlakuMulai}`, lama ? "ubah type MC" : "ganti type MC", lama ?? null, { type, catatan });
   return true;
@@ -106,7 +111,14 @@ export async function dashboard(bulan: string, asOf: string) {
 
 export async function dataInput(tanggal: string) {
   const bulan = tanggal.slice(0, 7);
-  const [mesin, uploads, hasil, riwayat, st] = await Promise.all([daftarMesin(), daftarUpload(bulan), sel<HasilMolding>(`molding_hasil?tanggal=eq.${tanggal}&select=${HASIL_COLS}`), riwayatType(), stokMolding(bulan)]);
+  const [mesin, uploads, hasil, riwayat, st, types] = await Promise.all([
+    daftarMesin(),
+    daftarUpload(bulan),
+    sel<HasilMolding>(`molding_hasil?tanggal=eq.${tanggal}&select=${HASIL_COLS}`),
+    riwayatType(),
+    stokMolding(bulan),
+    daftarType(),
+  ]);
   const exec = uploads.at(-1);
   const plan = exec ? await sel<PlanCell>(`plan_harian?upload_id=eq.${exec.id}&tanggal=eq.${tanggal}&select=mesin_id,tanggal,qty,type`) : [];
   const aktif = mesin.filter((m) => m.aktif);
@@ -115,13 +127,25 @@ export async function dataInput(tanggal: string) {
     plan,
     hasil,
     revisi: exec?.revisi ?? null,
+    types,
     typeAktif: aktif.map((m) => ({ mesin_id: m.id, type: typeAktif(riwayat, m.id, tanggal)?.type ?? null, sebelumnya: typeAktif(riwayat, m.id, tanggalSebelum(tanggal))?.type ?? null })),
     stok: st.rows.map((r) => ({ type: r.type, sebelum: stokTypeSebelum(r, tanggal) })),
   };
 }
 const tanggalSebelum = (d: string) => new Date(Date.parse(`${d}T00:00:00Z`) - 86400000).toISOString().slice(0, 10);
 
-export type InputHasil = { mesin_id: number; type: string; pcs_ok: number; jam_jalan: number | null; jam_ot: number | null; operator: string | null; mc_status: "running" | "mati"; penyebab: string | null; kategori_4m: string | null; catatan: string | null };
+export type InputHasil = {
+  mesin_id: number;
+  type: string;
+  pcs_ok: number;
+  jam_jalan: number | null;
+  jam_ot: number | null;
+  operator: string | null;
+  mc_status: "running" | "mati";
+  penyebab: string | null;
+  kategori_4m: string | null;
+  catatan: string | null;
+};
 
 /** Simpan hasil satu tanggal. Baris = MC + type (hari ganti type boleh 2 baris per MC). */
 export async function simpanHasil(tanggal: string, rows: InputHasil[], oleh: string) {
@@ -180,7 +204,12 @@ export async function simpanKirim(tanggal: string, rows: { type: string; qty: nu
     if (r.qty > tersedia) throw new Error(`Kirim ${r.type} melebihi stok (${tersedia.toLocaleString("id-ID")} pcs).`);
   }
   const isi = rows.filter((r) => r.qty > 0);
-  if (isi.length) await ups("molding_kirim", isi.map((r) => ({ tanggal, type: r.type, qty: Math.round(r.qty), tujuan: "QA", catatan: r.catatan ?? null, diinput_oleh: oleh, diinput_pada: new Date().toISOString() })), "tanggal,type");
+  if (isi.length)
+    await ups(
+      "molding_kirim",
+      isi.map((r) => ({ tanggal, type: r.type, qty: Math.round(r.qty), tujuan: "QA", catatan: r.catatan ?? null, diinput_oleh: oleh, diinput_pada: new Date().toISOString() })),
+      "tanggal,type",
+    );
   for (const r of rows.filter((r) => r.qty <= 0 && L.has(r.type))) await del(`molding_kirim?tanggal=eq.${tanggal}&type=eq.${encodeURIComponent(r.type)}`);
   await audit(oleh, "molding_kirim", tanggal, "kirim ke QA", lama, rows);
   return rows.length;
@@ -190,7 +219,12 @@ export async function simpanKirim(tanggal: string, rows: { type: string; qty: nu
 export async function simpanStokAwal(bulan: string, rows: { type: string; qty: number | null }[], oleh: string) {
   const lama = await sel<StokAwalType>(`molding_stok_awal?bulan=eq.${bulan}&select=bulan,type,qty`);
   const isi = rows.filter((r) => r.qty != null && r.qty >= 0);
-  if (isi.length) await ups("molding_stok_awal", isi.map((r) => ({ bulan, type: r.type, qty: Math.round(r.qty!), diinput_oleh: oleh, diinput_pada: new Date().toISOString() })), "bulan,type");
+  if (isi.length)
+    await ups(
+      "molding_stok_awal",
+      isi.map((r) => ({ bulan, type: r.type, qty: Math.round(r.qty!), diinput_oleh: oleh, diinput_pada: new Date().toISOString() })),
+      "bulan,type",
+    );
   for (const r of rows.filter((r) => r.qty == null && lama.some((a) => a.type === r.type))) await del(`molding_stok_awal?bulan=eq.${bulan}&type=eq.${encodeURIComponent(r.type)}`);
   await audit(oleh, "molding_stok_awal", bulan, "stok awal molding (opname)", lama, rows);
   return rows.length;

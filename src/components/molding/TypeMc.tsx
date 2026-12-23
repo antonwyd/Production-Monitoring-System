@@ -9,14 +9,15 @@ const tgl = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString("id-ID"
  * Type aktif per MC Molding. Ganti type = baris riwayat baru dengan tanggal mulai berlaku;
  * input harian otomatis memakai type yang berlaku pada tanggalnya.
  */
-export default function TypeMcPanel({ mesin, riwayat, hariIni }: { mesin: Mesin[]; riwayat: TypeMc[]; hariIni: string }) {
+export default function TypeMcPanel({ mesin, riwayat, types, hariIni }: { mesin: Mesin[]; riwayat: TypeMc[]; types: string[]; hariIni: string }) {
   const [buka, setBuka] = useState<number | null>(null);
   const [type, setType] = useState("");
+  const [lain, setLain] = useState(false);
   const [mulai, setMulai] = useState(hariIni);
   const [catatan, setCatatan] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
-  const semuaType = useMemo(() => [...new Set(riwayat.map((r) => r.type))].sort(), [riwayat]);
+  const semuaType = useMemo(() => [...new Set([...types, ...riwayat.map((r) => r.type)])], [types, riwayat]);
   const per = useMemo(
     () =>
       mesin.map((m) => {
@@ -32,6 +33,7 @@ export default function TypeMcPanel({ mesin, riwayat, hariIni }: { mesin: Mesin[
   function mulaiGanti(id: number) {
     setBuka(buka === id ? null : id);
     setType("");
+    setLain(false);
     setMulai(hariIni);
     setCatatan("");
     setMsg(null);
@@ -42,7 +44,11 @@ export default function TypeMcPanel({ mesin, riwayat, hariIni }: { mesin: Mesin[
     setBusy(true);
     setMsg(null);
     try {
-      const res = await fetch("/api/molding/type", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ mesin_id: mesinId, berlaku_mulai: mulai, type: type.trim(), catatan: catatan.trim() || null }) });
+      const res = await fetch("/api/molding/type", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ mesin_id: mesinId, berlaku_mulai: mulai, type: type.trim(), catatan: catatan.trim() || null }),
+      });
       const j = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(j.error ?? "Gagal menyimpan.");
       setMsg({ ok: true, t: "Tersimpan." });
@@ -63,7 +69,7 @@ export default function TypeMcPanel({ mesin, riwayat, hariIni }: { mesin: Mesin[
   return (
     <div className="grid gap-5">
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <Kartu label="MC Molding" v={`${mesin.length}`} sub="MC01 sampai MC14" />
+        <Kartu label="MC Molding" v={`${mesin.length}`} sub={`${mesin[0]?.kode ?? "-"} sampai ${mesin.at(-1)?.kode ?? "-"}`} />
         <Kartu label="Sudah ada type" v={`${mesin.length - belum}`} sub={belum ? `${belum} MC belum diisi` : "Semua MC sudah punya type"} tone={belum ? "amber" : "emerald"} />
         <Kartu label="Type berbeda" v={`${new Set(per.map((p) => p.aktif?.type).filter(Boolean)).size}`} sub="dijalankan hari ini" />
       </div>
@@ -79,7 +85,10 @@ export default function TypeMcPanel({ mesin, riwayat, hariIni }: { mesin: Mesin[
           {per.map(({ m, rw, aktif, nanti }) => (
             <div key={m.id} className="px-5 py-3">
               <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                <span className="w-14 font-mono text-sm font-semibold text-slate-900">{m.kode}</span>
+                <span className="w-24 shrink-0">
+                  <span className="block font-mono text-sm font-semibold text-slate-900">{m.kode}</span>
+                  {m.jenis && <span className="block text-xs text-slate-400">{m.jenis}</span>}
+                </span>
                 <div className="min-w-0 flex-1">
                   {aktif ? (
                     <div className="flex flex-wrap items-center gap-2">
@@ -104,8 +113,29 @@ export default function TypeMcPanel({ mesin, riwayat, hariIni }: { mesin: Mesin[
                 <div className="mt-3 grid gap-4 rounded-xl bg-slate-50 p-4 ring-1 ring-slate-200 lg:grid-cols-2">
                   <div className="grid gap-3">
                     <label className="grid gap-1 text-sm">
-                      <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">Type baru</span>
-                      <input list="molding-types" value={type} onChange={(e) => setType(e.target.value.toUpperCase())} placeholder="contoh: 6203 RETAINER" className="h-10 rounded-lg border border-slate-300 bg-white px-3 font-mono text-sm" />
+                      <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">Type part</span>
+                      <select
+                        value={lain ? "__lain" : type}
+                        onChange={(e) => (e.target.value === "__lain" ? (setLain(true), setType("")) : (setLain(false), setType(e.target.value)))}
+                        className="h-10 rounded-lg border border-slate-300 bg-white px-3 font-mono text-sm"
+                      >
+                        <option value="">Pilih type…</option>
+                        {semuaType.map((t) => (
+                          <option key={t} value={t}>
+                            {t}
+                          </option>
+                        ))}
+                        <option value="__lain">+ Type baru (belum ada di daftar)</option>
+                      </select>
+                      {lain && (
+                        <input
+                          autoFocus
+                          value={type}
+                          onChange={(e) => setType(e.target.value.toUpperCase())}
+                          placeholder="ketik type baru"
+                          className="h-10 rounded-lg border border-slate-300 bg-white px-3 font-mono text-sm"
+                        />
+                      )}
                     </label>
                     <div className="grid grid-cols-2 gap-3">
                       <label className="grid gap-1 text-sm">
@@ -150,11 +180,6 @@ export default function TypeMcPanel({ mesin, riwayat, hariIni }: { mesin: Mesin[
             </div>
           ))}
         </div>
-        <datalist id="molding-types">
-          {semuaType.map((t) => (
-            <option key={t} value={t} />
-          ))}
-        </datalist>
       </section>
     </div>
   );
