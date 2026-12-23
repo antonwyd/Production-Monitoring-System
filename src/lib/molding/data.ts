@@ -83,11 +83,11 @@ export async function simpanPlanManual(bulan: string, rows: PlanBaris[], oleh: s
 
 /** Grid plan: MC aktif (type = type aktif di awal bulan) + plan berlaku. */
 export async function dataPlan(bulan: string) {
-  const [proses, mesin, uploads, riwayat] = await Promise.all([prosesMolding(), daftarMesin(), daftarUpload(bulan), riwayatType()]);
+  const [proses, mesin, uploads, riwayat, types] = await Promise.all([prosesMolding(), daftarMesin(), daftarUpload(bulan), riwayatType(), daftarType()]);
   const exec = uploads.at(-1);
   const cells = exec ? await planCells(exec.id) : [];
   const awal = `${bulan}-01`;
-  return { jam: Number(proses.jam_normal) || 8, mesin: mesin.filter((m) => m.aktif).map((m) => ({ ...m, type_utama: typeAktif(riwayat, m.id, awal)?.type ?? m.type_utama })), uploads, cells };
+  return { jam: Number(proses.jam_normal) || 8, mesin: mesin.filter((m) => m.aktif).map((m) => ({ ...m, type_utama: typeAktif(riwayat, m.id, awal)?.type ?? m.type_utama })), uploads, cells, types };
 }
 
 /* ---------------- Dashboard ---------------- */
