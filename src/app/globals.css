@@ -140,3 +140,30 @@ html:not([data-lang="ja"]) .lang-id, html[data-lang="ja"] .lang-ja { background:
 .lang-light { border-color: #cbd5e1; }
 .lang-light .lang-id, .lang-light .lang-ja { color: #475569; }
 html:not([data-lang="ja"]) .lang-light .lang-id, html[data-lang="ja"] .lang-light .lang-ja { color: #fff; }
+
+/* Press: MC mati berkedip pelan supaya langsung terlihat di papan kondisi MC. */
+@keyframes mc-mati {
+  0%, 100% { box-shadow: 0 0 0 1px rgb(225 29 72 / 0.55), 0 0 0 0 rgb(225 29 72 / 0.25); }
+  50% { box-shadow: 0 0 0 1px rgb(225 29 72 / 0.9), 0 0 0 5px rgb(225 29 72 / 0); }
+}
+.mc-mati { animation: mc-mati 1.8s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .mc-mati { animation: none; } }
+
+/* ---- Design system modul produksi (beranda, Press, Barrel, PPIC). QA tidak memakai ini. ---- */
+.font-modul {
+  font-family: var(--font-inter), ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+  font-feature-settings: "cv11", "ss03";
+  letter-spacing: -0.005em;
+}
+.font-modul .tabular-nums, .font-modul td, .font-modul th { font-variant-numeric: tabular-nums; }
+/* Tooltip menu saat sidebar dilipat */
+@media (min-width: 1024px) {
+  html[data-sb="mini"] .sb-modern .sb-item[data-tip]:hover::after {
+    content: attr(data-tip);
+    position: absolute; left: calc(100% + 12px); top: 50%; transform: translateY(-50%);
+    white-space: nowrap; border-radius: .5rem; background: #0b1220; color: #fff;
+    padding: .375rem .625rem; font-size: .8125rem; font-weight: 500; z-index: 60;
+    box-shadow: 0 8px 24px -8px rgb(0 0 0 / .5);
+  }
+  html[data-sb="mini"] .sb-modern .sb-brand img { max-width: 2.75rem; }
+}

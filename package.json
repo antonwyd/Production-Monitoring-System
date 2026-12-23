@@ -16,6 +16,7 @@
     "jspdf-autotable": "^5.0.9",
     "jszip": "^3.10.2",
     "next": "^16.4.2",
+    "pptxgenjs": "^4.0.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "recharts": "^3.10.1",

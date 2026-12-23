@@ -3,16 +3,16 @@ import { useState } from "react";
 import type { Mesin } from "@/lib/press/logic";
 import { n0 } from "./ui";
 
-type R = { id: number; kode: string; jenis: string; type_utama: string; std: string; berat: string; aktif: boolean; dirty: boolean };
+type R = { id: number; kode: string; jenis: string; type_utama: string; std: string; jamPlan: string; operator: string; aktif: boolean; dirty: boolean };
 const toNum = (s: string) => {
   const t = s.replace(/\./g, "").replace(",", ".").trim();
   return t === "" ? null : Number(t);
 };
 const JENIS = ["SD", "J", "KT"];
 
-export default function MasterMc({ mesin, jam }: { mesin: Mesin[]; jam: number }) {
+export default function MasterMc({ mesin, jam, operatorPress = [] }: { mesin: Mesin[]; jam: number; operatorPress?: string[] }) {
   const [rows, setRows] = useState<R[]>(
-    mesin.map((m) => ({ id: m.id, kode: m.kode, jenis: m.jenis ?? "", type_utama: m.type_utama ?? "", std: m.std_pcs_jam != null ? n0(m.std_pcs_jam) : "", berat: m.berat_pcs_gram != null ? String(m.berat_pcs_gram).replace(".", ",") : "", aktif: m.aktif, dirty: false })),
+    mesin.map((m) => ({ id: m.id, kode: m.kode, jenis: m.jenis ?? "", type_utama: m.type_utama ?? "", std: m.std_pcs_jam != null ? n0(m.std_pcs_jam) : "", jamPlan: m.jam_plan_hari != null ? String(m.jam_plan_hari).replace(".", ",") : "", operator: m.operator ?? "", aktif: m.aktif, dirty: false })),
   );
   const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
   const [baru, setBaru] = useState("");
@@ -30,7 +30,7 @@ export default function MasterMc({ mesin, jam }: { mesin: Mesin[]; jam: number }
     setBusy(true);
     try {
       const d = rows.filter((r) => r.dirty);
-      for (const r of d) await post({ id: r.id, jenis: r.jenis || null, type_utama: r.type_utama || null, std_pcs_jam: toNum(r.std), berat_pcs_gram: toNum(r.berat), aktif: r.aktif });
+      for (const r of d) await post({ id: r.id, jenis: r.jenis || null, type_utama: r.type_utama || null, std_pcs_jam: toNum(r.std), jam_plan_hari: r.jamPlan.trim() ? Number(r.jamPlan.replace(",", ".")) || null : null, operator: r.operator.trim() || null, aktif: r.aktif });
       setRows((rs) => rs.map((r) => ({ ...r, dirty: false })));
       setMsg({ ok: true, t: `Tersimpan ${d.length} MC.` });
     } catch (e) {
@@ -42,7 +42,7 @@ export default function MasterMc({ mesin, jam }: { mesin: Mesin[]; jam: number }
   async function tambah() {
     try {
       const j = await post({ tambah: baru });
-      setRows((rs) => [...rs, { id: j.mesin.id, kode: j.mesin.kode, jenis: "", type_utama: "", std: "", berat: "", aktif: true, dirty: false }]);
+      setRows((rs) => [...rs, { id: j.mesin.id, kode: j.mesin.kode, jenis: "", type_utama: "", std: "", jamPlan: "", operator: "", aktif: true, dirty: false }]);
       setBaru("");
       setMsg({ ok: true, t: `${j.mesin.kode} ditambahkan.` });
     } catch (e) {
@@ -50,11 +50,11 @@ export default function MasterMc({ mesin, jam }: { mesin: Mesin[]; jam: number }
     }
   }
   const nDirty = rows.filter((r) => r.dirty).length;
-  const kosong = rows.filter((r) => r.aktif && (!toNum(r.std) || !toNum(r.berat))).length;
+  const kosong = rows.filter((r) => r.aktif && !toNum(r.std)).length;
   const cell = "w-full rounded-lg border border-transparent bg-transparent px-2 py-1.5 outline-none transition hover:border-slate-200 hover:bg-white focus:border-brand-600 focus:bg-white focus:ring-4 focus:ring-brand-100";
   return (
     <div>
-      {kosong > 0 && <div className="mb-3 rounded-xl bg-amber-50 px-4 py-2.5 text-sm text-amber-900 ring-1 ring-amber-200">{kosong} MC aktif belum punya std pcs/jam atau berat. Kapasitas dan NG kg untuk MC itu belum bisa dihitung.</div>}
+      {kosong > 0 && <div className="mb-3 rounded-xl bg-amber-50 px-4 py-2.5 text-sm text-amber-900 ring-1 ring-amber-200">{kosong} MC aktif belum punya std pcs/jam. Kapasitas MC itu belum bisa dihitung.</div>}
       <div className="overflow-x-auto rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
         <table className="w-full min-w-[760px] text-sm">
           <thead>
@@ -64,7 +64,8 @@ export default function MasterMc({ mesin, jam }: { mesin: Mesin[]; jam: number }
               <th className="px-2">Type utama</th>
               <th className="w-[140px] px-2 text-right">Std pcs/jam</th>
               <th className="px-2 text-right">Kapasitas/hari</th>
-              <th className="w-[130px] px-2 text-right">Berat/pcs (g)</th>
+              <th className="w-[120px] px-2 text-right" title="Running time standar per hari kerja (seperti Excel)">Running time/hari</th>
+              <th className="w-[170px] px-2">Operator tetap</th>
               <th className="py-2.5 pl-2 pr-5 text-center">Aktif</th>
             </tr>
           </thead>
@@ -93,7 +94,20 @@ export default function MasterMc({ mesin, jam }: { mesin: Mesin[]; jam: number }
                   </td>
                   <td className="px-2 text-right tabular-nums text-slate-500">{std ? n0(std * jam) : "-"}</td>
                   <td className="px-2">
-                    <input inputMode="decimal" className={`${cell} text-right tabular-nums ${!toNum(r.berat) && r.aktif ? "border-amber-300 bg-amber-50" : ""}`} value={r.berat} onChange={(e) => set(i, { berat: e.target.value.replace(/[^\d,]/g, "") })} />
+                    <div className="flex items-center gap-1">
+                      <input inputMode="decimal" className={`${cell} text-right tabular-nums`} placeholder={String(jam)} value={r.jamPlan} onChange={(e) => set(i, { jamPlan: e.target.value.replace(/[^\d.,]/g, "") })} />
+                      <span className="text-xs text-slate-400">jam</span>
+                    </div>
+                  </td>
+                  <td className="px-2">
+                    <select className={cell} value={r.operator} onChange={(e) => set(i, { operator: e.target.value })}>
+                      <option value="">Pilih operator</option>
+                      {[...new Set([...operatorPress, r.operator].filter(Boolean))].map((o) => (
+                        <option key={o} value={o}>
+                          {o}
+                        </option>
+                      ))}
+                    </select>
                   </td>
                   <td className="py-2 pl-2 pr-5 text-center">
                     <button

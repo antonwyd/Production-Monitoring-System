@@ -63,12 +63,22 @@ export async function getSession(): Promise<Session | null> {
   }
 }
 
+// Setelah login: halaman pilih Section (QA / Press / Barrel / ...). /section sendiri mengarahkan
+// ke beranda QA lama bila database modul section belum disambungkan.
 export const HOME_BY_ROLE: Record<Role, string> = {
+  operator: "/",
+  leader: "/section",
+  manager: "/section",
+  admin: "/section",
+  ppic: "/section",
+};
+/** Beranda QA per peran (sebelum ada halaman Section). */
+export const QA_HOME_BY_ROLE: Record<Role, string> = {
   operator: "/",
   leader: "/hari-ini",
   manager: REPORT_HOME,
   admin: "/hari-ini",
-  ppic: "/press",
+  ppic: "/ppic",
 };
 
 /** Untuk halaman: arahkan ke login bila belum login atau perannya tidak cocok. */

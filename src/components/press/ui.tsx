@@ -1,3 +1,4 @@
+import PageHeader from "@/components/ui/PageHeader";
 import type { Status } from "@/lib/press/logic";
 import { STATUS_LABEL } from "@/lib/press/logic";
 
@@ -44,41 +45,20 @@ export function StatusChip({ s, label }: { s: Status; label?: string }) {
   );
 }
 
-type TabKey = "dash" | "input" | "plan" | "pdca" | "master";
+type TabKey = "dash" | "input" | "kirim" | "stok" | "plan" | "pdca" | "master";
 const TABS: { k: TabKey; href: string; label: string; who: "all" | "leader" }[] = [
   { k: "dash", href: "/press", label: "Plan vs Actual", who: "all" },
   { k: "input", href: "/press/input", label: "Input Hasil", who: "leader" },
+  { k: "kirim", href: "/press/kirim", label: "Kirim ke Barrel", who: "leader" },
+  { k: "stok", href: "/press/stok", label: "Stok", who: "all" },
   { k: "plan", href: "/press/plan", label: "Plan PPIC", who: "all" },
   { k: "pdca", href: "/press/pdca", label: "Masalah & PDCA", who: "all" },
   { k: "master", href: "/press/master", label: "Master MC", who: "leader" },
 ];
 
-/** Kepala halaman Press: judul, keterangan singkat, tab segmented. */
-export function PressHeader({ active, canInput, title, sub, children }: { active: TabKey; canInput: boolean; title: string; sub?: React.ReactNode; children?: React.ReactNode }) {
-  return (
-    <header className="mb-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="min-w-0 max-w-full">
-          <div className="text-xs font-semibold uppercase tracking-[0.14em] text-brand-600">Press · PPCIMS</div>
-          <h1 className="mt-0.5 text-2xl font-semibold tracking-tight text-slate-900">{title}</h1>
-          {sub && <p className="mt-1 text-sm text-slate-500">{sub}</p>}
-        </div>
-        <nav className="flex max-w-full overflow-x-auto rounded-xl bg-slate-200/60 p-1 text-sm" aria-label="Menu Press">
-          {TABS.filter((t) => t.who === "all" || canInput).map((t) => (
-            <a
-              key={t.k}
-              href={t.href}
-              aria-current={active === t.k ? "page" : undefined}
-              className={`whitespace-nowrap rounded-lg px-3 py-1.5 font-medium transition ${active === t.k ? "bg-white text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900"}`}
-            >
-              {t.label}
-            </a>
-          ))}
-        </nav>
-      </div>
-      {children && <div className="mt-4 flex flex-wrap items-center gap-2">{children}</div>}
-    </header>
-  );
+/** Kepala halaman Press: judul, keterangan singkat, tab (HP saja). */
+export function PressHeader({ active, canInput, title, sub, actions, children }: { active: TabKey; canInput: boolean; title: string; sub?: React.ReactNode; actions?: React.ReactNode; children?: React.ReactNode }) {
+  return <PageHeader modul="Press" title={title} sub={sub} active={active} actions={actions} tabs={TABS.filter((t) => t.who === "all" || canInput).map((t) => ({ k: t.k, href: t.href, label: t.label }))}>{children}</PageHeader>;
 }
 
 const BULAN = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
@@ -139,7 +119,7 @@ export function Panel({ title, sub, right, children, className = "", pad = true 
           {right}
         </div>
       )}
-      <div className={pad ? "p-5" : ""}>{children}</div>
+      <div className={pad ? "p-5" : "pt-3"}>{children}</div>
     </section>
   );
 }
@@ -161,6 +141,9 @@ export const pct = (v: number | null | undefined) => (v == null ? "-" : `${(v * 
 /** Angka ringkas: 25,5 jt / 120 rb. */
 export const nShort = (v: number) =>
   Math.abs(v) >= 1e6 ? `${(v / 1e6).toLocaleString("id-ID", { maximumFractionDigits: 2 })} jt` : Math.abs(v) >= 1e4 ? `${(v / 1e3).toLocaleString("id-ID", { maximumFractionDigits: 1 })} rb` : n0(v);
+/** Angka ringkas untuk modul produksi: 24.000 -> 24K, 86.400 -> 86,4K, 1.010.400 -> 1,01 jt. Selalu beri tooltip angka penuh. */
+export const nK = (v: number) =>
+  Math.abs(v) >= 1e6 ? `${(v / 1e6).toLocaleString("id-ID", { maximumFractionDigits: 2 })} jt` : Math.abs(v) >= 1e3 ? `${(v / 1e3).toLocaleString("id-ID", { maximumFractionDigits: 1 })}K` : n0(v);
 /** "24.000" -> 24000; kosong -> null. */
 export const parseId = (s: string) => {
   const t = s.replace(/\./g, "").replace(/\s/g, "").replace(",", ".");

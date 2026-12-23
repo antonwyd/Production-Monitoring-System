@@ -6,6 +6,7 @@ const d = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional();
 const num = z.number().finite().nullable().optional();
 export const PatchSchema = z.object({
   mesin_id: z.number().int().nullable().optional(),
+  line: z.enum(["kakei", "jiki"]).nullable().optional(),
   judul: z.string().trim().min(3, "Judul masalah minimal 3 huruf.").max(200).optional(),
   kategori_4m: t(20),
   prioritas: z.enum(PRIORITAS).optional(),

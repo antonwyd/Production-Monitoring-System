@@ -44,11 +44,31 @@ export function ngKg(materialKg: number | null | undefined, pcsOk: number, berat
   return Math.max(0, materialKg - (pcsOk * beratGram) / 1000);
 }
 
-export type Mesin = { id: number; kode: string; jenis: string | null; type_utama: string | null; std_pcs_jam: number | null; berat_pcs_gram: number | null; aktif: boolean };
-export type Hasil = { mesin_id: number; tanggal: string; type: string | null; pcs_ok: number; material_kg: number | null; jam_jalan: number | null; penyebab: string | null; kategori_4m: string | null; catatan: string | null; diinput_oleh: string };
+export type Mesin = { id: number; kode: string; jenis: string | null; type_utama: string | null; std_pcs_jam: number | null; berat_pcs_gram: number | null; aktif: boolean; operator?: string | null; jam_plan_hari?: number | null };
+export type McStatus = "running" | "mati";
+export type Hasil = {
+  mesin_id: number;
+  tanggal: string;
+  type: string | null;
+  pcs_ok: number;
+  material_kg: number | null;
+  /** Jam kerja MC jam normal. */
+  jam_jalan: number | null;
+  /** Jam kerja MC overtime. */
+  jam_ot?: number | null;
+  operator?: string | null;
+  mc_status?: McStatus | null;
+  penyebab: string | null;
+  kategori_4m: string | null;
+  catatan: string | null;
+  diinput_oleh: string;
+  diinput_pada?: string | null;
+  diubah_oleh?: string | null;
+  diubah_pada?: string | null;
+};
 export type PlanCell = { mesin_id: number; tanggal: string; qty: number; type: string | null };
 
-export type Hari = { tanggal: string; plan: number; actual: number | null; status: Status; capIssue: boolean };
+export type Hari = { tanggal: string; plan: number; actual: number | null; status: Status; capIssue: boolean; mati: boolean; jam: number | null; ot: number | null; operator: string | null; type: string | null; penyebab: string | null };
 export type RingkasMc = {
   mesin: Mesin;
   type: string;
@@ -65,6 +85,14 @@ export type RingkasMc = {
   hariCap: number;
   tanpaPenyebab: number;
   ngKg: number | null;
+  /** Jam kerja MC s/d (normal / overtime). */
+  jamNormal: number;
+  jamOt: number;
+  hariMati: number;
+  /** Kondisi MC di input terakhir s/d asOf. */
+  terakhir: { tanggal: string; mc: McStatus; operator: string | null; type: string | null; plan: number; actual: number; jam: number | null; ot: number | null; penyebab: string | null } | null;
+  /** Operator yang paling sering menjalankan MC bulan ini. */
+  operator: string | null;
 };
 
 export function daysOfMonth(bulan: string): string[] {
@@ -93,7 +121,12 @@ export function ringkas(bulan: string, asOf: string, jam: number, mesin: Mesin[]
         hariCap = 0,
         tanpaPenyebab = 0,
         ng = 0,
-        ngAda = false;
+        ngAda = false,
+        jamNormal = 0,
+        jamOt = 0,
+        hariMati = 0;
+      let terakhir: RingkasMc["terakhir"] = null;
+      const ops = new Map<string, number>();
       let type = m.type_utama ?? "";
       const hari: Hari[] = days.map((d) => {
         const p = P.get(key(m.id, d));
@@ -118,11 +151,19 @@ export function ringkas(bulan: string, asOf: string, jam: number, mesin: Mesin[]
             ng += k;
             ngAda = true;
           }
+          if (h) {
+            jamNormal += Number(h.jam_jalan ?? 0);
+            jamOt += Number(h.jam_ot ?? 0);
+            if (h.mc_status === "mati") hariMati++;
+            if (h.operator) ops.set(h.operator, (ops.get(h.operator) ?? 0) + 1);
+            terakhir = { tanggal: d, mc: h.mc_status === "mati" ? "mati" : "running", operator: h.operator ?? null, type: h.type ?? p?.type ?? null, plan: q, actual: h.pcs_ok, jam: h.jam_jalan ?? null, ot: h.jam_ot ?? null, penyebab: h.penyebab };
+          }
         }
-        return { tanggal: d, plan: q, actual, status: st as Status, capIssue };
+        return { tanggal: d, plan: q, actual, status: st as Status, capIssue, mati: h?.mc_status === "mati", jam: h?.jam_jalan ?? null, ot: h?.jam_ot ?? null, operator: h?.operator ?? null, type: h?.type ?? p?.type ?? null, penyebab: h?.penyebab ?? null };
       });
+      const operator = [...ops.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? m.operator ?? null;
       const ach = planSd > 0 ? actualSd / planSd : null;
       const status: Status = planSd <= 0 ? (actualSd > 0 ? "over" : "libur") : statusOf(planSd, actualSd);
-      return { mesin: m, type, capacityHari: cap, planBulan, originalBulan, planSd, actualSd, ach, status, hari, hariLoss, hariOver, hariCap, tanpaPenyebab, ngKg: ngAda ? ng : null };
+      return { mesin: m, type, capacityHari: cap, planBulan, originalBulan, planSd, actualSd, ach, status, hari, hariLoss, hariOver, hariCap, tanpaPenyebab, ngKg: ngAda ? ng : null, jamNormal, jamOt, hariMati, terakhir, operator };
     });
 }
