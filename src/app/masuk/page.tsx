@@ -21,7 +21,7 @@ export default async function MasukPage() {
         <div aria-hidden className="absolute inset-y-0 left-0 z-20 w-1.5 bg-brand-600 lg:w-2" />
         <div className="anim-in relative z-10 px-7 pt-7 lg:px-16 lg:pt-14">
           <div className="flex items-center justify-between gap-3">
-            <img src="/logo-tki.png" alt="PT. Takai Seiki Indonesia" className="h-10 w-auto lg:h-14" />
+            <img src="/logo-tki-ungu.png" alt="PT. Takai Seiki Indonesia" className="h-10 w-auto lg:h-14" />
             <span className="rounded-full border border-brand-600/20 bg-brand-50 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-brand-700 lg:text-xs">Quality Assurance</span>
           </div>
           <h1 className="mt-6 text-[1.7rem] font-extrabold leading-tight text-slate-900 lg:mt-14 lg:text-5xl">
