@@ -711,7 +711,7 @@ body.mem .pair.ot{background:var(--blue-soft);border-color:#D6E3FD}
 body.mem .pair.ot .ph{color:var(--blue)}
 /* header merah gelap, logo putih-merah, tombol Leader putih, tanggal & nama dalam satu kartu putih */
 body.mem .hero{background:linear-gradient(90deg,#1E0B3A 0%,#3B1675 45%,#6D28D9 100%);color:#fff;border-bottom:0}
-body.mem .hero img{content:url(/logo-tki-dark.png)}
+body.mem .hero img{content:url(/logo-tki-ungu-dark.png)}
 body.mem .hero h1{color:#fff}
 body.mem .hero p,body.mem .hero .ver{color:rgba(255,255,255,.72)}
 body.mem .hero-in .mode{background:#fff;color:var(--brand);border:0;border-radius:14px;padding:8px 18px;font-size:14px;font-weight:700;box-shadow:0 4px 12px rgba(0,0,0,.18)}
@@ -779,7 +779,7 @@ body.mem .scr-f .btn{font-size:16px;font-weight:600}
 body.ldr{overflow-x:hidden}
 body.ldr .hero{background:linear-gradient(90deg,#1E0B3A 0%,#3B1675 45%,#6D28D9 100%);border:0;box-shadow:none}
 body.ldr .hero .logo{background:none;padding:0;border-radius:0}
-body.ldr .hero img{content:url(/logo-tki-dark.png);height:36px}
+body.ldr .hero img{content:url(/logo-tki-ungu-dark.png);height:36px}
 @media(max-width:480px){body.ldr .hero img{height:32px}}
 body.ldr .hero h1{font-size:20px;font-weight:600;letter-spacing:-.01em}
 body.ldr .hero p{color:rgba(255,255,255,.72)}
@@ -848,7 +848,7 @@ body.ldr .lband::before{content:"";position:absolute;top:0;bottom:0;left:50%;wid
 <body>
 <header class="hero">
   <div class="hero-in">
-    <div class="logo"><img src="/logo-tki.png" alt="Takai"></div>
+    <div class="logo"><img src="/logo-tki-ungu.png" alt="Takai"></div>
     <div class="t"><h1 id="hTitle">QA Production</h1><p id="hSub">Quality Assurance • Input harian</p><small class="ver">%%VERSI%%</small></div>
     <button type="button" class="avw" id="avw" onclick="bukaLevel()" aria-label="Karakter dan level saya"></button><div class="hero-r"><a class="mode" id="homeLink" href="/hari-ini" target="_top" style="display:none">&#8592; Dashboard</a><a class="mode" id="modeLink" href="#" target="_top" style="display:none"></a><button type="button" class="hlo" id="hLogout" title="Keluar" aria-label="Keluar" onclick="keluar()"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg></button></div>
   </div>
