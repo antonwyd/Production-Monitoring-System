@@ -2043,7 +2043,7 @@ function leaderShell(body){
   var c=L.data?L.data.counts:{};
   var tab=function(k,label){return '<button class="'+(L.tab===k?'on':'')+'" onclick="L.tab=\''+k+'\';loadQueue()">'+label+(c[k]!=null?' '+c[k]:'')+'</button>';};
   return '<div class="lband"><div class="lwho"><span><b>'+esc(L.name)+'</b> · Leader</span>'
-    +'<span class="ldate"><button type="button" onclick="geserTgl(-1)" aria-label="Hari sebelumnya">‹</button><label><b>'+esc(L.date===M.today?'Hari ini':fmtDate(L.date))+'</b><input type="date" value="'+esc(L.date)+'" max="'+esc(M.today)+'" onchange="if(this.value){L.date=this.value;loadQueue()}"></label><button type="button" onclick="geserTgl(1)" '+(L.date>=M.today?'disabled':'')+' aria-label="Hari berikutnya">›</button></span>'
+    +'<span class="ldate"><button type="button" onclick="geserTgl(-1)" aria-label="Hari sebelumnya">‹</button><label title="Pilih tanggal">📅&nbsp;<b>'+esc(L.date===M.today?'Hari ini':fmtDate(L.date))+'</b><input type="date" value="'+esc(L.date)+'" max="'+esc(M.today)+'" onclick="try{this.showPicker()}catch(e){}" onchange="if(this.value){L.date=this.value;loadQueue()}"></label><button type="button" onclick="geserTgl(1)" '+(L.date>=M.today?'disabled':'')+' aria-label="Hari berikutnya">›</button></span>'
     +'<span style="margin-left:auto;display:flex;gap:14px"><a href="/hari-ini" style="text-decoration:none">Hari Ini &amp; Laporan</a><button class="lnk" onclick="keluar()">Keluar</button></span></div>'
     +'<div class="ltabs">'+tab('Menunggu','Menunggu')+tab('Disetujui','Disetujui')+tab('Ditolak','Ditolak')+'</div></div>'
     +body;
