@@ -34,6 +34,12 @@ export default function DateNav({ date, max, label }: { date: string; max: strin
           value={date}
           max={max}
           onChange={(e) => go(e.target.value)}
+          // Di laptop/PC, klik pada input tanggal yang transparan tidak membuka kalender; buka dengan showPicker().
+          onClick={(e) => {
+            try {
+              e.currentTarget.showPicker();
+            } catch {}
+          }}
           className="absolute inset-0 cursor-pointer opacity-0"
           aria-label="Pilih tanggal"
         />
