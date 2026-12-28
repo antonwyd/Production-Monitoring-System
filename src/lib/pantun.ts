@@ -110,7 +110,12 @@ export function jenisKelamin(v: string): "L" | "P" | "" {
   return "";
 }
 
+/** v7.7 (Anton, 28 Des 2026: "hapus kata-kata mutiara ketika kirim laporan, member sudah bosan"): pesan harian MATI.
+ *  Untuk menyalakan lagi: true. Kamus tetap disimpan di src/lib/kamus.ts. */
+export const PESAN_AKTIF = false;
+
 export function pesanKirim(gender: "L" | "P" | "", key: string, date: string, urut?: number): Pesan {
+  if (!PESAN_AKTIF) return { pesan: "" };
   // v7.3: isi netral, jadi yang jenis kelaminnya belum diisi juga dapat pesan.
   return pilihIsi(key, date, gender, urut);
 }

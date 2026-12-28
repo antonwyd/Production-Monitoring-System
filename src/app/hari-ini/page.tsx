@@ -13,7 +13,7 @@ import { buildToday, NG_RANK_MIN_QTY } from "@/lib/views";
 import { withDataAge } from "@/lib/reports";
 import DataStatus from "@/components/DataStatus";
 import { ultahHariIni } from "@/lib/sheets/qa";
-import { statusKamus } from "@/lib/pantun";
+import { PESAN_AKTIF, statusKamus } from "@/lib/pantun";
 
 export const metadata = { title: "Dashboard · QA Production" };
 
@@ -183,7 +183,7 @@ export default async function HariIniPage({ searchParams }: { searchParams: Prom
         {/* v7.3: kamus kata-kata harian hampir habis (hanya admin) */}
         {session.role === "admin" &&
           (() => {
-            const habis = statusKamus(todayJakarta()).filter((x) => x.perluBaru);
+            const habis = PESAN_AKTIF ? statusKamus(todayJakarta()).filter((x) => x.perluBaru) : [];
             if (!habis.length) return null;
             return (
               <div className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
