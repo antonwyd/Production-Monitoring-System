@@ -1,9 +1,10 @@
 import { redirect } from "next/navigation";
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { getSession } from "@/lib/auth";
 import LoginForm from "../login/LoginForm";
 
-export const metadata: Metadata = { title: "Masuk · QA Production", manifest: "/manifest.webmanifest" };
+export const metadata: Metadata = { title: "Masuk · QA Production", manifest: "/manifest.webmanifest", icons: { icon: "/favicon-ungu-48.png?v=1", apple: "/icon-ungu-192.png?v=1" } };
+export const viewport: Viewport = { themeColor: "#6d28d9" }; // v7.8: login member ikut ungu seperti form
 
 const STEPS = [
   { t: "Isi laporan", d: "Part, qty, NG & lost time" },
@@ -15,7 +16,7 @@ const STEPS = [
 export default async function MasukPage() {
   if (await getSession()) redirect("/");
   return (
-    <main className="flex min-h-screen flex-col bg-[#f4f5f7] lg:flex-row lg:bg-white">
+    <main className="tema-ungu flex min-h-screen flex-col bg-[#f4f5f7] lg:flex-row lg:bg-white">
       <section className="relative flex shrink-0 flex-col overflow-hidden bg-gradient-to-b from-white to-[#f4f5f7] lg:min-h-screen lg:w-1/2 lg:border-r lg:border-slate-200">
         <div aria-hidden className="absolute inset-y-0 left-0 z-20 w-1.5 bg-brand-600 lg:w-2" />
         <div className="anim-in relative z-10 px-7 pt-7 lg:px-16 lg:pt-14">
