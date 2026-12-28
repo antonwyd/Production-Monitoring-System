@@ -10,6 +10,7 @@ import { tanggalLahir, ucapanUltah, ulangTahun } from "../ultah";
 import { newSubmissionId, nowJakarta, serialToText, todayJakarta } from "../dates";
 import { googleSheets, type Cell, type Grid, type SheetsIO } from "./client";
 import { buatRiwayat, cekLot, type LotRow } from "../lotCheck";
+import { pctSetting, qtyCek, qtyDikonfirmasi, type QtyStd } from "../qtyCheck";
 
 export class QaError extends Error {}
 
@@ -136,6 +137,10 @@ export type V1Master = {
   today: string;
   /** Member section lain (perbantuan): nama -> section. Tidak wajib 480 menit di form. */
   helpers?: Record<string, string>;
+  /** Standar pcs/jam per "Kategori|Part|Type" = [STKI, Std MC], untuk cek qty tidak wajar (lib/qtyCheck). */
+  std?: QtyStd;
+  qtyWarn?: number;
+  qtyBlock?: number;
 };
 type FullMaster = V1Master & {
   nik: Record<string, string>;
@@ -279,10 +284,23 @@ export function clearMasterCache() {
 
 /** Master Data untuk form member & leader (bentuk sama dengan Code.gs getMasterData). */
 export async function getMasterData(): Promise<V1Master> {
-  const { nik: _n, section, stki: _s, stdMc: _m, settings: _x, ...m } = await readMaster();
+  const full = await readMaster();
+  const { nik: _n, section, stki: _s, stdMc: _m, settings: _x, ...m } = full;
   const helpers: Record<string, string> = {};
   for (const [name, sec] of Object.entries(section)) if (sec && !/\bqa\b/i.test(sec)) helpers[name] = sec;
-  return { ...m, today: todayJakarta(), helpers };
+  return { ...m, today: todayJakarta(), helpers, ...qtyStd(full) };
+}
+
+/** Standar & batas cek qty tidak wajar dari Master Data (STKI kolom K, Std MC, setting "Qty warning"/"Qty block"). */
+function qtyStd(m: FullMaster) {
+  const std: QtyStd = {};
+  for (const [k, v] of Object.entries(m.stki)) if (v > 0) std[k] = [v, 0];
+  for (const [k, v] of Object.entries(m.stdMc)) std[k] = [std[k]?.[0] || 0, v];
+  const set = (label: string, def: number) => {
+    const k = Object.keys(m.settings).find((x) => x.indexOf(label) === 0);
+    return pctSetting(k === undefined ? "" : m.settings[k], def);
+  };
+  return { std, qtyWarn: set("Qty warning", 130), qtyBlock: set("Qty block", 200) };
 }
 
 /** Master Data untuk report di Vercel (NIK, STKI, grup lost time, setting grade). */
@@ -509,6 +527,17 @@ function cekLotQty(items: Item[]) {
   });
 }
 
+/** Qty merah (pcs/jam > batas Qty block): member wajib ketik ulang qty + alasan. Leader edit tidak dicek. */
+function cekQtyWajar(items: Item[], m: V1Master) {
+  const cats: Record<string, V1Category> = {};
+  m.categories.forEach((c) => (cats[c.name] = c));
+  (items || []).forEach((it, i) => {
+    const c = qtyCek(it, m.std || {}, isMc(it, cats[s(it.category)]), m.qtyWarn, m.qtyBlock);
+    if (!qtyDikonfirmasi(it, c))
+      throw new QaError(`Part #${i + 1}: ${c!.rate.toLocaleString("id-ID")} pcs/jam = ${c!.pct}% dari standar, tidak mungkin. Cek qty/menit, atau ketik ulang qty dan isi alasan.`);
+  });
+}
+
 /** Lost time saat lembur: form mengirim ot=true, edit leader mengirim "OT"/"Normal". */
 export const isOtLt = (l: Item) => l?.ot === true || l?.ot === 1 || l?.ot === "1" || l?.ot === "OT";
 
@@ -646,6 +675,7 @@ export async function cekLaporan(dateStr: string, member: string) {
 export async function submitReport(payload: Payload) {
   const m = await getMasterData();
   cekLotQty(payload.items || []);
+  cekQtyWajar(payload.items || [], m);
   const rows = bangunBaris(payload, m); // validasi sekarang, tulis ke Input setelah disetujui
   const items = rows.items,
     lost = payload.lostTimes || [];
