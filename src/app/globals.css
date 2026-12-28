@@ -141,5 +141,5 @@ html:not([data-lang="ja"]) .lang-id, html[data-lang="ja"] .lang-ja { background:
 .lang-light .lang-id, .lang-light .lang-ja { color: #475569; }
 html:not([data-lang="ja"]) .lang-light .lang-id, html[data-lang="ja"] .lang-light .lang-ja { color: #fff; }
 
-/* v7.8 (Anton 28 Des 2026): login member (/masuk) ungu seperti form laporan */
-.tema-ungu { --color-brand-50: #f3eefe; --color-brand-100: #e4d8fd; --color-brand-600: #6d28d9; --color-brand-700: #5b21b6; --color-brand-900: #2e1065; }
+/* v7.11 (Anton 28 Des 2026): login member (/masuk) hijau seperti form laporan */
+.tema-form { --color-brand-50: #EAF5EE; --color-brand-100: #D3EBDC; --color-brand-600: #2F855A; --color-brand-700: #276749; --color-brand-900: #163A28; }
