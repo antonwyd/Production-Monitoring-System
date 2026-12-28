@@ -3,8 +3,8 @@ import type { Metadata, Viewport } from "next";
 import { getSession } from "@/lib/auth";
 import LoginForm from "../login/LoginForm";
 
-export const metadata: Metadata = { title: "Masuk · QA Production", manifest: "/manifest.webmanifest", icons: { icon: "/favicon-ungu-48.png?v=1", apple: "/icon-ungu-192.png?v=1" } };
-export const viewport: Viewport = { themeColor: "#6d28d9" }; // v7.8: login member ikut ungu seperti form
+export const metadata: Metadata = { title: "Masuk · QA Production", manifest: "/manifest.webmanifest", icons: { icon: "/favicon-form-48.png?v=1", apple: "/icon-form-192.png?v=1" } };
+export const viewport: Viewport = { themeColor: "#2F855A" }; // login member ikut warna form (hijau)
 
 const STEPS = [
   { t: "Isi laporan", d: "Part, qty, NG & lost time" },
@@ -16,12 +16,12 @@ const STEPS = [
 export default async function MasukPage() {
   if (await getSession()) redirect("/");
   return (
-    <main className="tema-ungu flex min-h-screen flex-col bg-[#f4f5f7] lg:flex-row lg:bg-white">
+    <main className="tema-form flex min-h-screen flex-col bg-[#f4f5f7] lg:flex-row lg:bg-white">
       <section className="relative flex shrink-0 flex-col overflow-hidden bg-gradient-to-b from-white to-[#f4f5f7] lg:min-h-screen lg:w-1/2 lg:border-r lg:border-slate-200">
         <div aria-hidden className="absolute inset-y-0 left-0 z-20 w-1.5 bg-brand-600 lg:w-2" />
         <div className="anim-in relative z-10 px-7 pt-7 lg:px-16 lg:pt-14">
           <div className="flex items-center justify-between gap-3">
-            <img src="/logo-tki-ungu.png" alt="PT. Takai Seiki Indonesia" className="h-10 w-auto lg:h-14" />
+            <img src="/logo-tki-form.png" alt="PT. Takai Seiki Indonesia" className="h-10 w-auto lg:h-14" />
             <span className="rounded-full border border-brand-600/20 bg-brand-50 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-brand-700 lg:text-xs">Quality Assurance</span>
           </div>
           <h1 className="mt-6 text-[1.7rem] font-extrabold leading-tight text-slate-900 lg:mt-14 lg:text-5xl">
