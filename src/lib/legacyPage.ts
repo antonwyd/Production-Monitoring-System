@@ -299,6 +299,8 @@ textarea.in{height:auto;min-height:48px;padding:12px 14px;resize:vertical}
 .st3 small{display:block;font-size:12px;color:var(--muted)}.st3 b{font-size:17px;font-variant-numeric:tabular-nums}.st3 b em{font-style:normal;font-size:12px;font-weight:500;color:var(--muted)}
 .lerr{margin:0 14px 12px;padding:10px 12px;border-radius:10px;background:var(--red-soft);color:var(--red-d);font-size:13px;border:1px solid #F3B4B4}.lerr b{display:block;margin-bottom:4px;font-size:14px}.lerr li{margin:2px 0 0 16px}
 .kvs{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.kv{background:#fff;border:1px solid var(--line2);border-radius:8px;padding:3px 8px;font-size:12.5px;color:var(--ink)}.kv small{color:var(--muted);margin-right:4px;font-size:11px}.kv.bad{background:var(--red-soft);border-color:#F3B4B4;color:var(--red-d);font-weight:700}
+.qc{margin-top:10px;padding:10px 12px;border-radius:12px;font-size:13.5px;line-height:1.4}.qc small{display:block;margin-top:3px;font-size:12.5px}.qc.ok{background:#F3F6F9;color:#475467;padding:7px 12px}.qc.w{background:#FEF7C3;color:#7A5300;border:1px solid #F5D565}.qc.bad{background:#FEECEC;color:#8E1116;border:1.5px solid #E5484D}.qc.bad .f{margin-top:10px}.qc.bad .lb{color:#8E1116}.qcu{display:block;margin-top:3px;font-weight:700;color:#B42318}.qcu.ok{color:#15803D}.qcl{margin-top:4px;font-size:12.5px;color:#475467}.qcl.w{color:#9A3412;font-weight:600}
+.bdgs{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex:none}.bdg.qx{background:#FFEDD5;color:#C2410C;border:1px solid #FDBA74}.lqty{margin:0 14px 12px;padding:10px 12px;border-radius:10px;background:#FFF1E6;color:#9A3412;font-size:13px;border:1.5px solid #FB923C}.lqty b{display:block;margin-bottom:4px;font-size:14px}.lqty li{margin:2px 0 0 16px}.kv.qx{background:#FFF1E6;border-color:#FB923C;color:#C2410C;font-weight:700}
 .lcek{margin:0 14px 12px;padding:10px 12px;border-radius:10px;background:#FFF4E5;color:#8A4B00;font-size:13px;border:1px solid #F0C080}.lcek b{display:block;margin-bottom:4px;font-size:14px}.lcek li{margin:2px 0 0 16px}.kv.cek{background:#FFF4E5;border-color:#F0C080;color:#8A4B00;font-weight:700}
 .lwarn{margin:0 14px 12px;padding:8px 10px;border-radius:10px;background:var(--warn-soft);color:#9A3412;font-size:13px;font-weight:500}
 .lc-d{border-top:1px solid var(--line2);background:#FAFBFC}
@@ -1018,6 +1020,28 @@ function freshState(keepMember){
 // Part di mesin (bagian PF): menit yang diisi adalah menit MC jalan, waktu operator diisi sekali per laporan.
 function isMc(it){var c=cat(it.category);return !!(c&&c.machines.length&&it.mc&&it.mc!=='-'&&it.mcMin!==undefined);}
 function mcItems(){return S.items.filter(isMc);}
+// v7.5: cek qty tidak wajar. pcs/jam baris ini dibanding standar Master Data (MC: qty / menit MC vs Std MC; lainnya: qty / menit orang vs STKI).
+// Di atas M.qtyWarn% (130) = kuning, di atas M.qtyBlock% (200) = merah: qty harus diketik ulang + alasan. Sama dengan src/lib/qtyCheck.ts.
+function QW(){return M.qtyWarn||130;}
+function QB(){return M.qtyBlock||200;}
+function qtyCek(it){
+  var mc=isMc(it),q=n(it.normalQty)+n(it.otQty),m=mc?n(it.mcMin)+n(it.mcOtMin):n(it.normalMin)+n(it.otMin);
+  var t=String(it.type||'').trim();if(t==='-')t='';var e=(M.std||{})[it.category+'|'+it.part+'|'+t],sd=e?(mc?e[1]||e[0]:e[0]):0;
+  if(!q||!m||!sd)return null;var r=q/(m/60),p=Math.round(r/sd*100);
+  return {rate:Math.round(r),std:sd,pct:p,lvl:p>QB()?2:p>QW()?1:0,mc:mc,q:q};
+}
+function qtyOk(it){var c=qtyCek(it);return !c||c.lvl<2||(String(it.qtyUlang||'').trim()===String(c.q)&&String(it.qtyAlasan||'').trim().length>=5);}
+function qcTeks(c){return fmt(c.rate)+' pcs/jam'+(c.mc?' per MC':'')+' = '+c.pct+'% dari standar '+fmt(c.std);}
+function qcHtml(it,ix){
+  var c=qtyCek(it);if(!c)return '';
+  if(c.lvl===0)return '<div class="qc ok">= <b>'+fmt(c.rate)+'</b> pcs/jam'+(c.mc?' per MC':'')+' · '+c.pct+'% dari standar '+fmt(c.std)+'</div>';
+  if(c.lvl===1)return '<div class="qc w"><b>⚠️ '+esc(qcTeks(c))+'</b><small>Cek lagi qty dan menitnya. Biasanya paling tinggi ±'+fmt(Math.round(c.std*QW()/100))+' pcs/jam. Kalau sudah benar, tetap bisa dikirim.</small></div>';
+  var u=String(it.qtyUlang||'').trim(),cocok=u===String(c.q);
+  return '<div class="qc bad"><b>⛔ Tidak mungkin: '+esc(qcTeks(c))+'</b><small>Biasanya paling tinggi ±'+fmt(Math.round(c.std*QW()/100))+' pcs/jam. Cek qty dan menit (salah ketik nol?). Kalau memang benar, ketik ulang total qty dan tulis alasannya.</small>'
+    +'<label class="f" data-k="qtyUlang"><span class="lb">Ketik ulang total qty ('+(n(it.otQty)&&n(it.normalQty)?'normal + OT':'pcs')+')</span><input class="in num" inputmode="numeric" autocomplete="off" value="'+esc(it.qtyUlang||'')+'" oninput="setQc('+ix+',\'qtyUlang\',this.value)"><small class="qcu'+(cocok?' ok':'')+'" id="qcu'+it.id+'">'+(u?(cocok?'✓ Sama':'✗ Belum sama dengan '+fmt(c.q)):'')+'</small></label>'
+    +'<label class="f" data-k="qtyAlasan"><span class="lb">Alasan qty setinggi ini</span><input class="in" autocomplete="off" placeholder="Contoh: part kecil, 2 MC digabung" value="'+esc(it.qtyAlasan||'')+'" oninput="setQc('+ix+',\'qtyAlasan\',this.value)"></label></div>';
+}
+function setQc(ix,k,v){var it=S.items[ix];it[k]=v;changed();if(k==='qtyUlang'){var c=qtyCek(it),e=$('qcu'+it.id);if(c&&e){var u=String(v).trim(),ok=u===String(c.q);e.textContent=u?(ok?'✓ Sama':'✗ Belum sama dengan '+fmt(c.q)):'';e.className='qcu'+(ok?' ok':'');}}var el=$('it'+it.id),f=el&&el.querySelector('[data-k="'+k+'"]');if(f)f.classList.remove('err');}
 // Satu MC hanya bisa jalan maksimal waktu kerja per hari. Bila 2 lot di MC yang sama, menit MC harus dibagi per lot.
 // Total menit MC per mesin (semua lot dijumlah) untuk ringkasan di form, layar kirim dan halaman leader.
 function mcTot(items){
@@ -1281,7 +1305,7 @@ function itemHtml(it,ix){
   var mc=isMc(it);
   h+=pairHtml(ix,IC.gear+'Normal','normalQty',mc?'mcMin':'normalMin',it,mc);
   h+=pairHtml(ix,IC.clk+'Lembur (OT)','otQty',mc?'mcOtMin':'otMin',it,mc);
-  h+='</div>';
+  h+='</div><div id="qc'+it.id+'">'+qcHtml(it,ix)+'</div>';
   h+='<div class="grid g2" style="margin-top:12px">'
     +'<label class="f" data-k="lot"><span class="lb">Lot</span><input class="in" inputmode="numeric" pattern="[0-9]*" maxlength="9" autocomplete="off" placeholder="9 angka, contoh 312608097" value="'+esc(it.lot)+'" oninput="var v=this.value.replace(/\D/g,\'\').slice(0,9);if(v!==this.value)this.value=v;setF('+ix+',\'lot\',v);var e=$(\'lc'+it.id+'\');if(e)e.innerHTML=lotInfo(v)"><small class="ob-i" id="lc'+it.id+'">'+lotInfo(it.lot)+'</small></label>'
     +'<label class="f" data-k="oiban"><span class="lb">Oiban</span><input class="in" type="text" inputmode="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Contoh: 1-6, 8" value="'+esc(it.oiban)+'" oninput="setF('+ix+',\'oiban\',this.value);var e=$(\'ob'+it.id+'\');if(e)e.innerHTML=oibanInfo(this.value)"><small class="ob-i" id="ob'+it.id+'">'+oibanInfo(it.oiban)+'</small></label></div>';
@@ -1322,6 +1346,7 @@ function setF(ix,k,v,rerender){
   var it=S.items[ix],el=$('it'+it.id);
   var sm=$('li'+it.id);sm=sm&&sm.querySelector('.ttl small');if(sm)sm.textContent=itemSummary(it);
   if(el){var f=el.querySelector('[data-k="'+k+'"]');if(f)f.classList.remove('err');}
+  if(/^(normalQty|otQty|normalMin|otMin|mcMin|mcOtMin)$/.test(k)){var qd=$('qc'+it.id);if(qd)qd.innerHTML=qcHtml(it,ix);}
 }
 function setNg(ix,k,v){
   var it=S.items[ix];it.ng[k]=v;changed();
@@ -1792,6 +1817,7 @@ function validate(){
       if(n(it.otQty)&&!n(it.otMin))mark(ix,'otMin',L+'menit OT belum diisi',ix);
     }
     var ob=uraiOiban(it.oiban);if(ob.err)mark(ix,'oiban',L+ob.err,ix);
+    if(!qtyOk(it)){var qk=qtyCek(it),u=String(it.qtyUlang||'').trim();mark(ix,u!==String(qk.q)?'qtyUlang':'qtyAlasan',L+qk.pct+'% dari standar, tidak mungkin. Cek qty/menit, atau ketik ulang qty + isi alasan',ix);}
     var li=lainIdx(c);if(li>=0&&n(it.ng[li])&&!String(it.ngNote||'').trim()){it.ngOpen=true;mark(ix,'ngNote',L+'NG Lain-lain diisi, tulis catatan jenis NG-nya',ix);}
   });
   var mcF=filledItems.filter(isMc);
@@ -1843,7 +1869,8 @@ function openReview(){
     var mc=isMc(it),iq=n(it.normalQty)+n(it.otQty),im=mc?n(it.mcMin)+n(it.mcOtMin):n(it.normalMin)+n(it.otMin),ing=it.ng.reduce(function(a,b){return a+n(b);},0),ob=uraiOiban(it.oiban).list.length,nt=ngText(it);
     q+=iq;ng+=ing;
     var info=[it.category,it.mc&&it.mc!=='-'?it.mc:'',fmt(im)+(mc?' menit MC':' menit'),it.lot?'Lot '+it.lot:'',it.oiban?'Oiban '+it.oiban+(ob>1?' ('+ob+')':''):''].filter(Boolean).join(' · ');
-    rows+='<div class="prow"><div class="tp"><b>'+esc(it.part)+' '+esc(it.type&&it.type!=='-'?it.type:'')+'</b><b>'+fmt(iq)+' pcs</b></div><div class="in2">'+esc(info)+'</div>'+(nt?'<div class="ngl">'+esc(nt)+'</div>':'')+'</div>';
+    var qk=qtyCek(it);
+    rows+='<div class="prow"><div class="tp"><b>'+esc(it.part)+' '+esc(it.type&&it.type!=='-'?it.type:'')+'</b><b>'+fmt(iq)+' pcs</b></div><div class="in2">'+esc(info)+'</div>'+(nt?'<div class="ngl">'+esc(nt)+'</div>':'')+(qk?'<div class="qcl'+(qk.lvl?' w':'')+'">'+(qk.lvl?'⚠️ ':'')+esc(qcTeks(qk))+(qk.lvl===2&&it.qtyAlasan?' · Alasan: '+esc(it.qtyAlasan):'')+'</div>':'')+'</div>';
   });
   if(mcItems().length)rows+='<div class="prow">'+mcBox(S.items,S.date)+'</div>';
   if(mcItems().length)rows+='<div class="prow lost">Waktu operator di mesin: <b>'+fmt(opMin('min'))+' mnt</b>'+(opMin('ot')?' + OT <b>'+fmt(opMin('ot'))+' mnt</b>':'')+' (dibagi ke '+mcItems().length+' MC sesuai menit MC jalan)</div>';
@@ -1858,6 +1885,7 @@ function openReview(){
   if(tot>wajib())w.push('Menit normal + lost time ('+fmt(tot)+') melebihi waktu kerja '+(izinMin()?wajib()+' menit (480 dikurangi izin)':'normal '+M.normalMin+' menit')+'.');
   if(o>otMaxMin(S.date))w.push('Jam OT ('+fmt(o/60)+') melebihi batas '+fmt(otMaxMin(S.date)/60)+' jam per hari'+(libur()?' libur':'')+'.');
   w=w.concat(lotOibanWarn(items));
+  items.forEach(function(it){var qk=qtyCek(it);if(qk&&qk.lvl)w.push(it.part+' '+(it.type&&it.type!=='-'?it.type+' ':'')+(it.mc&&it.mc!=='-'?it.mc+' ':'')+': '+qcTeks(qk)+'. Leader akan cek qty ini satu per satu.');});
   h='<div class="notice" style="margin:0 0 12px">'+IC.warn+'<div><b>Pastikan oiban, lot, serta menit sudah benar.</b> Kamu sering salah loh ya. Hati-hati, periksa kembali. Jika kamu sudah yakin, silakan kirim.</div></div>'+h;
   if(w.length)h+='<div class="warns">'+w.map(function(x){return '<div class="notice">'+IC.warn+'<div>'+esc(x)+' Tetap bisa dikirim bila memang benar.</div></div>';}).join('')+'</div>';
   $('rvTitle').textContent='Hey '+S.member+'!';$('rvBody').innerHTML=h;$('btnConfirm').textContent=S.editId?'Simpan perubahan':'Kirim laporan';$('revOv').classList.add('open');
@@ -1869,7 +1897,7 @@ function send(){
   var items=validate();if(!items){closeReview();return;}
   var b=$('btnConfirm');SENDING=true;b.disabled=true;b.innerHTML='<span class="spin"></span> Mengirim…';
   var payload={date:S.date,member:S.member,
-    items:items.map(function(it){var o={category:it.category,part:it.part,type:it.type,mc:it.mc,normalQty:it.normalQty,normalMin:it.normalMin,otQty:it.otQty,otMin:it.otMin,lot:it.lot,oiban:it.oiban,ng:it.ng};if(String(it.ngNote||'').trim()&&lainIdx(cat(it.category))>=0&&n(it.ng[lainIdx(cat(it.category))]))o.ngNote=String(it.ngNote).trim();if(isMc(it)){o.mcMin=it.mcMin;o.mcOtMin=it.mcOtMin;}return o;}),
+    items:items.map(function(it){var o={category:it.category,part:it.part,type:it.type,mc:it.mc,normalQty:it.normalQty,normalMin:it.normalMin,otQty:it.otQty,otMin:it.otMin,lot:it.lot,oiban:it.oiban,ng:it.ng};if(String(it.ngNote||'').trim()&&lainIdx(cat(it.category))>=0&&n(it.ng[lainIdx(cat(it.category))]))o.ngNote=String(it.ngNote).trim();if(isMc(it)){o.mcMin=it.mcMin;o.mcOtMin=it.mcOtMin;}var qk=qtyCek(it);if(qk&&qk.lvl===2){o.qtyUlang=String(it.qtyUlang||'').trim();o.qtyAlasan=String(it.qtyAlasan||'').trim();}return o;}),
     lostTimes:S.lost.map(function(l){var o={type:l.type,minutes:l.minutes,remarks:l.remarks};if(isOtLt(l))o.ot=true;return o;}),replaceId:S.editId||''};
   if(items.some(isMc))payload.op={min:S.op.min,ot:S.op.ot};
   if(izinMin())payload.izin={jenis:S.izin.jenis,min:izinMin(),ket:String(S.izin.ket||'').trim()};
@@ -2053,6 +2081,8 @@ function renderQueue(){
       var nok=list.filter(function(s){return !perluCek(s);}).length;
       h+='<div class="lrow"><button class="btn green" '+(nok?'':'disabled')+' onclick="approveAllOk()">Setujui semua yang lengkap ('+nok+')</button></div>';
     } else h+='<div style="height:14px"></div>';
+    if(pend){var qf=function(s){return masalah(s).qty.length?0:1;},tl=function(s){return L.date&&s.date<L.date?0:1;};list=list.map(function(s,i){return {s:s,i:i};}).sort(function(a,b){return tl(a.s)-tl(b.s)||qf(a.s)-qf(b.s)||a.i-b.i;}).map(function(x){return x.s;});
+      var nQ=list.filter(function(s){return qf(s)===0;}).length;if(nQ)h+='<div class="telat" style="background:#FFF1E6;border-color:#FB923C"><b>📦 '+nQ+' kiriman dengan qty tidak wajar (di atas '+QW()+'% standar)</b><small>Kemungkinan salah ketik qty. Ditaruh paling atas dan tidak ikut "Setujui semua". Cek ke barang / kartu, lalu Edit bila salah.</small></div>';}
     if(pend){var nLot=0,nBaris=0;list.forEach(function(s){var k=(s.cekLot||[]).length;if(k){nLot++;nBaris+=k;}});if(nLot)h+='<div class="telat" style="background:#FFF4E5"><b>🔍 '+nBaris+' lot perlu dicek di '+nLot+' kiriman</b><small>Lot salah awalan/bulan, belum pernah dilaporkan untuk part itu, atau mirip lot lain (kemungkinan salah ketik). Cocokkan dengan kartu lot, lalu Edit bila salah.</small></div>';}
     var nTel=pend&&L.date?list.filter(function(s){return s.date<L.date;}).length:0,sudahJudul=false;
     if(nTel)h+='<div class="telat"><b>⏳ '+nTel+' kiriman dari tanggal sebelumnya belum divalidasi</b><small>Biasanya kiriman ulang setelah ditolak. Mohon divalidasi dulu.</small></div>';
@@ -2061,12 +2091,13 @@ function renderQueue(){
       var t=subTotals(s),ms=masalah(s),w=ms.list,id=esc(s.id),tot=t.mn+t.lt,open=L.open[s.id]!==undefined?L.open[s.id]:pend;
       var hp=helperOf(s.member),lbr=isLibur(s.date),info=[];if(lbr)info.push('Hari libur: semua kerja dihitung OT, tidak perlu '+M.normalMin+' menit');else if(hp)info.push('Perbantuan dari section '+hp+': menit tidak harus '+M.normalMin);else{var WJ=wajibOf(s);if(izinMinOf(s.izin))info.push('🕒 '+izinTeks(s.izin)+': waktu kerja wajib '+WJ+' menit');if(Math.abs(tot-WJ)>=1&&tot<WJ)info.push('Total menit '+fmt(tot)+', kurang '+fmt(WJ-tot)+' dari '+WJ+' (cek apakah ada kiriman lain hari ini)');}
       var cats={};s.items.forEach(function(it){cats[it.category]=1;});
-      var bdg=pend?(w.length?'<span class="bdg no">'+w.length+' kesalahan</span>':ms.cek.length?'<span class="bdg w">Cek lot</span>':'<span class="bdg">Lengkap</span>'):(s.status==='Disetujui'?'<span class="bdg">Disetujui</span>':'<span class="bdg no">Ditolak</span>');
+      var bdg=(pend&&ms.qty.length?'<span class="bdgs"><span class="bdg qx">Qty tidak wajar '+ms.qmax+'%</span>':'')+(pend?(w.length?'<span class="bdg no">'+w.length+' kesalahan</span>':ms.cek.length?'<span class="bdg w">Cek lot</span>':ms.qty.length?'':'<span class="bdg">Lengkap</span>'):(s.status==='Disetujui'?'<span class="bdg">Disetujui</span>':'<span class="bdg no">Ditolak</span>'))+(pend&&ms.qty.length?'</span>':'');
       var sub=(L.date&&s.date===L.date?'':'<b style="color:#9b1b1f">'+esc(fmtDate(s.date))+'</b> · ')+'Kirim '+esc(s.sent.slice(11,16).replace(':','.'))+(Object.keys(cats).length?' · '+esc(Object.keys(cats).join(', ')):'')+' · '+(s.items.length?s.items.length+' part':'hanya lost time');
       var pct=t.q+t.ng>0&&t.ng?(t.ng/(t.q+t.ng)*100).toLocaleString('id-ID',{maximumFractionDigits:2})+'%':'';
       h+='<div class="lc'+(open?' open':'')+'" id="sc'+id+'"><div class="lc-h" onclick="toggleSc(\''+id+'\')"><span class="av">'+esc(inisial(s.member))+'</span><div class="grow"><b>'+esc(s.member)+'</b><small>'+sub+'</small></div>'+bdg+'</div>';
       h+='<div class="st3"><div><small>Hasil</small><b>'+fmt(t.q)+'</b></div><div><small>NG</small><b>'+fmt(t.ng)+(pct?' <em>'+pct+'</em>':'')+'</b></div><div><small>Menit</small><b'+(Math.abs(tot-(hp||lbr?M.normalMin:wajibOf(s)))>=1&&!((hp||lbr)&&tot<M.normalMin)?' class="wc"':'')+'>'+fmt(tot)+(!hp&&!lbr&&izinMinOf(s.izin)?' <em>izin '+fmt(izinMinOf(s.izin))+'</em>':'')+(t.ot?' <em>+OT '+fmt(t.ot)+'</em>':'')+'</b></div></div>';
       if(w.length)h+='<div class="lerr"><b>'+w.length+' kesalahan, cek dulu sebelum disetujui</b><ul style="margin:0;padding:0">'+w.map(function(x){return '<li>'+esc(x)+'</li>';}).join('')+'</ul></div>';
+      if(pend&&ms.qty.length)h+='<div class="lqty"><b>📦 Qty tidak wajar, cek ke barang / kartu sebelum disetujui</b><ul style="margin:0;padding:0">'+ms.qty.map(function(x){return '<li>'+esc(x)+'</li>';}).join('')+'</ul></div>';
       if(pend&&ms.cek.length)h+='<div class="lcek"><b>🔍 Cek lot dengan kartu lot / barang sebelum disetujui</b><ul style="margin:0;padding:0">'+ms.cek.map(function(x){return '<li>'+esc(x)+'</li>';}).join('')+'</ul></div>';
       info.forEach(function(x){h+='<div class="lwarn">'+esc(x)+'</div>';});
       if(s.edited)h+='<div class="ldec">Diedit '+esc(s.edited)+'</div>';
@@ -2080,7 +2111,7 @@ function renderQueue(){
           +(it.mc&&it.mc!=='-'?kv('Mesin',it.mc,b.mc):'')
           +(b.lotCek&&!b.lot?'<span class="kv cek"><small>Lot</small>'+esc(it.lot)+' 🔍</span>':kv('Lot',it.lot||'(kosong)',b.lot))
           +kv('Oiban',(it.oiban||'-')+(ob>1?' ('+ob+')':''),b.oiban)
-          +kv('Qty',qty||'-',b.qty)
+          +(b.qx&&!b.qty?'<span class="kv qx"><small>Qty</small>'+esc(qty||'-')+' ('+b.qx+'%)</span>':kv('Qty',qty||'-',b.qty))
           +(mc?kv('Menit MC',fmt(n(it.mcMin))+(n(it.mcOtMin)?' + OT '+fmt(n(it.mcOtMin)):''),b.mc):kv('Menit',fmt(n(it.normalMin))+(n(it.otMin)?' + OT '+fmt(n(it.otMin)):''),false))
           +'</div>'+(nt?'<div class="ngl">'+esc(nt)+'</div>':'')+'</div>';
       });
@@ -2156,15 +2187,18 @@ function masalah(s){
   // v7.2: petunjuk lot dari server (lib/lotCheck): err = pasti salah, selain itu perlu dicek (lot baru / mirip lot lain).
   var cek=[];(s.cekLot||[]).forEach(function(c){var it=s.items[c.i]||{},nm='#'+(c.i+1)+' '+(it.part||'')+(it.mc&&it.mc!=='-'?' '+it.mc:'');if(c.err){tandai(c.i,'lot');list.push(nm+': '+c.msg);}else{(bad[c.i]=bad[c.i]||{}).lotCek=true;cek.push(nm+': '+c.msg);}});
   mcOver(s.items,s.date).forEach(function(x){s.items.forEach(function(it,i){if(it.mc===x.mc)tandai(i,'mc');});list.push(x.msg);});
+  // v7.5: qty tidak wajar (pcs/jam > batas kuning Master Data), tidak ikut setujui semua.
+  var qty=[],qmax=0;s.items.forEach(function(it,i){var c=qtyCek(it);if(!c||!c.lvl)return;(bad[i]=bad[i]||{}).qx=c.pct;qmax=Math.max(qmax,c.pct);qty.push('#'+(i+1)+' '+it.part+(it.type&&it.type!=='-'?' '+it.type:'')+(it.mc&&it.mc!=='-'?' '+it.mc:'')+': '+qcTeks(c)+(it.qtyAlasan?'. Alasan member: "'+it.qtyAlasan+'"':''));});
   if(isLibur(s.date)&&t.mn>0)list.push('Hari libur: ada menit normal '+fmt(t.mn)+', harusnya diisi sebagai OT');
   else if(!hp&&t.mn+t.lt>wajibOf(s))list.push('Menit normal + lost time '+fmt(t.mn+t.lt)+', lebih dari '+wajibOf(s)+(izinMinOf(s.izin)?' (480 dikurangi izin '+fmt(izinMinOf(s.izin))+')':''));
   if(t.ot>otMaxMin(s.date))list.push('OT '+fmt(t.ot/60)+' jam, lewat batas '+fmt(otMaxMin(s.date)/60)+' jam'+(isLibur(s.date)?' (hari libur)':''));
-  return {list:list,bad:bad,cek:cek};
+  return {list:list,bad:bad,cek:cek,qty:qty,qmax:qmax};
 }
 // Kiriman dengan kesalahan atau lot yang perlu dicek tidak ikut "Setujui semua yang lengkap".
-function perluCek(s){var m=masalah(s);return m.list.length>0||m.cek.length>0;}
+function perluCek(s){var m=masalah(s);return m.list.length>0||m.cek.length>0||m.qty.length>0;}
 function approveOne(id){
-  var s=L.data.list.filter(function(x){return x.id===id;})[0],mm=s?masalah(s):{list:[],cek:[]},m=mm.list;
+  var s=L.data.list.filter(function(x){return x.id===id;})[0],mm=s?masalah(s):{list:[],cek:[],qty:[]},m=mm.list;
+  if(!m.length&&mm.qty.length&&!confirm('Qty kiriman '+s.member+' tidak wajar:\n- '+mm.qty.slice(0,6).join('\n- ')+'\n\nSudah dicek ke barang / kartu dan qty memang benar? Tekan OK untuk setujui. Bila salah, Edit dulu.'))return;
   if(!m.length&&mm.cek.length&&!confirm('Lot kiriman '+s.member+' perlu dicek:\n- '+mm.cek.slice(0,6).join('\n- ')+'\n\nSudah dicocokkan dengan kartu lot dan benar? Tekan OK untuk setujui.'))return;
   if(m.length&&!confirm('Kiriman '+s.member+' masih ada '+m.length+' kesalahan:\n- '+m.slice(0,6).join('\n- ')+(m.length>6?'\n...':'')+'\n\nTetap setujui? Lebih baik Edit atau Tolak dulu.'))return;
   decide([id],'ok','');
