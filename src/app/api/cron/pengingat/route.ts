@@ -2,7 +2,7 @@ import { handle } from "@/lib/api";
 import { requireApiRole } from "@/lib/auth";
 import { addDays, todayJakarta } from "@/lib/dates";
 import { ditolakBelumUlang, menungguTelat, namaAdmin, namaLeader } from "@/lib/sheets/qa";
-import { statusKamus } from "@/lib/pantun";
+import { PESAN_AKTIF, statusKamus } from "@/lib/pantun";
 import { kirimKe } from "@/lib/push";
 import { buildToday } from "@/lib/views";
 
@@ -52,7 +52,7 @@ export async function GET(req: Request) {
       });
     }
     // v7.3: kamus kata-kata harian hampir habis -> ingatkan admin setiap Senin supaya kamus diganti baru.
-    const kamus = statusKamus(hari).filter((x) => x.perluBaru);
+    const kamus = PESAN_AKTIF ? statusKamus(hari).filter((x) => x.perluBaru) : [];
     if (kamus.length && new Date(`${hari}T00:00:00Z`).getUTCDay() === 1) {
       terkirim += await kirimKe(await namaAdmin(), {
         title: "📖 Kamus kata-kata harian hampir habis",

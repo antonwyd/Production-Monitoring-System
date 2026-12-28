@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { KAMUS_BIJAK, KAMUS_JENAKA, KAMUS_KEHIDUPAN, KAMUS_SEMANGAT, KAMUS_TEBAK, KAMUS_ULTAH } from "../src/lib/kamus";
-import { jenisKelamin, pesanKirim, pilihIsi, urutNomor } from "../src/lib/pantun";
+import { PESAN_AKTIF, jenisKelamin, pesanKirim, pilihIsi, urutNomor } from "../src/lib/pantun";
 
 const tgl = (awal: string, i: number) => new Date(Date.parse(awal + "T00:00:00Z") + i * 86400000).toISOString().slice(0, 10);
 const DAFTAR = { kehidupan: KAMUS_KEHIDUPAN, semangat: KAMUS_SEMANGAT, jenaka: KAMUS_JENAKA, bijak: KAMUS_BIJAK, tebak: KAMUS_TEBAK.map((t) => t.q) };
@@ -32,9 +32,9 @@ describe("pesan setelah kirim", () => {
   it("laki-laki, perempuan, dan yang jenis kelaminnya kosong dapat isi dari daftar yang sama", () => {
     for (let u = 0; u < 5; u++) {
       const d = tgl("2026-12-07", u);
-      expect(pesanKirim("L", "x", d, 7).pesan).toBe(pesanKirim("P", "x", d, 7).pesan);
-      expect(pesanKirim("", "x", d, 7).pesan).toBe(pesanKirim("P", "x", d, 7).pesan);
-      expect(pesanKirim("L", "x", d, 7).sholat).toBeUndefined();
+      expect(pilihIsi("x", d, "L", 7).pesan).toBe(pilihIsi("x", d, "P", 7).pesan);
+      expect(pilihIsi("x", d, "", 7).pesan).toBe(pilihIsi("x", d, "P", 7).pesan);
+      expect(pilihIsi("x", d, "L", 7).sholat).toBeUndefined();
     }
   });
   it("satu orang tidak dapat isi yang sama sebelum daftar habis", () => {
@@ -47,7 +47,7 @@ describe("pesan setelah kirim", () => {
   it("80 orang campur laki-laki/perempuan di hari yang sama dapat isi berbeda, setiap hari kerja selama setahun", () => {
     for (let d = 0; d < 365; d++) {
       const date = tgl("2026-12-07", d);
-      const isi = Array.from({ length: 80 }, (_, u) => pesanKirim(u % 2 ? "L" : "P", `nik${u}`, date, u).pesan);
+      const isi = Array.from({ length: 80 }, (_, u) => pilihIsi(`nik${u}`, date, u % 2 ? "L" : "P", u).pesan);
       if (!isi[0]) continue;
       expect(new Set(isi).size).toBe(80);
     }
@@ -73,7 +73,7 @@ describe("kamus habis: otomatis", () => {
     // Senin 82 minggu setelah mulai: putaran kedua untuk kehidupan (80 isi)
     const senin = tgl("2026-12-07", 82 * 7);
     expect(mingguKamus(senin)).toBe(82);
-    const isi = Array.from({ length: 80 }, (_, u) => pesanKirim("P", `n${u}`, senin, u).pesan);
+    const isi = Array.from({ length: 80 }, (_, u) => pilihIsi(`n${u}`, senin, "P", u).pesan);
     expect(new Set(isi).size).toBe(80);
     // satu orang dalam putaran kedua juga tidak berulang, dan urutannya beda dengan putaran pertama
     const p1 = Array.from({ length: 80 }, (_, w) => pilihIsi("a", tgl("2026-12-07", w * 7), "P", 3).pesan);
@@ -86,5 +86,12 @@ describe("kamus habis: otomatis", () => {
     expect(dekat.sisaMinggu).toBe(7);
     expect(dekat.perluBaru).toBe(true);
     expect(statusKamus(tgl("2026-12-07", 90 * 7)).find((x) => x.tema === "kehidupan")!.sisaMinggu).toBe(0);
+  });
+});
+
+describe("v7.7: pesan setelah kirim dimatikan", () => {
+  it("pesanKirim kosong untuk semua orang selama PESAN_AKTIF = false", () => {
+    expect(PESAN_AKTIF).toBe(false);
+    for (let d = 0; d < 7; d++) expect(pesanKirim("P", "201001", tgl("2026-12-28", d), 3)).toEqual({ pesan: "" });
   });
 });
