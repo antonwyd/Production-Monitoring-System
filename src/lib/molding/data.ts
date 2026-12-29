@@ -27,7 +27,9 @@ export async function prosesMolding(): Promise<Proses> {
   return p ?? { kode: P, nama: "Molding", jam_normal: 8 };
 }
 
-export const daftarMesin = () => sel<Mesin>(`mesin?proses=eq.${P}&order=kode&select=id,kode,jenis,type_utama,std_pcs_jam,berat_pcs_gram,aktif,operator,jam_plan_hari`);
+/** MC Molding. Jam plan per hari kosong = jam dasar kapasitas (JAM_MOLDING), supaya running time sejalan dengan target. */
+export const daftarMesin = async () =>
+  (await sel<Mesin>(`mesin?proses=eq.${P}&order=kode&select=id,kode,jenis,type_utama,std_pcs_jam,berat_pcs_gram,aktif,operator,jam_plan_hari`)).map((m) => ({ ...m, jam_plan_hari: m.jam_plan_hari ?? JAM_MOLDING }));
 export const daftarUpload = (bulan: string) => sel<Upload>(`plan_upload?proses=eq.${P}&bulan=eq.${bulan}&order=revisi.asc&select=id,bulan,revisi,alasan,nama_file,diunggah_oleh,diunggah_pada`);
 /** Plan PPIC per type satu versi (plan_upload). */
 export const planTypeCells = (uploadId: number) => semua<PlanTypeCell>(`plan_type_harian?upload_id=eq.${uploadId}&select=baris,type,cavity,ct,tanggal,qty&order=baris,tanggal`);
@@ -341,5 +343,5 @@ export async function lossMesin(mesinId: number, bulan: string): Promise<LossHar
   if (!r) return [];
   return r.hari
     .filter((h) => h.status === "loss" && h.actual != null)
-    .map((h) => ({ tanggal: h.tanggal, plan: h.plan, actual: h.actual!, kurang: h.plan - h.actual!, downtime_jam: h.jam == null ? null : Math.max(0, jam - Number(h.jam)), kategori_4m: null, penyebab: h.penyebab }));
+    .map((h) => ({ tanggal: h.tanggal, plan: h.plan, actual: h.actual!, kurang: h.plan - h.actual!, downtime_jam: h.jam == null ? null : Math.max(0, Number(r.mesin.jam_plan_hari ?? jam) - Number(h.jam)), kategori_4m: null, penyebab: h.penyebab }));
 }

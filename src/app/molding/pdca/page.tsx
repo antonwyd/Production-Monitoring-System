@@ -82,7 +82,7 @@ export default async function MoldingPdcaPage({ searchParams }: { searchParams: 
       const H = new Map(r.hari.map((h) => [h.tanggal, { jam_jalan: h.jam }]));
       const down = lossHari.reduce((a, h) => {
         const j = H.get(h.tanggal)?.jam_jalan;
-        return a + (j == null ? 0 : Math.max(0, jam - Number(j)));
+        return a + (j == null ? 0 : Math.max(0, Number(r.mesin.jam_plan_hari ?? jam) - Number(j)));
       }, 0);
       return { r, loss: lossHari.reduce((a, h) => a + (h.plan - h.actual!), 0), down, frek: lossHari.length };
     })

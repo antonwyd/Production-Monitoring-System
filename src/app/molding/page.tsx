@@ -110,7 +110,7 @@ export default async function MoldingPage({ searchParams }: { searchParams: Prom
         ) : (
           <div className="grid min-w-0 gap-6 [&>*]:min-w-0">
             <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-              <Kpi icon={ICO.box} title="Result vs Plan Induk" help="Total pcs semua MC Molding s/d tanggal data dibanding Plan Induk PPIC bulan ini. Target harian per MC = kapasitas 100% type yang jalan." badge={{ t: pct(achInduk), tone: toneAch(induk ? actSd / Math.max(indukSd, 1) : null) }}>
+              <Kpi icon={ICO.box} title="Result vs Plan Induk" help="Total pcs semua MC Molding s/d tanggal data dibanding Plan Induk PPIC bulan ini. Target harian per MC = kapasitas 100% type yang jalan." badge={{ t: `${pct(achInduk)} bulan`, tone: toneAch(induk ? actSd / Math.max(indukSd, 1) : null) }}>
                 <KpiAngka value={actSd} unit="pcs" />
                 <Bar v={achInduk} />
                 <div className="mt-auto flex justify-between border-t border-slate-100 pt-2.5 text-[13px] text-slate-500">
@@ -143,7 +143,7 @@ export default async function MoldingPage({ searchParams }: { searchParams: Prom
                   </div>
                 </div>
               </Kpi>
-              <Kpi icon={ICO.clock} title="Running time" tone="blue" help="Jam jalan semua MC (normal + OT) dibanding hari kerja × 8 jam." badge={{ t: pct(jamPlan ? jam / jamPlan : null), tone: toneAch(jamPlan ? jam / jamPlan : null) }}>
+              <Kpi icon={ICO.clock} title="Running time" tone="blue" help="Jam jalan semua MC (normal + OT) dibanding hari yang ada target × jam kerja MC per hari (sama dengan dasar kapasitas, 24 jam kalau tidak diisi)." badge={{ t: pct(jamPlan ? jam / jamPlan : null), tone: toneAch(jamPlan ? jam / jamPlan : null) }}>
                 <KpiAngka value={jam} unit="jam" />
                 <Bar v={jamPlan ? jam / jamPlan : null} />
                 <div className="mt-auto flex justify-between border-t border-slate-100 pt-2.5 text-[13px] text-slate-500">

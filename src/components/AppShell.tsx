@@ -219,6 +219,12 @@ function moldingNav(role: Session["role"]): NavGroup[] {
           label: "Masalah & PDCA",
           icon: "check",
         },
+        {
+          key: "molding-laporan",
+          href: "/molding/laporan",
+          label: "Laporan",
+          icon: "report",
+        },
         ...(lead
           ? [
               {
