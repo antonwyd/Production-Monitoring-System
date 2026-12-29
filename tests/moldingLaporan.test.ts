@@ -186,6 +186,7 @@ describe("Production Report Molding", () => {
       "Ringkasan",
       "Performa MC",
       "Per Type",
+      "Loss per MC",
       "Loss & Downtime",
       "PDCA",
     ]);
