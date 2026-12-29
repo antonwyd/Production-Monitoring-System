@@ -140,14 +140,15 @@ function Molding({ d, canEdit }: { d: D; canEdit: boolean }) {
     return { m, pj, jam, sumber: k ? "master" : pj ? "ct" : "kosong" };
   });
   const hari = now.reduce((a, r) => a + (r.pj ?? 0) * r.jam, 0);
+  const tipeKap = master.map((t) => ({ t, pj: pcsJamMolding(t.ct, t.cavity) })).filter((x) => x.pj);
   return (
     <>
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <Kpi icon={ICO.box} title="Kapasitas per hari" help="Jumlah kapasitas type yang sedang jalan di tiap MC.">
           <KpiAngka value={hari} unit="pcs" />
         </Kpi>
-        <Kpi icon={ICO.stock} title="Master type × MC" tone="blue" help="Jumlah kombinasi type dan MC di master kapasitas.">
-          <KpiAngka value={kap.length} unit="baris" />
+        <Kpi icon={ICO.stock} title="Type dengan kapasitas" tone="blue" help="Type yang sudah punya cycle time + cavity di master (kapasitas otomatis), ditambah kombinasi type × MC khusus." badge={{ t: kap.length ? `${kap.length} type × MC` : "CT × cavity", tone: "muted" }}>
+          <KpiAngka value={tipeKap.length} unit={`dari ${master.length} type`} />
         </Kpi>
         <Kpi icon={ICO.alert} title="MC tanpa type" tone="rose" help="MC yang belum punya type aktif, jadi belum punya target harian." badge={{ t: "Type per MC", tone: "muted" }}>
           <KpiAngka value={now.filter((r) => !r.m.typeAktif).length} unit="MC" />
@@ -187,6 +188,32 @@ function Molding({ d, canEdit }: { d: D; canEdit: boolean }) {
               </td>
             </tr>
           ))}
+        </Tabel>
+      </Panel>
+      <Panel title="Kapasitas per type" sub={`3600 ÷ cycle time × cavity aktif × ${JAM_MOLDING} jam. Dipakai untuk MC yang menjalankan type itu (kecuali ada baris type × MC khusus).`} pad={false}>
+        <Tabel
+          head={
+            <tr>
+              <th className="px-5 py-2.5 text-left">Type</th>
+              <th className={th}>CT (detik)</th>
+              <th className={th}>Cavity</th>
+              <th className={th}>pcs / jam</th>
+              <th className={`${th} pr-5`}>Kapasitas / hari</th>
+            </tr>
+          }
+        >
+          {master.map((t) => {
+            const pj = pcsJamMolding(t.ct, t.cavity);
+            return (
+              <tr key={t.kode} className="hover:bg-slate-50/70">
+                <td className="px-5 py-2.5 font-semibold text-slate-900">{t.kode}</td>
+                <td className={td}>{t.ct ? n1(Number(t.ct)) : "–"}</td>
+                <td className={td}>{t.cavity ?? "–"}</td>
+                <td className={td}>{pj ? n0(pj) : "–"}</td>
+                <td className={`${td} pr-5 font-semibold text-slate-900`}>{pj ? n0(pj * JAM_MOLDING) : <span className="font-normal text-slate-400">belum diisi</span>}</td>
+              </tr>
+            );
+          })}
         </Tabel>
       </Panel>
       {kap.length > 0 && (

@@ -3,7 +3,9 @@ import { audit, del, ins, sel, ups } from "./db/supa";
 import { bandingkanPart, KELOMPOK, perPart, SECTION_INDUK, totalInduk, type Cocok, type Kelompok, type SectionInduk, type SelInduk } from "./planInduk";
 import { dashboard as dashPress } from "./press/data";
 import { dataPlan as planBarel } from "./barel/data";
-import { dashboard as dashMolding } from "./molding/data";
+import { dashboard as dashMolding, JAM_MOLDING, masterType } from "./molding/data";
+import { kunciType } from "./molding/logic";
+import { hariBulan, hariKerjaNormal, pcsJamMolding } from "./kapasitas";
 import { readPlans, savePlan } from "./sheets/plan";
 import { addDays } from "./dates";
 import { defaultWorkDays } from "./monthly";
@@ -137,8 +139,22 @@ export async function dataInduk(bulan: string) {
     ["press", press, "Kapasitas MC sebulan"],
     ["molding", molding, "Kapasitas type x MC sebulan"],
   ] as const) {
-    const kap = d ? d.rows.reduce((a, r) => a + r.planBulan, 0) : 0;
-    out.push({ section: sec, nama: nama(sec), induk: totalInduk(s, sec), turunan: kap, label, href: `/ppic/kapasitas?tab=${sec}`, rincian: [], part: [], mode: "kapasitas" });
+    let kap = d ? d.rows.reduce((a, r) => a + r.planBulan, 0) : 0;
+    let lbl: string = label;
+    // Molding belum ada type per MC: pakai kapasitas tiap type di Plan Induk (anggap 1 MC per type) x hari kerja.
+    if (sec === "molding" && !kap) {
+      const master = await masterType().catch(() => []);
+      const M = new Map(master.map((t) => [kunciType(t.kode), t]));
+      const hk = hariBulan(bulan).filter(hariKerjaNormal).length;
+      for (const [, x] of perPart(s, "molding")) {
+        if (!x.qty) continue;
+        const t = M.get(kunciType(x.label));
+        const pj = t ? pcsJamMolding(t.ct, t.cavity) : null;
+        if (pj) kap += pj * JAM_MOLDING * hk;
+      }
+      if (kap) lbl = "Kapasitas type sebulan (type per MC belum diisi)";
+    }
+    out.push({ section: sec, nama: nama(sec), induk: totalInduk(s, sec), turunan: Math.round(kap), label: lbl, href: `/ppic/kapasitas?tab=${sec}`, rincian: [], part: [], mode: "kapasitas" });
   }
   // Barrel: plan pcs Kakeishiki + Jiki.
   {
