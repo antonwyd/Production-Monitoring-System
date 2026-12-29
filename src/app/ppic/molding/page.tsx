@@ -26,7 +26,7 @@ export default async function PpicMoldingPage({ searchParams }: { searchParams: 
           active="molding"
           bulan={bulan}
           title="Plan Molding"
-          sub="Qty per type per tanggal, sama dengan file Plan Molding PPIC. Satu type boleh beberapa baris kalau jalan di beberapa MC. Target tiap MC diambil dari type aktifnya."
+          sub="Qty per type per tanggal, format sama dengan Excel Plan Molding PPIC."
         >
           {exec ? <Pill tone="brand">Berlaku: {exec.revisi === 0 ? "Plan Awal" : `Eksekusi revisi ${exec.revisi}`}</Pill> : <Pill tone="amber">Belum ada plan</Pill>}
         </PpicHeader>

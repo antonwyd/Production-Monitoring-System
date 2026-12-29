@@ -34,7 +34,7 @@ export default async function PlanIndukPage({ searchParams }: { searchParams: Pr
           active="induk"
           bulan={bulan}
           title="Plan Induk"
-          sub="Patokan plan bulanan semua section (FR/PPC/02). Plan per MC (Press), per type (Molding), Barrel dan QA dicek terhadap angka ini."
+          sub="Plan Production PT TKI (FR/PPC/02), patokan plan semua section."
         >
           {d?.info ? <Pill tone="brand">Diubah {d.info.diubah_oleh} · {formatDateTimeId(d.info.diubah_pada)}</Pill> : <Pill tone="amber">Belum diisi</Pill>}
         </PpicHeader>

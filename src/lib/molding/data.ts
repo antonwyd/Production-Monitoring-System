@@ -156,7 +156,10 @@ export async function dashboard(bulan: string, asOf: string) {
   const jam = Number(proses.jam_normal) || 8;
   const rows = ringkasMolding(bulan, asOf, jam, mesin, riwayat, plan, planPerMc(awalCells, mesin, riwayat), hasil);
   const types = rekapType(bulan, asOf, mesin, riwayat, plan, hasil, cells);
-  return { proses, uploads, rows, types, hasil, riwayat };
+  // Plan PPIC per tanggal (semua type), tidak tergantung type aktif tiap MC.
+  const planTanggal: Record<string, number> = {};
+  for (const c of cells) planTanggal[c.tanggal] = (planTanggal[c.tanggal] ?? 0) + (Number(c.qty) || 0);
+  return { proses, uploads, rows, types, hasil, riwayat, planTanggal };
 }
 
 /* ---------------- Input hasil harian ---------------- */

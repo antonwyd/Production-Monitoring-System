@@ -28,8 +28,8 @@ export default async function PpicQaPage({ searchParams }: { searchParams: Promi
           title="Plan QA"
           sub={
             d.terkunci
-              ? `Plan Awal per section terkunci sejak ${labelTanggal(d.batas)}. Perubahan harian lewat Eksekusi Plan, wajib dengan alasan.`
-              : `Plan Awal per section bisa diisi sampai ${labelTanggal(d.batas)}. Plan langsung dipakai laporan QA (Production Report & Excel bulanan).`
+              ? `Plan bulanan 7 section QA. Plan Awal terkunci sejak ${labelTanggal(d.batas)}.`
+              : `Plan bulanan 7 section QA. Plan Awal bisa diisi sampai ${labelTanggal(d.batas)}.`
           }
         />
         <AksesPlan canEdit={canEdit} />

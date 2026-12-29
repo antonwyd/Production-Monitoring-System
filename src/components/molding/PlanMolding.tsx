@@ -229,7 +229,7 @@ export default function PlanMolding({
           <div className="mt-0.5 text-xs leading-snug text-slate-600">
             {eksekusi
               ? isAdmin && !readOnly
-                ? "Admin: semua tanggal bisa dikoreksi. Wajib pilih alasan."
+                ? "Admin: semua tanggal bisa dikoreksi."
                 : besok
                   ? `Bisa diubah mulai ${labelTanggal(besok)}. Tanggal sebelumnya terkunci.`
                   : "Semua tanggal bulan ini sudah lewat."
@@ -254,7 +254,7 @@ export default function PlanMolding({
               {tempelBuka ? "Tutup" : "Tempel dari Excel PPIC (1 bulan)"}
             </button>
             <p className="min-w-0 flex-1 text-sm text-slate-500">
-              Seperti Excel: klik sel, ketik, pindah dengan <b>panah / Enter / Tab</b>. Blok angka di Excel bisa di-<b>Ctrl+V</b> di sel mana saja.
+              Ketik seperti Excel (<b>panah / Enter / Tab</b>), atau <b>Ctrl+V</b> blok angka dari Excel.
             </p>
           </div>
           {tempelBuka && (
@@ -293,11 +293,11 @@ export default function PlanMolding({
         </span>
         {eksekusi && !isAdmin && (
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-3 w-3 rounded bg-slate-200 ring-1 ring-slate-300" /> terkunci (sudah lewat)
+            <span className="h-3 w-3 rounded bg-slate-200 ring-1 ring-slate-300" /> terkunci
           </span>
         )}
-        <span>
-          Kolom <b>MC</b> = MC yang type aktifnya sama (menu Type per MC). Target per MC = plan type dibagi rata ke MC itu.
+        <span className="text-slate-400" title="Target per MC = plan type dibagi rata ke MC yang type aktifnya sama (menu Type per MC).">
+          MC = mesin yang sedang menjalankan type itu
         </span>
       </div>
 

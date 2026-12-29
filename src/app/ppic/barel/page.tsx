@@ -48,7 +48,7 @@ export default async function PpicBarelPage({ searchParams }: { searchParams: Pr
   return (
     <AppShell session={session} active="ppic-barel">
       <div className="w-full px-4 pb-6 pt-6 lg:px-6">
-        <PpicHeader actions={<Stepper label={namaBulan(bulan)} prev={`/ppic/barel?bulan=${geserBulan(bulan, -1)}`} next={`/ppic/barel?bulan=${geserBulan(bulan, 1)}`} />} active="barel" bulan={bulan} title="Plan Barrel" sub={d?.terkunci ? `Plan Awal terkunci sejak ${labelTanggal(d.batas)}. Perubahan harian lewat Eksekusi Plan di bawah, wajib dengan alasan.` : `Plan Awal bisa diisi sampai ${d ? labelTanggal(d.batas) : "tgl 25 bulan sebelumnya"}. Setelah itu terkunci, perubahan lewat Eksekusi Plan.`}>
+        <PpicHeader actions={<Stepper label={namaBulan(bulan)} prev={`/ppic/barel?bulan=${geserBulan(bulan, -1)}`} next={`/ppic/barel?bulan=${geserBulan(bulan, 1)}`} />} active="barel" bulan={bulan} title="Plan Barrel" sub={d?.terkunci ? `M/c per hari Kakeishiki dan Jiki. Plan Awal terkunci sejak ${labelTanggal(d.batas)}.` : `M/c per hari Kakeishiki dan Jiki. Plan Awal bisa diisi sampai ${d ? labelTanggal(d.batas) : "tgl 25 bulan sebelumnya"}.`}>
         </PpicHeader>
         <AksesPlan canEdit={canEdit} />
         {d ? (

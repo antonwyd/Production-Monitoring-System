@@ -26,7 +26,7 @@ export default async function PpicPressPage({ searchParams }: { searchParams: Pr
           active="press"
           bulan={bulan}
           title="Plan Press"
-          sub="Qty per mesin per tanggal. Plan Awal diisi sampai tgl 25 bulan sebelumnya, lalu terkunci. Perubahan sesudahnya disimpan sebagai Eksekusi Plan dengan alasan; Plan Awal tetap tersimpan sebagai pembanding."
+          sub="Qty per mesin per tanggal. Setelah tgl 25 bulan sebelumnya, perubahan disimpan sebagai Eksekusi Plan."
         >
           {exec ? <Pill tone="brand">Berlaku: {exec.revisi === 0 ? "Plan Awal" : `Eksekusi revisi ${exec.revisi}`}</Pill> : <Pill tone="amber">Belum ada plan</Pill>}
         </PpicHeader>

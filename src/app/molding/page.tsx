@@ -41,13 +41,16 @@ export default async function MoldingPage({ searchParams }: { searchParams: Prom
       d = await dashboard(bulan, sd);
     }
   }
-  const { uploads, rows, types } = d;
+  const { uploads, rows, types, planTanggal } = d;
+  const adaPlanType = Object.keys(planTanggal).length > 0;
+  // Plan = plan PPIC per type (sama dengan Plan Molding); per MC hanya kalau plan per type belum ada.
+  const planHari = (t: string, i: number) => (adaPlanType ? (planTanggal[t] ?? 0) : rows.reduce((a, r) => a + r.hari[i].plan, 0));
   const exec = uploads.at(-1);
   const bulanDepan = geserBulan(bulan, 1);
 
-  const planSd = rows.reduce((a, r) => a + r.planSd, 0);
+  const planSd = days.reduce((a, t, i) => a + (t <= sd ? planHari(t, i) : 0), 0);
   const actSd = rows.reduce((a, r) => a + r.actualSd, 0);
-  const planBulan = rows.reduce((a, r) => a + r.planBulan, 0);
+  const planBulan = days.reduce((a, t, i) => a + planHari(t, i), 0);
   const ach = planSd ? actSd / planSd : null;
   const jam = rows.reduce((a, r) => a + r.jamNormal + r.jamOt, 0);
   const jamPlan = rows.reduce((a, r) => a + r.hari.filter((h) => h.plan > 0 && h.tanggal <= sd).length * Number(r.mesin.jam_plan_hari ?? 8), 0);
@@ -60,7 +63,7 @@ export default async function MoldingPage({ searchParams }: { searchParams: Prom
 
   const harian: Harian[] = days.map((t, i) => ({
     d: t,
-    plan: rows.reduce((a, r) => a + r.hari[i].plan, 0),
+    plan: planHari(t, i),
     act: t <= sd && rows.some((r) => r.hari[i].actual != null) ? rows.reduce((a, r) => a + (r.hari[i].actual ?? 0), 0) : null,
   }));
   const hariIsi = harian.filter((x) => x.act != null);

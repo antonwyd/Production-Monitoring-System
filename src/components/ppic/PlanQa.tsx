@@ -65,12 +65,12 @@ export default function PlanQa({
 
   return (
     <div className="grid min-w-0 grid-cols-1 gap-5 [&>*]:min-w-0">
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2">
         <div className={`rounded-2xl p-4 shadow-sm ring-1 ${terkunci ? "bg-amber-50 ring-amber-200" : "bg-sky-50 ring-sky-200"}`}>
           <div className={`text-[11px] font-bold uppercase tracking-wider ${terkunci ? "text-amber-700" : "text-sky-700"}`}>Plan Awal</div>
           <div className="mt-1 text-lg font-bold text-slate-900">{terkunci ? "Terkunci" : "Masih terbuka"}</div>
           <div className="mt-0.5 text-xs text-slate-600">
-            {terkunci ? `Sejak ${labelTanggal(batasPlanAwal(bulan))}. Perubahan lewat Eksekusi Plan per hari.` : `Bisa diubah sampai ${labelTanggal(batasPlanAwal(bulan))}.`}
+            {terkunci ? `Sejak ${labelTanggal(batasPlanAwal(bulan))}.` : `Bisa diubah sampai ${labelTanggal(batasPlanAwal(bulan))}.`}
           </div>
         </div>
         <div className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70">
@@ -80,14 +80,9 @@ export default function PlanQa({
           </div>
           <div className="mt-0.5 text-xs text-slate-500">{siap < sections.length ? "masih ada section tanpa plan" : "semua section sudah ada plan"}</div>
         </div>
-        <div className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70">
-          <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Laporan QA</div>
-          <div className="mt-1 text-sm font-semibold text-slate-900">Terisi otomatis</div>
-          <div className="mt-0.5 text-xs text-slate-500">Plan Awal langsung dipakai Production Report dan Excel bulanan QA.</div>
-        </div>
       </div>
 
-      <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-7">
         {sections.map((s) => {
           const p = planOf(s.key);
           const ubah = eksOf(s.key).length;
@@ -97,7 +92,7 @@ export default function PlanQa({
               key={s.key}
               type="button"
               onClick={() => setAktif(s.key)}
-              className={`min-w-[170px] shrink-0 rounded-2xl px-4 py-3 text-left ring-1 transition ${on ? "bg-slate-900 text-white shadow-lg ring-slate-900" : "bg-white text-slate-800 shadow-sm ring-slate-200 hover:ring-slate-400"}`}
+              className={`min-w-0 rounded-2xl px-3 py-3 text-left ring-1 transition ${on ? "bg-slate-900 text-white shadow-lg ring-slate-900" : "bg-white text-slate-800 shadow-sm ring-slate-200 hover:ring-slate-400"}`}
             >
               <div className="text-sm font-bold">{s.name}</div>
               <div className={`mt-0.5 text-xs tabular-nums ${on ? "text-slate-300" : "text-slate-500"}`}>{p ? `${n0(p.production)} pcs` : "belum ada plan"}</div>

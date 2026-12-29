@@ -12,8 +12,9 @@ import { bolehEditPlan } from "@/lib/ppic";
 import { lihatMolding, lihatPress } from "@/lib/features";
 import { readPlans } from "@/lib/sheets/plan";
 import { SECTIONS } from "@/lib/monthly";
-import { bacaInduk } from "@/lib/planIndukData";
-import { SECTION_INDUK, totalInduk } from "@/lib/planInduk";
+import { dataInduk, type Turunan } from "@/lib/planIndukData";
+import { TOLERANSI, type SectionInduk } from "@/lib/planInduk";
+import { ICO, Kpi } from "@/components/press/PressDash";
 
 export const metadata = { title: "PPIC: Ringkasan Plan" };
 export const dynamic = "force-dynamic";
@@ -21,7 +22,7 @@ export const dynamic = "force-dynamic";
 const n0 = (n: number) => Math.round(n).toLocaleString("id-ID");
 
 type Status = "ok" | "belum" | "segera";
-type Kartu = { k: string; nama: string; href: string | null; status: Status; utama?: string; rincian: { l: string; v: string }[]; catatan?: string };
+type Kartu = { k: string; nama: string; href: string | null; status: Status; utama?: string; rincian: { l: string; v: string }[]; catatan?: string; versi?: string; diubah?: string };
 
 async function kartuPress(bulan: string): Promise<Kartu> {
   const d = await planPress(bulan).catch(() => null);
@@ -35,6 +36,8 @@ async function kartuPress(bulan: string): Promise<Kartu> {
     href: `/ppic/press?bulan=${bulan}`,
     status: "ok",
     utama: `${n0(total)} pcs`,
+    versi: exec.revisi === 0 ? "Plan Awal" : `Eksekusi rev ${exec.revisi}`,
+    diubah: `${exec.diunggah_oleh} · ${formatDateTimeId(exec.diunggah_pada)}`,
     rincian: [
       { l: "Versi berlaku", v: exec.revisi === 0 ? "Plan Awal" : `Eksekusi rev ${exec.revisi}` },
       { l: "Mesin dengan plan", v: `${mc} dari ${d.mesin.length}` },
@@ -56,6 +59,7 @@ async function kartuBarel(bulan: string): Promise<Kartu> {
     href: `/ppic/barel?bulan=${bulan}`,
     status: "ok",
     utama: `${n0((k?.plan_pcs ?? 0) + (j?.plan_pcs ?? 0))} pcs`,
+    versi: d.eksekusi.some((h) => h.exec_mc != null) ? `Plan Awal + Eksekusi ${d.eksekusi.filter((h) => h.exec_mc != null).length} hari` : "Plan Awal",
     rincian: [
       { l: "Kakeishiki", v: k ? `${n0(k.plan_pcs)} pcs · ${n0(k.plan_mc_hari)} M/c/hari` : "belum" },
       { l: "Jiki", v: j ? `${n0(j.plan_pcs)} pcs · ${n0(j.plan_mc_hari)} M/c/hari` : "belum" },
@@ -96,6 +100,8 @@ async function kartuMolding(bulan: string): Promise<Kartu> {
     href: `/ppic/molding?bulan=${bulan}`,
     status: "ok",
     utama: `${n0(total)} pcs`,
+    versi: exec.revisi === 0 ? "Plan Awal" : `Eksekusi rev ${exec.revisi}`,
+    diubah: `${exec.diunggah_oleh} · ${formatDateTimeId(exec.diunggah_pada)}`,
     rincian: [
       { l: "Versi berlaku", v: exec.revisi === 0 ? "Plan Awal" : `Eksekusi rev ${exec.revisi}` },
       { l: "Type dengan plan", v: `${type} type · ${d.rows.length} baris` },
@@ -104,7 +110,23 @@ async function kartuMolding(bulan: string): Promise<Kartu> {
   };
 }
 
-const SEGERA = (k: string, nama: string): Kartu => ({ k, nama, href: null, status: "segera", rincian: [], catatan: "Tahap berikutnya: plan diinput PPIC di sini." });
+/** Laporan yang memakai plan tiap section. */
+const LAPORAN: Partial<Record<SectionInduk, { t: string; href: string }>> = {
+  molding: { t: "Dashboard Molding", href: "/molding" },
+  press: { t: "Dashboard Press", href: "/press" },
+  barel: { t: "Dashboard Barrel", href: "/barel" },
+  drum_pf: { t: "Production Report QA", href: "/production-report/rekap" },
+  bowl_pf: { t: "Production Report QA", href: "/production-report/rekap" },
+  seiretsu: { t: "Production Report QA", href: "/production-report/rekap" },
+  senbetsu: { t: "Production Report QA", href: "/production-report/rekap" },
+};
+const GRUP: { judul: string; k: SectionInduk[] }[] = [
+  { judul: "Produksi", k: ["molding", "press", "barel"] },
+  { judul: "QA", k: ["drum_pf", "bowl_pf", "seiretsu", "senbetsu"] },
+  { judul: "Setelah QA", k: ["wash", "fg", "delivery"] },
+];
+
+type Baris = Turunan & { tampil: boolean; versi?: string; diubah?: string; status: "cocok" | "selisih" | "kosong" | "tanpaInduk" | "modul" | "dev" };
 
 export default async function PpicPage({ searchParams }: { searchParams: Promise<{ bulan?: string }> }) {
   const session = await requirePageRole(["leader", "manager", "admin", "ppic"]);
@@ -114,92 +136,140 @@ export default async function PpicPage({ searchParams }: { searchParams: Promise
   const ready = supaReady();
   const adaPress = lihatPress(session.role);
   const adaMolding = lihatMolding(session.role);
-  const [press, barel, molding, qa, pressDepan, barelDepan, moldingDepan, qaDepan] = ready
+  const canEdit = bolehEditPlan(session.role);
+  const [ind, press, barel, molding, pressDepan, barelDepan, moldingDepan, qaDepan] = ready
     ? await Promise.all([
+        dataInduk(bulan).catch(() => null),
         adaPress ? kartuPress(bulan) : null,
         kartuBarel(bulan),
         adaMolding ? kartuMolding(bulan) : null,
-        kartuQa(bulan),
         adaPress ? kartuPress(depan) : null,
         kartuBarel(depan),
         adaMolding ? kartuMolding(depan) : null,
         kartuQa(depan),
       ])
     : [null, null, null, null, null, null, null, null];
-  const kartu: Kartu[] = [press, barel, molding, qa]
-    .filter((x): x is Kartu => !!x)
-    .concat([...(adaPress ? [] : [SEGERA("press", "Press")]), ...(adaMolding ? [] : [SEGERA("molding", "Molding")]), SEGERA("washing", "Washing")]);
-  const aktif = [press, barel, molding, qa].filter((x): x is Kartu => !!x);
-  const siap = aktif.filter((x) => x.status === "ok").length;
-  const belumDepan = [pressDepan, barelDepan, moldingDepan, qaDepan].filter((x): x is Kartu => !!x && x.status === "belum");
-  const canEdit = bolehEditPlan(session.role);
-  const induk = ready ? await bacaInduk(bulan).catch(() => []) : [];
+  const meta: Partial<Record<SectionInduk, Kartu | null>> = { press, barel, molding };
+  const adaInduk = !!ind?.sel.length;
+  const baris: Baris[] = (ind?.turunan ?? []).map((t) => {
+    const dev = (t.section === "press" && !adaPress) || (t.section === "molding" && !adaMolding);
+    const m = meta[t.section];
+    const status: Baris["status"] = dev
+      ? "dev"
+      : t.turunan == null
+        ? "modul"
+        : !t.turunan
+          ? "kosong"
+          : !adaInduk
+            ? "tanpaInduk"
+            : Math.abs(t.turunan - t.induk) <= TOLERANSI
+              ? "cocok"
+              : "selisih";
+    return { ...t, tampil: !dev, versi: m?.versi ?? (t.turunan ? "Plan Awal" : undefined), diubah: m?.diubah, status };
+  });
+  const aktif = baris.filter((b) => b.status !== "modul" && b.status !== "dev");
+  const siap = aktif.filter((b) => b.status === "cocok" || b.status === "selisih" || b.status === "tanpaInduk").length;
+  const cocok = aktif.filter((b) => b.status === "cocok").length;
+  const selisih = aktif.filter((b) => b.status === "selisih");
+  const kosong = aktif.filter((b) => b.status === "kosong");
+  const depanList = [pressDepan, barelDepan, moldingDepan, qaDepan].filter((x): x is Kartu => !!x);
+  const depanSiap = depanList.filter((x) => x.status === "ok").length;
+  const info = ind?.info;
 
   return (
     <AppShell session={session} active="ppic">
-      <div className="w-full px-4 pb-6 pt-6 lg:px-6">
+      <div className="w-full px-4 pb-8 pt-6 lg:px-6">
         <PpicHeader
           actions={<Stepper label={namaBulan(bulan)} prev={`/ppic?bulan=${geserBulan(bulan, -1)}`} next={`/ppic?bulan=${depan}`} />}
           active="ringkasan"
           bulan={bulan}
           title="Ringkasan Plan"
-          sub="Semua plan produksi diinput di sini oleh PPIC. Section produksi melihat plan yang sama di modulnya masing-masing."
+          sub={`Plan PPIC ${namaBulan(bulan)} untuk semua section, dibanding Plan Induk.`}
         ></PpicHeader>
 
         {!ready ? (
           <div className="card p-6">Database produksi belum disambungkan.</div>
         ) : (
           <>
-            <section className="card anim-in mb-5 flex flex-wrap items-center gap-x-8 gap-y-3 p-5">
-              <div>
-                <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">Plan {namaBulan(bulan)}</div>
-                <div className="mt-1 text-3xl font-semibold tracking-tight text-slate-900">
+            <div className="mb-5 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              <Kpi icon={ICO.box} title="Section siap" help="Section yang plan bulan ini sudah diisi PPIC." badge={{ t: kosong.length ? `${kosong.length} belum` : "Lengkap", tone: kosong.length ? "bad" : "ok" }}>
+                <div className="text-[30px] font-bold leading-none tracking-tight tabular-nums text-slate-900">
                   {siap}
-                  <span className="text-lg font-medium text-slate-400"> / {aktif.length} section siap</span>
+                  <span className="ml-1 text-base font-semibold text-slate-400">/ {aktif.length}</span>
                 </div>
-              </div>
-              <div className="h-2 min-w-40 flex-1 overflow-hidden rounded-full bg-slate-100">
-                <div className="anim-bar h-full rounded-full bg-emerald-500" style={{ width: `${aktif.length ? (siap / aktif.length) * 100 : 0}%` }} />
-              </div>
-              <div className="text-sm text-slate-600">
-                {belumDepan.length ? (
-                  <span className="inline-flex items-center gap-2 rounded-full bg-amber-50 px-3 py-1 font-medium text-amber-800 ring-1 ring-amber-200">
-                    ● Plan {namaBulan(depan)} belum ada: {belumDepan.map((x) => x.nama).join(", ")}
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-2 rounded-full bg-emerald-50 px-3 py-1 font-medium text-emerald-800 ring-1 ring-emerald-200">✓ Plan {namaBulan(depan)} sudah siap</span>
-                )}
-              </div>
-            </section>
-
-            <Link href={`/ppic/induk?bulan=${bulan}`} className="card lift anim-in mb-5 flex flex-wrap items-center gap-x-6 gap-y-3 p-5">
-              <div className="min-w-48">
-                <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">Plan Induk · FR/PPC/02</div>
-                <div className="mt-0.5 text-lg font-semibold text-slate-900">{induk.length ? "Patokan total per section" : "Belum diisi bulan ini"}</div>
-              </div>
-              {induk.length > 0 && (
-                <div className="flex min-w-0 flex-1 flex-wrap gap-x-5 gap-y-1 text-sm">
-                  {SECTION_INDUK.map((s) => (
-                    <span key={s.k} className="whitespace-nowrap text-slate-500">
-                      {s.nama} <b className="tabular-nums text-slate-800">{n0(totalInduk(induk, s.k))}</b>
+                <Progres v={aktif.length ? siap / aktif.length : 0} />
+                <div className="truncate text-xs text-slate-500">{kosong.length ? `Belum: ${kosong.map((b) => b.nama).join(", ")}` : "Semua section punya plan"}</div>
+              </Kpi>
+              <Kpi icon={ICO.stock} title="Cocok Plan Induk" tone="blue" help="Total plan tiap section dibanding Plan Induk (FR/PPC/02)." badge={{ t: !adaInduk ? "Induk kosong" : selisih.length ? `${selisih.length} selisih` : "Cocok", tone: !adaInduk ? "muted" : selisih.length ? "warn" : "ok" }}>
+                <div className="text-[30px] font-bold leading-none tracking-tight tabular-nums text-slate-900">
+                  {adaInduk ? cocok : "–"}
+                  <span className="ml-1 text-base font-semibold text-slate-400">/ {aktif.length}</span>
+                </div>
+                <Progres v={adaInduk && aktif.length ? cocok / aktif.length : 0} warna="bg-sky-500" />
+                <div className="truncate text-xs text-slate-500">{!adaInduk ? "Plan Induk bulan ini belum diisi" : selisih.length ? `Selisih: ${selisih.map((b) => b.nama).join(", ")}` : "Semua sama dengan Plan Induk"}</div>
+              </Kpi>
+              <Kpi icon={ICO.clock} title="Plan Induk" tone="violet" help="Plan Production PT TKI (FR/PPC/02), patokan semua section." badge={{ t: adaInduk ? "Terisi" : "Belum", tone: adaInduk ? "ok" : "bad" }}>
+                <div className="text-lg font-semibold leading-tight text-slate-900">{adaInduk ? `Up date ${info?.update_tgl ? tglPendek(info.update_tgl) : "-"}` : "Belum diisi"}</div>
+                <div className="text-xs text-slate-500">{adaInduk ? `PIC ${info?.pic ?? "-"}` : "Tempel dari Excel PLAN PRODUCTION"}</div>
+                <Link href={`/ppic/induk?bulan=${bulan}`} className="mt-auto text-sm font-semibold text-brand-700 hover:underline">
+                  {adaInduk ? "Buka Plan Induk" : canEdit ? "Isi Plan Induk" : "Lihat"} →
+                </Link>
+              </Kpi>
+              <Kpi icon={ICO.alert} title={`Plan ${namaBulan(depan)}`} tone="rose" help="Plan bulan depan. Plan Awal dikunci tanggal 25 bulan ini." badge={{ t: `${depanSiap}/${depanList.length}`, tone: depanSiap === depanList.length ? "ok" : "warn" }}>
+                <div className="flex flex-wrap gap-1.5">
+                  {depanList.map((x) => (
+                    <span key={x.k} className={`rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ${x.status === "ok" ? "bg-emerald-50 text-emerald-700 ring-emerald-200" : "bg-slate-50 text-slate-500 ring-slate-200"}`}>
+                      {x.status === "ok" ? "✓ " : ""}
+                      {x.nama}
                     </span>
                   ))}
                 </div>
-              )}
-              <span className={`ml-auto rounded-lg px-3.5 py-2 text-sm font-semibold ${induk.length ? "bg-slate-100 text-slate-700" : canEdit ? "bg-brand-600 text-white" : "bg-slate-100 text-slate-700"}`}>
-                {induk.length ? "Buka & cek turunan" : canEdit ? "Tempel dari Excel" : "Lihat"} →
-              </span>
-            </Link>
-
-            <div className="grid grid-cols-1 gap-5 md:grid-cols-2 2xl:grid-cols-3">
-              {kartu.map((c) => (
-                <KartuPlan key={c.k} c={c} canEdit={canEdit} />
-              ))}
+                <div className="text-xs text-slate-500">Plan Awal dikunci 25 {namaBulan(bulan).split(" ")[0]}</div>
+                <Link href={`/ppic?bulan=${depan}`} className="mt-auto text-sm font-semibold text-brand-700 hover:underline">
+                  Lihat {namaBulan(depan)} →
+                </Link>
+              </Kpi>
             </div>
 
-            <p className="mt-6 text-sm text-slate-500">
-              Hak ubah plan: <b className="text-slate-700">PPIC</b> dan <b className="text-slate-700">admin</b> (cadangan). Leader, manager dan section lain hanya bisa melihat.
-            </p>
+            <section className="card anim-in overflow-hidden">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
+                <div>
+                  <h2 className="text-base font-semibold text-slate-900">Plan per section</h2>
+                  <p className="text-xs text-slate-500">Plan section dipakai langsung oleh laporan section itu.</p>
+                </div>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[860px] text-sm">
+                  <thead>
+                    <tr className="bg-slate-50 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                      <th className="px-5 py-2.5">Section</th>
+                      <th className="px-3 py-2.5 text-right">Plan Induk</th>
+                      <th className="px-3 py-2.5 text-right">Plan section</th>
+                      <th className="w-44 px-3 py-2.5">Status</th>
+                      <th className="px-3 py-2.5">Versi berlaku</th>
+                      <th className="px-3 py-2.5">Dipakai di</th>
+                      <th className="px-5 py-2.5 text-right"></th>
+                    </tr>
+                  </thead>
+                  {GRUP.map((g) => {
+                    const rs = g.k.map((k) => baris.find((b) => b.section === k)).filter((b): b is Baris => !!b);
+                    if (!rs.length) return null;
+                    return (
+                      <tbody key={g.judul}>
+                        <tr>
+                          <td colSpan={7} className="bg-white px-5 pb-1 pt-4 text-[11px] font-bold uppercase tracking-[0.14em] text-brand-700">
+                            {g.judul}
+                          </td>
+                        </tr>
+                        {rs.map((b) => (
+                          <BarisSection key={b.section} b={b} canEdit={canEdit} />
+                        ))}
+                      </tbody>
+                    );
+                  })}
+                </table>
+              </div>
+            </section>
           </>
         )}
       </div>
@@ -207,47 +277,77 @@ export default async function PpicPage({ searchParams }: { searchParams: Promise
   );
 }
 
-function KartuPlan({ c, canEdit }: { c: Kartu; canEdit: boolean }) {
-  const chip = c.status === "ok" ? "bg-emerald-50 text-emerald-700 ring-emerald-200" : c.status === "belum" ? "bg-rose-50 text-rose-700 ring-rose-200" : "bg-slate-100 text-slate-500 ring-slate-200";
-  const label = c.status === "ok" ? "Plan siap" : c.status === "belum" ? "Belum ada plan" : "Segera";
+const tglPendek = (t: string) => new Date(`${t}T00:00:00Z`).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+
+function Progres({ v, warna = "bg-emerald-500" }: { v: number; warna?: string }) {
   return (
-    <section className={`card lift anim-in flex flex-col p-5 ${c.status === "segera" ? "opacity-70" : ""}`}>
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">Section</div>
-          <h2 className="text-lg font-semibold text-slate-900">{c.nama}</h2>
-        </div>
-        <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ${chip}`}>{label}</span>
-      </div>
-      {c.utama && (
-        <div className="mt-3">
-          <div className="text-xs text-slate-500">Total plan bulan ini</div>
-          <div className="text-2xl font-semibold tabular-nums tracking-tight text-slate-900">{c.utama}</div>
-        </div>
-      )}
-      {c.rincian.length > 0 && (
-        <dl className="mt-3 grid gap-1.5 text-sm">
-          {c.rincian.map((r) => (
-            <div key={r.l} className="flex justify-between gap-3 border-b border-dashed border-slate-100 pb-1.5 last:border-0">
-              <dt className="text-slate-500">{r.l}</dt>
-              <dd className="text-right font-medium tabular-nums text-slate-800">{r.v}</dd>
-            </div>
-          ))}
-        </dl>
-      )}
-      {c.catatan && <p className="mt-3 text-sm text-slate-500">{c.catatan}</p>}
-      <div className="mt-auto pt-4">
-        {c.href ? (
-          <Link
-            href={c.href}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-semibold transition ${c.status === "belum" && canEdit ? "bg-brand-600 text-white hover:bg-brand-700" : "bg-slate-100 text-slate-700 hover:bg-slate-200"}`}
-          >
-            {canEdit ? (c.status === "belum" ? "Input plan" : "Buka / ubah plan") : "Lihat plan"} →
+    <div className="h-1.5 overflow-hidden rounded-full bg-slate-100">
+      <div className={`anim-bar h-full rounded-full ${warna}`} style={{ width: `${Math.max(0, Math.min(1, v)) * 100}%` }} />
+    </div>
+  );
+}
+
+const STATUS: Record<Baris["status"], { t: string; c: string }> = {
+  cocok: { t: "Cocok", c: "bg-emerald-50 text-emerald-700 ring-emerald-200" },
+  selisih: { t: "Selisih", c: "bg-amber-50 text-amber-800 ring-amber-200" },
+  kosong: { t: "Belum ada plan", c: "bg-rose-50 text-rose-700 ring-rose-200" },
+  tanpaInduk: { t: "Plan siap", c: "bg-emerald-50 text-emerald-700 ring-emerald-200" },
+  modul: { t: "Belum ada modul", c: "bg-slate-100 text-slate-500 ring-slate-200" },
+  dev: { t: "Pengembangan", c: "bg-slate-100 text-slate-500 ring-slate-200" },
+};
+
+function BarisSection({ b, canEdit }: { b: Baris; canEdit: boolean }) {
+  const st = STATUS[b.status];
+  const redup = b.status === "modul" || b.status === "dev";
+  const lap = LAPORAN[b.section];
+  const selisih = b.turunan != null ? b.turunan - b.induk : 0;
+  const rasio = b.induk && b.turunan != null ? Math.min(1, b.turunan / b.induk) : 0;
+  return (
+    <tr className={`border-t border-slate-100 ${redup ? "text-slate-400" : "hover:bg-slate-50/70"}`}>
+      <td className="px-5 py-3">
+        <div className={`font-semibold ${redup ? "text-slate-400" : "text-slate-900"}`}>{b.nama}</div>
+        <div className="text-xs text-slate-500">{b.status === "dev" ? "Modul dalam pengembangan" : b.label}</div>
+      </td>
+      <td className="px-3 py-3 text-right tabular-nums text-slate-600">{b.induk ? n0(b.induk) : "–"}</td>
+      <td className={`px-3 py-3 text-right font-semibold tabular-nums ${redup ? "" : "text-slate-900"}`}>{b.turunan ? n0(b.turunan) : "–"}</td>
+      <td className="px-3 py-3">
+        <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ${st.c}`}>{st.t}</span>
+        {b.status === "selisih" && <div className="mt-1 text-xs font-medium tabular-nums text-amber-700">{`${selisih > 0 ? "+" : ""}${n0(selisih)} pcs`}</div>}
+        {(b.status === "cocok" || b.status === "selisih") && (
+          <div className="mt-1.5 h-1 w-32 overflow-hidden rounded-full bg-slate-100">
+            <div className={`h-full rounded-full ${b.status === "cocok" ? "bg-emerald-500" : "bg-amber-400"}`} style={{ width: `${rasio * 100}%` }} />
+          </div>
+        )}
+      </td>
+      <td className="px-3 py-3">
+        {b.versi && !redup ? (
+          <>
+            <div className="text-slate-800">{b.versi}</div>
+            {b.diubah && <div className="text-xs text-slate-500">{b.diubah}</div>}
+          </>
+        ) : (
+          <span>–</span>
+        )}
+      </td>
+      <td className="px-3 py-3">
+        {lap && !redup ? (
+          <Link href={lap.href} className="text-sm font-medium text-slate-700 underline decoration-slate-300 underline-offset-2 hover:text-brand-700">
+            {lap.t}
           </Link>
         ) : (
-          <span className="inline-flex rounded-lg bg-slate-50 px-3.5 py-2 text-sm font-medium text-slate-400">Belum tersedia</span>
+          <span>–</span>
         )}
-      </div>
-    </section>
+      </td>
+      <td className="px-5 py-3 text-right">
+        {b.href && !redup ? (
+          <Link
+            href={b.href}
+            className={`inline-flex whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-semibold transition ${b.status === "kosong" && canEdit ? "bg-brand-600 text-white hover:bg-brand-700" : "bg-slate-100 text-slate-700 hover:bg-slate-200"}`}
+          >
+            {canEdit ? (b.status === "kosong" ? "Isi plan" : "Buka") : "Lihat"} →
+          </Link>
+        ) : null}
+      </td>
+    </tr>
   );
 }

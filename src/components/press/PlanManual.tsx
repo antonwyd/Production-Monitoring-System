@@ -222,7 +222,7 @@ export default function PlanManual({
           <div className="mt-0.5 text-xs leading-snug text-slate-600">
             {eksekusi
               ? isAdmin && !readOnly
-                ? "Admin: semua tanggal bisa dikoreksi. Wajib pilih alasan."
+                ? "Admin: semua tanggal bisa dikoreksi."
                 : besok
                   ? `Bisa diubah mulai ${labelTanggal(besok)}. Tanggal sebelumnya terkunci.`
                   : "Semua tanggal bulan ini sudah lewat."
@@ -239,28 +239,28 @@ export default function PlanManual({
           </div>
         ))}
       </div>
-      <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 px-1 text-xs text-slate-500">
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-3 w-3 rounded bg-amber-100 ring-1 ring-amber-300" /> beda dari Plan Awal (arahkan kursor untuk melihat angka awal)
-        </span>
-        {eksekusi && !isAdmin && (
-          <span className="inline-flex items-center gap-1.5">
-            <span className="h-3 w-3 rounded bg-slate-200 ring-1 ring-slate-300" /> terkunci (sudah lewat)
-          </span>
-        )}
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-3 w-3 rounded bg-purple-100 ring-1 ring-purple-300" /> melebihi kapasitas
-        </span>
-      </div>
       {!readOnly && (
         <div className="mb-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70">
           <div className="flex flex-wrap items-center gap-3">
             <button type="button" onClick={() => (setTempelBuka(!tempelBuka), setInfo(null))} className="rounded-xl bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700">
               {tempelBuka ? "Tutup" : "Tempel dari Excel (1 bulan)"}
             </button>
-            <p className="min-w-0 flex-1 text-sm text-slate-500">
-              Bisa seperti Excel: klik sel, ketik, pindah dengan <b>panah / Enter / Tab</b>. Salin blok angka di Excel lalu <b>Ctrl+V</b> di sel mana saja, angka menyebar ke kanan dan ke bawah.
+            <p className="text-sm text-slate-500">
+              Ketik seperti Excel (<b>panah / Enter / Tab</b>), atau <b>Ctrl+V</b> blok angka dari Excel.
             </p>
+            <div className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
+              <span className="inline-flex items-center gap-1.5" title="Arahkan kursor ke sel untuk melihat angka Plan Awal">
+                <span className="h-3 w-3 rounded bg-amber-100 ring-1 ring-amber-300" /> beda dari Plan Awal
+              </span>
+              {eksekusi && !isAdmin && (
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-3 w-3 rounded bg-slate-200 ring-1 ring-slate-300" /> terkunci
+                </span>
+              )}
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-3 w-3 rounded bg-purple-100 ring-1 ring-purple-300" /> melebihi kapasitas
+              </span>
+            </div>
           </div>
           {tempelBuka && (
             <div className="mt-3 grid gap-2">
@@ -329,7 +329,7 @@ export default function PlanManual({
                                 setBuka(buka === i ? null : i);
                                 setCepat("");
                               }}
-                              className={`rounded-md px-1.5 py-0.5 text-[11px] font-semibold transition ${buka === i ? "bg-brand-600 text-white" : "text-brand-600 hover:bg-brand-50"}`}
+                              className={`rounded-md px-1.5 py-0.5 text-[11px] font-semibold transition ${buka === i ? "bg-brand-600 text-white" : "text-brand-600 opacity-0 hover:bg-brand-50 focus:opacity-100 group-hover:opacity-100"}`}
                             >
                               Isi cepat
                             </button>
