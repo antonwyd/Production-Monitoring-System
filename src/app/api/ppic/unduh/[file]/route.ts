@@ -24,6 +24,9 @@ const FILES = [
   "plan-induk.pdf",
   "kapasitas.xlsx",
   "kapasitas.pdf",
+  "laporan.xlsx",
+  "laporan.pdf",
+  "laporan.csv",
 ];
 
 /** GET /api/ppic/unduh/plan-induk.xlsx|.pdf?bulan=YYYY-MM, /api/ppic/unduh/kapasitas.xlsx|.pdf */

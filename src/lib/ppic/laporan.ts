@@ -52,7 +52,7 @@ export function analisis(rows: PvaSection[]): string[] {
       out.push(
         `${r.nama}: ada Plan Induk ${Math.round(r.induk).toLocaleString("id-ID")} pcs, belum ada input actual bulan ini.`,
       );
-    if (r.catatan) out.push(`${r.nama}: ${r.catatan}.`);
+    if (r.catatan) out.push(`${r.nama}: ${r.catatan.replace(/\.+$/, "")}.`);
   }
   if (!out.length)
     out.push(

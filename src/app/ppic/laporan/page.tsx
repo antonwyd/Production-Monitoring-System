@@ -34,6 +34,8 @@ export default async function LaporanPpic({
   return (
     <AppShell session={session} active="ppic-laporan">
       <div className="w-full px-4 pb-10 pt-6 lg:px-8 print:p-0">
+        {/* Hanya halaman ini: cetak A4 landscape dengan margin. */}
+        <style>{`@media print{@page{size:A4 landscape;margin:10mm}}`}</style>
         <div className="no-print">
           <PpicHeader
             active="laporan"
@@ -178,7 +180,7 @@ export default async function LaporanPpic({
                   </div>
                 ))}
               </section>
-              <footer className="mt-6 flex justify-between border-t border-slate-100 pt-2 text-[10px] text-slate-400">
+              <footer className="mt-6 flex flex-wrap justify-between gap-x-4 gap-y-1 border-t border-slate-100 pt-2 text-[10px] text-slate-400">
                 <span>
                   PT. Takai Seiki Indonesia · Production Monitoring System
                 </span>
