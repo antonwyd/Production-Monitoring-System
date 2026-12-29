@@ -9,6 +9,8 @@ import { dataPlan as planPress } from "@/lib/press/data";
 import { dataPlan as planBarel } from "@/lib/barel/data";
 import { bolehEditPlan } from "@/lib/ppic";
 import { lihatPress } from "@/lib/features";
+import { readPlans } from "@/lib/sheets/plan";
+import { SECTIONS } from "@/lib/monthly";
 
 export const metadata = { title: "PPIC: Ringkasan Plan" };
 export const dynamic = "force-dynamic";
@@ -59,6 +61,26 @@ async function kartuBarel(bulan: string): Promise<Kartu> {
   };
 }
 
+async function kartuQa(bulan: string): Promise<Kartu> {
+  const p = await readPlans([bulan]).catch(() => []);
+  const isi = SECTIONS.filter((s) => p.some((x) => x.section === s.key));
+  const href = `/ppic/qa?bulan=${bulan}`;
+  if (!isi.length) return { k: "qa", nama: "QA", href, status: "belum", rincian: [], catatan: "Plan bulan ini belum diinput." };
+  const total = p.filter((x) => x.month === bulan).reduce((a, x) => a + x.production, 0);
+  const belum = SECTIONS.filter((s) => !isi.includes(s)).map((s) => s.name);
+  return {
+    k: "qa",
+    nama: "QA",
+    href,
+    status: belum.length ? "belum" : "ok",
+    utama: `${n0(total)} pcs`,
+    rincian: [
+      { l: "Section dengan plan", v: `${isi.length} dari ${SECTIONS.length}` },
+      ...(belum.length ? [{ l: "Belum", v: belum.join(", ") }] : []),
+    ],
+  };
+}
+
 const SEGERA = (k: string, nama: string): Kartu => ({ k, nama, href: null, status: "segera", rincian: [], catatan: "Tahap berikutnya: plan diinput PPIC di sini." });
 
 export default async function PpicPage({ searchParams }: { searchParams: Promise<{ bulan?: string }> }) {
@@ -68,11 +90,13 @@ export default async function PpicPage({ searchParams }: { searchParams: Promise
   const depan = geserBulan(bulan, 1);
   const ready = supaReady();
   const adaPress = lihatPress(session.role);
-  const [press, barel, pressDepan, barelDepan] = ready ? await Promise.all([adaPress ? kartuPress(bulan) : null, kartuBarel(bulan), adaPress ? kartuPress(depan) : null, kartuBarel(depan)]) : [null, null, null, null];
-  const kartu: Kartu[] = [press, barel].filter((x): x is Kartu => !!x).concat([...(adaPress ? [] : [SEGERA("press", "Press")]), SEGERA("qa", "QA"), SEGERA("molding", "Molding"), SEGERA("washing", "Washing")]);
-  const aktif = [press, barel].filter((x): x is Kartu => !!x);
+  const [press, barel, pressDepan, barelDepan, qa, qaDepan] = ready
+    ? await Promise.all([adaPress ? kartuPress(bulan) : null, kartuBarel(bulan), adaPress ? kartuPress(depan) : null, kartuBarel(depan), kartuQa(bulan), kartuQa(depan)])
+    : [null, null, null, null, null, null];
+  const kartu: Kartu[] = [press, barel, qa].filter((x): x is Kartu => !!x).concat([...(adaPress ? [] : [SEGERA("press", "Press")]), SEGERA("molding", "Molding"), SEGERA("washing", "Washing")]);
+  const aktif = [press, barel, qa].filter((x): x is Kartu => !!x);
   const siap = aktif.filter((x) => x.status === "ok").length;
-  const belumDepan = [pressDepan, barelDepan].filter((x): x is Kartu => !!x && x.status === "belum");
+  const belumDepan = [pressDepan, barelDepan, qaDepan].filter((x): x is Kartu => !!x && x.status === "belum");
   const canEdit = bolehEditPlan(session.role);
 
   return (
