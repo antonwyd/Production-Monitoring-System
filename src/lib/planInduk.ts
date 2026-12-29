@@ -31,7 +31,8 @@ export function kunciPart(part: string, d = ""): string {
   return `${part} ${d}`
     .toUpperCase()
     .replace(/\*KD/g, "")
-    .replace(/[\s\-_.*]/g, "");
+    .replace(/[\s\-_.*]/g, "")
+    .replace(/(\d)AH/g, "$1H"); // 688A-H (PPIC) = 688 H (Press)
 }
 
 const angka = (s: string) => {

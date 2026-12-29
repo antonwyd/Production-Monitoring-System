@@ -60,3 +60,8 @@ it("file Plan Production Des 2026 lengkap: total tiap section sama dengan Excel"
   expect(totalInduk(h.sel, "wash", "plastic")).toBe(6748200);
   expect(totalInduk(h.sel, "bowl_pf")).toBe(22669411);
 });
+
+it("688A-H*KD (PPIC) sama dengan 688 HD2 (Press)", async () => {
+  const { kunciPart } = await import("@/lib/planInduk");
+  expect(kunciPart("688A -H*KD", "D2")).toBe(kunciPart("688 HD2"));
+});
