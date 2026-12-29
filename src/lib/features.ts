@@ -13,9 +13,14 @@ export const FEATURES = {
   planning: false,
   /** Modul Press (beranda, /press, Plan Press di PPIC). Rilis 29 Des 2026 khusus Barrel untuk trial; Press masih uji, hanya admin. */
   press: false,
+  /** Modul Molding (beranda, /molding, Plan Molding di PPIC). Masih pengembangan, hanya admin. */
+  molding: false,
 };
 
 /** Modul Press terlihat? Saat belum dirilis hanya admin (untuk uji). */
 export const lihatPress = (role: string) => FEATURES.press || role === "admin";
+
+/** Modul Molding terlihat? Saat belum dirilis hanya admin (untuk uji). */
+export const lihatMolding = (role: string) => FEATURES.molding || role === "admin";
 
 export const REPORT_HOME = FEATURES.planActual ? "/production-report" : "/production-report/rekap";

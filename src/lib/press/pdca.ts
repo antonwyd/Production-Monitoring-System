@@ -46,7 +46,7 @@ async function catatTahap(id: number, sebelum: string, oleh: string, peran: stri
   return d;
 }
 
-export async function buatMasalah(p: Patch & { judul: string; tanggal_mulai: string }, oleh: string, peran: string, P: "press" | "barel" = "press") {
+export async function buatMasalah(p: Patch & { judul: string; tanggal_mulai: string }, oleh: string, peran: string, P: "press" | "barel" | "molding" = "press") {
   const [m] = await ins<Masalah>("masalah", [{ ...bersih(p), proses: P, status: "open", dibuat_oleh: oleh }]);
   await audit(oleh, "masalah", String(m.id), "buat", null, p);
   await log(m.id, oleh, peran, `Masalah dibuat. Status: ${tahap(m, [])}`);

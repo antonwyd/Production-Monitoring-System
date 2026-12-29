@@ -4,7 +4,7 @@ import { HttpError, requireApiRole } from "@/lib/auth";
 import { buatMasalah } from "@/lib/press/pdca";
 import { PatchSchema } from "./schema";
 
-const Baru = PatchSchema.extend({ judul: z.string().trim().min(3, "Judul masalah minimal 3 huruf.").max(200), tanggal_mulai: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Tanggal mulai belum diisi."), proses: z.enum(["press", "barel"]).optional() });
+const Baru = PatchSchema.extend({ judul: z.string().trim().min(3, "Judul masalah minimal 3 huruf.").max(200), tanggal_mulai: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Tanggal mulai belum diisi."), proses: z.enum(["press", "barel", "molding"]).optional() });
 
 export async function POST(req: Request) {
   return handle(async () => {

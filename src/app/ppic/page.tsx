@@ -7,10 +7,13 @@ import { formatDateTimeId, todayJakarta } from "@/lib/dates";
 import { supaReady } from "@/lib/db/supa";
 import { dataPlan as planPress } from "@/lib/press/data";
 import { dataPlan as planBarel } from "@/lib/barel/data";
+import { dataPlan as planMolding } from "@/lib/molding/data";
 import { bolehEditPlan } from "@/lib/ppic";
-import { lihatPress } from "@/lib/features";
+import { lihatMolding, lihatPress } from "@/lib/features";
 import { readPlans } from "@/lib/sheets/plan";
 import { SECTIONS } from "@/lib/monthly";
+import { bacaInduk } from "@/lib/planIndukData";
+import { SECTION_INDUK, totalInduk } from "@/lib/planInduk";
 
 export const metadata = { title: "PPIC: Ringkasan Plan" };
 export const dynamic = "force-dynamic";
@@ -81,6 +84,26 @@ async function kartuQa(bulan: string): Promise<Kartu> {
   };
 }
 
+async function kartuMolding(bulan: string): Promise<Kartu> {
+  const d = await planMolding(bulan).catch(() => null);
+  const exec = d?.uploads.at(-1);
+  if (!d || !exec) return { k: "molding", nama: "Molding", href: `/ppic/molding?bulan=${bulan}`, status: "belum", rincian: [], catatan: "Plan bulan ini belum diinput." };
+  const total = d.rows.reduce((s, r) => s + Object.values(r.harian).reduce((a, b) => a + b, 0), 0);
+  const type = new Set(d.rows.map((r) => r.type)).size;
+  return {
+    k: "molding",
+    nama: "Molding",
+    href: `/ppic/molding?bulan=${bulan}`,
+    status: "ok",
+    utama: `${n0(total)} pcs`,
+    rincian: [
+      { l: "Versi berlaku", v: exec.revisi === 0 ? "Plan Awal" : `Eksekusi rev ${exec.revisi}` },
+      { l: "Type dengan plan", v: `${type} type · ${d.rows.length} baris` },
+      { l: "Terakhir diubah", v: `${exec.diunggah_oleh} · ${formatDateTimeId(exec.diunggah_pada)}` },
+    ],
+  };
+}
+
 const SEGERA = (k: string, nama: string): Kartu => ({ k, nama, href: null, status: "segera", rincian: [], catatan: "Tahap berikutnya: plan diinput PPIC di sini." });
 
 export default async function PpicPage({ searchParams }: { searchParams: Promise<{ bulan?: string }> }) {
@@ -90,14 +113,27 @@ export default async function PpicPage({ searchParams }: { searchParams: Promise
   const depan = geserBulan(bulan, 1);
   const ready = supaReady();
   const adaPress = lihatPress(session.role);
-  const [press, barel, pressDepan, barelDepan, qa, qaDepan] = ready
-    ? await Promise.all([adaPress ? kartuPress(bulan) : null, kartuBarel(bulan), adaPress ? kartuPress(depan) : null, kartuBarel(depan), kartuQa(bulan), kartuQa(depan)])
-    : [null, null, null, null, null, null];
-  const kartu: Kartu[] = [press, barel, qa].filter((x): x is Kartu => !!x).concat([...(adaPress ? [] : [SEGERA("press", "Press")]), SEGERA("molding", "Molding"), SEGERA("washing", "Washing")]);
-  const aktif = [press, barel, qa].filter((x): x is Kartu => !!x);
+  const adaMolding = lihatMolding(session.role);
+  const [press, barel, molding, qa, pressDepan, barelDepan, moldingDepan, qaDepan] = ready
+    ? await Promise.all([
+        adaPress ? kartuPress(bulan) : null,
+        kartuBarel(bulan),
+        adaMolding ? kartuMolding(bulan) : null,
+        kartuQa(bulan),
+        adaPress ? kartuPress(depan) : null,
+        kartuBarel(depan),
+        adaMolding ? kartuMolding(depan) : null,
+        kartuQa(depan),
+      ])
+    : [null, null, null, null, null, null, null, null];
+  const kartu: Kartu[] = [press, barel, molding, qa]
+    .filter((x): x is Kartu => !!x)
+    .concat([...(adaPress ? [] : [SEGERA("press", "Press")]), ...(adaMolding ? [] : [SEGERA("molding", "Molding")]), SEGERA("washing", "Washing")]);
+  const aktif = [press, barel, molding, qa].filter((x): x is Kartu => !!x);
   const siap = aktif.filter((x) => x.status === "ok").length;
-  const belumDepan = [pressDepan, barelDepan, qaDepan].filter((x): x is Kartu => !!x && x.status === "belum");
+  const belumDepan = [pressDepan, barelDepan, moldingDepan, qaDepan].filter((x): x is Kartu => !!x && x.status === "belum");
   const canEdit = bolehEditPlan(session.role);
+  const induk = ready ? await bacaInduk(bulan).catch(() => []) : [];
 
   return (
     <AppShell session={session} active="ppic">
@@ -135,6 +171,25 @@ export default async function PpicPage({ searchParams }: { searchParams: Promise
                 )}
               </div>
             </section>
+
+            <Link href={`/ppic/induk?bulan=${bulan}`} className="card lift anim-in mb-5 flex flex-wrap items-center gap-x-6 gap-y-3 p-5">
+              <div className="min-w-48">
+                <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">Plan Induk · FR/PPC/02</div>
+                <div className="mt-0.5 text-lg font-semibold text-slate-900">{induk.length ? "Patokan total per section" : "Belum diisi bulan ini"}</div>
+              </div>
+              {induk.length > 0 && (
+                <div className="flex min-w-0 flex-1 flex-wrap gap-x-5 gap-y-1 text-sm">
+                  {SECTION_INDUK.map((s) => (
+                    <span key={s.k} className="whitespace-nowrap text-slate-500">
+                      {s.nama} <b className="tabular-nums text-slate-800">{n0(totalInduk(induk, s.k))}</b>
+                    </span>
+                  ))}
+                </div>
+              )}
+              <span className={`ml-auto rounded-lg px-3.5 py-2 text-sm font-semibold ${induk.length ? "bg-slate-100 text-slate-700" : canEdit ? "bg-brand-600 text-white" : "bg-slate-100 text-slate-700"}`}>
+                {induk.length ? "Buka & cek turunan" : canEdit ? "Tempel dari Excel" : "Lihat"} →
+              </span>
+            </Link>
 
             <div className="grid grid-cols-1 gap-5 md:grid-cols-2 2xl:grid-cols-3">
               {kartu.map((c) => (

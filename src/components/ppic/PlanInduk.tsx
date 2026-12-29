@@ -1,0 +1,270 @@
+"use client";
+import { useMemo, useState } from "react";
+import { bacaTempelInduk, KELOMPOK, SECTION_INDUK, TOLERANSI, type Kelompok, type SectionInduk, type SelInduk } from "@/lib/planInduk";
+import { fmtDigits, n0, parseId } from "@/components/press/ui";
+
+type Info = { pic: string | null; update_tgl: string | null; catatan: string | null; diubah_oleh?: string; diubah_pada?: string } | null;
+type Row = { kelompok: Kelompok; part: string; d: string; urut: number };
+const rk = (r: { kelompok: string; part: string; d: string }) => `${r.kelompok}|${r.part}|${r.d}`;
+const num = (s: string | undefined) => parseId(s ?? "") ?? 0;
+
+/** Tabel plan induk PPIC (FR/PPC/02): baris = part (D1/D2), kolom = section. Bisa tempel langsung dari Excel. */
+export default function PlanInduk({ bulan, sel, info, canEdit }: { bulan: string; sel: SelInduk[]; info: Info; canEdit: boolean }) {
+  const [data, setData] = useState(sel);
+  const [nilai, setNilai] = useState<Record<string, string>>(() => Object.fromEntries(sel.map((x) => [`${x.section}#${rk(x)}`, n0(x.qty)])));
+  const [pic, setPic] = useState(info?.pic ?? "");
+  const [tgl, setTgl] = useState(info?.update_tgl ?? "");
+  const [catatan, setCatatan] = useState(info?.catatan ?? "");
+  const [tempelBuka, setTempelBuka] = useState(sel.length === 0 && canEdit);
+  const [teks, setTeks] = useState("");
+  const [pesan, setPesan] = useState<{ ok: boolean; t: string; detail?: string[] } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [ubah, setUbah] = useState(false);
+
+  const rows = useMemo<Row[]>(() => {
+    const m = new Map<string, Row>();
+    for (const x of [...data].sort((a, b) => a.urut - b.urut)) if (!m.has(rk(x))) m.set(rk(x), { kelompok: x.kelompok, part: x.part, d: x.d, urut: x.urut });
+    return [...m.values()];
+  }, [data]);
+  const kolom = SECTION_INDUK;
+  const v = (s: SectionInduk, r: { kelompok: string; part: string; d: string }) => num(nilai[`${s}#${rk(r)}`]);
+  const ada = (s: SectionInduk, r: Row) => nilai[`${s}#${rk(r)}`] != null && nilai[`${s}#${rk(r)}`] !== "";
+  const totalRow = (k: Kelompok): Row => ({ kelompok: k, part: "", d: "", urut: 0 });
+  const totalK = (s: SectionInduk, k: Kelompok) => {
+    const t = rows.find((r) => r.kelompok === k && !r.part);
+    return t && ada(s, t) ? v(s, t) : rows.filter((r) => r.kelompok === k && r.part).reduce((a, r) => a + v(s, r), 0);
+  };
+  const jumlahPart = (s: SectionInduk, k: Kelompok) => rows.filter((r) => r.kelompok === k && r.part).reduce((a, r) => a + v(s, r), 0);
+  const total = (s: SectionInduk) => KELOMPOK.reduce((a, k) => a + totalK(s, k.k), 0);
+  const blok = (k: Kelompok) => rows.filter((r) => r.kelompok === k && r.part);
+
+  function terapkan() {
+    const h = bacaTempelInduk(teks);
+    if (!h.sel.length) return setPesan({ ok: false, t: h.pesan[0] ?? "Tidak ada angka yang terbaca." });
+    setData(h.sel);
+    setNilai(Object.fromEntries(h.sel.map((x) => [`${x.section}#${rk(x)}`, n0(x.qty)])));
+    setTempelBuka(false);
+    setTeks("");
+    setUbah(true);
+    setPesan({ ok: h.pesan.length === 0, t: `${h.baris} baris, ${h.kolom.length} section terbaca. Cek lalu Simpan.`, detail: h.pesan.length ? ["Total di Excel beda dengan jumlah barisnya:", ...h.pesan] : undefined });
+  }
+
+  async function simpan() {
+    setBusy(true);
+    setPesan(null);
+    try {
+      const out: SelInduk[] = [];
+      const semua = [...KELOMPOK.map((k) => totalRow(k.k)), ...rows.filter((r) => r.part)];
+      for (const r of semua)
+        for (const s of kolom) {
+          const key = `${s.k}#${rk(r)}`;
+          if (nilai[key] == null || nilai[key] === "") continue;
+          out.push({ section: s.k, kelompok: r.kelompok, part: r.part, d: r.d, qty: num(nilai[key]), urut: r.urut });
+        }
+      const res = await fetch("/api/ppic/induk", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ bulan, pic: pic || null, update_tgl: tgl || null, catatan: catatan || null, sel: out }) });
+      const j = await res.json();
+      if (!res.ok) throw new Error(j.error ?? "Gagal menyimpan.");
+      setPesan({ ok: true, t: "Plan induk tersimpan." });
+      setTimeout(() => location.reload(), 800);
+    } catch (e) {
+      setPesan({ ok: false, t: e instanceof Error ? e.message : "Gagal menyimpan." });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const sel_ = (s: SectionInduk, r: Row, bold = false) => {
+    const key = `${s}#${rk(r)}`;
+    const x = nilai[key];
+    if (canEdit && ubah)
+      return (
+        <input
+          inputMode="numeric"
+          value={x ?? ""}
+          onChange={(e) => setNilai((m) => ({ ...m, [key]: fmtDigits(e.target.value) }))}
+          onFocus={(e) => e.currentTarget.select()}
+          className={`w-full min-w-[84px] rounded-md border border-transparent bg-transparent px-1.5 py-0.5 text-right tabular-nums outline-none hover:border-slate-200 focus:border-brand-600 focus:bg-white focus:ring-2 focus:ring-brand-100 ${bold ? "font-semibold" : ""}`}
+        />
+      );
+    return <span className={`block px-1.5 text-right tabular-nums ${x == null || x === "" ? "text-slate-200" : num(x) === 0 ? "text-slate-300" : bold ? "font-semibold text-slate-900" : "text-slate-700"}`}>{x == null || x === "" ? "·" : x}</span>;
+  };
+
+  return (
+    <div>
+      {canEdit && (
+        <div className="mb-4 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70">
+          <div className="flex flex-wrap items-center gap-3">
+            <button type="button" onClick={() => (setTempelBuka(!tempelBuka), setPesan(null))} className="rounded-xl bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700">
+              {tempelBuka ? "Tutup" : rows.length ? "Tempel ulang dari Excel" : "Tempel dari Excel"}
+            </button>
+            {rows.length > 0 && !ubah && (
+              <button type="button" onClick={() => setUbah(true)} className="rounded-xl bg-slate-100 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-200">
+                Ubah angka
+              </button>
+            )}
+            <p className="min-w-0 flex-1 text-sm text-slate-500">
+              Di Excel <b>PLAN PRODUCTION</b>, blok mulai baris <b>SECTION</b> sampai baris part terakhir, Ctrl+C, lalu tempel. Kolom section dikenali dari judulnya.
+            </p>
+          </div>
+          {tempelBuka && (
+            <div className="mt-3 grid gap-2">
+              <textarea
+                autoFocus
+                value={teks}
+                onChange={(e) => setTeks(e.target.value)}
+                rows={7}
+                placeholder={"SECTION\t\tMolding\tPress\tBarrel\tDrum Pf\tBowl Pf\tSeiretsu\tSenbetsu\tWash\tFG\tDelivery\nMETAL/Iron\t\t0\t27,396,000\t24,822,300\t...\n627 -J*KD\tD1\t\t6,652,800\t3,866,400\t..."}
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 font-mono text-xs outline-none focus:border-brand-600 focus:ring-4 focus:ring-brand-100"
+              />
+              <div>
+                <button type="button" disabled={!teks.trim()} onClick={terapkan} className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-40">
+                  Masukkan ke tabel
+                </button>
+              </div>
+            </div>
+          )}
+          {pesan && (
+            <div className={`mt-3 rounded-xl px-3 py-2 text-sm ${pesan.ok ? "bg-emerald-50 text-emerald-800" : "bg-amber-50 text-amber-900"}`}>
+              <div className="font-medium">{pesan.t}</div>
+              {pesan.detail?.map((d) => (
+                <div key={d} className="text-xs">
+                  {d}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {rows.length === 0 ? (
+        <div className="rounded-2xl bg-white p-10 text-center shadow-sm ring-1 ring-slate-200/70">
+          <div className="text-lg font-semibold text-slate-900">Plan induk {bulan} belum diisi</div>
+          <p className="mx-auto mt-1 max-w-md text-sm text-slate-500">Plan induk adalah patokan total per section. Plan per MC (Press) dan per type (Molding) dicek terhadap angka ini.</p>
+        </div>
+      ) : (
+        <div className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
+          <div className="flex flex-wrap items-end justify-between gap-3 border-b border-slate-100 px-5 py-4">
+            <div>
+              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">FR/PPC/02</div>
+              <div className="text-lg font-bold tracking-tight text-slate-900">Plan Production PT. Takai Seiki Indonesia</div>
+            </div>
+            <div className="flex flex-wrap items-center gap-3 text-sm">
+              <label className="flex items-center gap-2 text-slate-500">
+                Up date
+                {canEdit && ubah ? (
+                  <input type="date" value={tgl} onChange={(e) => setTgl(e.target.value)} className="rounded-lg border border-slate-200 px-2 py-1 text-slate-800" />
+                ) : (
+                  <b className="text-slate-800">{tgl || "-"}</b>
+                )}
+              </label>
+              <label className="flex items-center gap-2 text-slate-500">
+                PIC
+                {canEdit && ubah ? <input value={pic} onChange={(e) => setPic(e.target.value)} placeholder="nama PIC PPIC" className="w-40 rounded-lg border border-slate-200 px-2 py-1 text-slate-800" /> : <b className="text-slate-800">{pic || "-"}</b>}
+              </label>
+            </div>
+          </div>
+          <div className="max-h-[70vh] overflow-auto">
+            <table className="w-full border-separate border-spacing-0 text-[13px]">
+              <thead className="sticky top-0 z-20">
+                <tr className="bg-slate-800 text-white">
+                  <th className="sticky left-0 z-30 min-w-[170px] bg-slate-800 py-2.5 pl-4 pr-2 text-left text-[11px] font-semibold uppercase tracking-wider">Section</th>
+                  {kolom.map((s) => (
+                    <th key={s.k} className="min-w-[104px] px-2 py-2.5 text-right text-[12px] font-semibold">
+                      {s.nama}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {KELOMPOK.map((k) => (
+                  <tr key={k.k} className="bg-slate-50/70">
+                    <td className="sticky left-0 z-10 border-b border-slate-100 bg-slate-50 py-1.5 pl-4 pr-2 font-semibold text-slate-800">{k.nama}</td>
+                    {kolom.map((s) => {
+                      const t = totalRow(k.k);
+                      const beda = rows.some((r) => r.kelompok === k.k && !r.part) && ada(s.k, t) && Math.abs(v(s.k, t) - jumlahPart(s.k, k.k)) > TOLERANSI && blok(k.k).length > 0;
+                      return (
+                        <td key={s.k} className={`border-b border-slate-100 py-1 ${beda ? "bg-amber-50" : ""}`} title={beda ? `Jumlah baris part: ${n0(jumlahPart(s.k, k.k))}` : undefined}>
+                          {sel_(s.k, t, true)}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+                <tr className="bg-sky-100/70">
+                  <td className="sticky left-0 z-10 border-b border-sky-200 bg-sky-100 py-2 pl-4 pr-2 font-bold text-slate-900">Total Production</td>
+                  {kolom.map((s) => (
+                    <td key={s.k} className="border-b border-sky-200 px-2 py-2 text-right font-bold tabular-nums text-slate-900">
+                      {n0(total(s.k))}
+                    </td>
+                  ))}
+                </tr>
+                {(["plastic", "metal", "shield"] as Kelompok[]).map((k) =>
+                  blok(k).length ? (
+                    <Blok key={k} judul={KELOMPOK.find((x) => x.k === k)!.nama} span={kolom.length + 1}>
+                      {blok(k).map((r, i, arr) => (
+                        <tr key={rk(r)} className="group">
+                          <td className="sticky left-0 z-10 border-b border-slate-100 bg-white py-1 pl-4 pr-2 group-hover:bg-slate-50">
+                            {r.d ? (
+                              <span className="flex items-center gap-2">
+                                <span className={`min-w-0 flex-1 truncate ${arr[i - 1]?.part === r.part ? "text-transparent" : "font-medium text-slate-800"}`}>{r.part}</span>
+                                <span className="rounded bg-slate-100 px-1.5 text-[11px] font-semibold text-slate-600">{r.d}</span>
+                              </span>
+                            ) : (
+                              <span className="font-medium text-slate-800">{r.part}</span>
+                            )}
+                          </td>
+                          {kolom.map((s) => (
+                            <td key={s.k} className="border-b border-slate-100 py-0.5 group-hover:bg-slate-50/60">
+                              {sel_(s.k, r)}
+                            </td>
+                          ))}
+                        </tr>
+                      ))}
+                    </Blok>
+                  ) : null,
+                )}
+              </tbody>
+            </table>
+          </div>
+          {(catatan || (canEdit && ubah)) && (
+            <div className="border-t border-slate-100 px-5 py-3 text-sm text-slate-600">
+              <span className="font-semibold text-slate-700">Notes: </span>
+              {canEdit && ubah ? <input value={catatan} onChange={(e) => setCatatan(e.target.value)} placeholder="mis. Target Press 85%, target Molding 90%" className="w-full max-w-3xl rounded-lg border border-slate-200 px-2 py-1" /> : catatan}
+            </div>
+          )}
+        </div>
+      )}
+
+      {canEdit && ubah && rows.length > 0 && (
+        <div className="sticky bottom-16 z-30 mt-4 lg:bottom-4">
+          <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-slate-900/95 px-4 py-3 text-sm text-white shadow-xl">
+            <div className="leading-tight">
+              <div className="font-semibold">{rows.filter((r) => r.part).length} baris part</div>
+              <div className="text-xs text-slate-400">Simpan mengganti plan induk {bulan}</div>
+            </div>
+            {pesan && !pesan.ok && <span className="text-rose-300">{pesan.t}</span>}
+            <button type="button" onClick={() => location.reload()} className="ml-auto rounded-xl px-4 py-2 font-semibold text-slate-300 hover:bg-white/10">
+              Batal
+            </button>
+            <button disabled={busy} onClick={simpan} className="rounded-xl bg-brand-600 px-5 py-2 font-semibold hover:bg-brand-700 disabled:opacity-40">
+              {busy ? "Menyimpan..." : "Simpan plan induk"}
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Blok({ judul, span, children }: { judul: string; span: number; children: React.ReactNode }) {
+  return (
+    <>
+      <tr>
+        <td colSpan={span} className="sticky left-0 border-b border-slate-200 bg-white px-4 pb-1.5 pt-4 text-[11px] font-bold uppercase tracking-wider text-brand-700">
+          {judul}
+        </td>
+      </tr>
+      {children}
+    </>
+  );
+}
