@@ -14,6 +14,8 @@ vi.mock("../src/lib/monthly", () => ({
 }));
 import ExcelJS from "exceljs";
 import {
+  MODUL_PRESS,
+  namaFileLap,
   analisisMolding,
   moldingCsv,
   moldingPdf,
@@ -108,11 +110,8 @@ const L = susunLaporan({
     {
       type: "608-X3",
       awal: 100,
-      sumber: "opname",
-      result: 9000,
       kirim: 8000,
       akhir: 1100,
-      hari: [],
     },
   ],
   masalah: [
@@ -209,5 +208,26 @@ describe("Production Report Molding", () => {
     expect(csv).toContain('"MC02","SE18DU","608-X3","10000","9000","0.9000"');
     expect(csv).toContain('"TOTAL"');
     expect(moldingPdf(L, "Tester").subarray(0, 4).toString()).toBe("%PDF");
+  });
+  it("Press memakai rumus yang sama + NG (kg)", () => {
+    const P = susunLaporan({
+      bulan: "2026-12",
+      sd: "2026-12-29",
+      days,
+      induk: 10000,
+      rows: [mc({ ngKg: 12.5 })],
+      types: [],
+      stok: [],
+      masalah: [],
+      modul: MODUL_PRESS,
+    });
+    expect(P.ringkas.achKap).toBeCloseTo(0.9);
+    expect(P.ringkas.ngKg).toBe(12.5);
+    expect(namaFileLap(P, "pdf")).toBe(
+      "Production_Report_PRESS_2026-12-29.pdf",
+    );
+    expect(moldingCsv(P)).toContain("ng_kg");
+    expect(moldingCsv(P)).toContain("PRS/PR/20261229");
+    expect(analisisMolding(P).join(" ")).not.toContain("Molding");
   });
 });

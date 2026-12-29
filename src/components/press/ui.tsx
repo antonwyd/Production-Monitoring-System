@@ -45,7 +45,7 @@ export function StatusChip({ s, label }: { s: Status; label?: string }) {
   );
 }
 
-type TabKey = "dash" | "input" | "kirim" | "stok" | "plan" | "pdca" | "master";
+type TabKey = "dash" | "input" | "kirim" | "stok" | "plan" | "pdca" | "laporan" | "master";
 const TABS: { k: TabKey; href: string; label: string; who: "all" | "leader" }[] = [
   { k: "dash", href: "/press", label: "Plan vs Actual", who: "all" },
   { k: "input", href: "/press/input", label: "Input Hasil", who: "leader" },
@@ -53,6 +53,7 @@ const TABS: { k: TabKey; href: string; label: string; who: "all" | "leader" }[] 
   { k: "stok", href: "/press/stok", label: "Stok", who: "all" },
   { k: "plan", href: "/press/plan", label: "Plan", who: "all" },
   { k: "pdca", href: "/press/pdca", label: "Masalah & PDCA", who: "all" },
+  { k: "laporan", href: "/press/laporan", label: "Laporan", who: "all" },
   { k: "master", href: "/press/master", label: "Master MC", who: "leader" },
 ];
 

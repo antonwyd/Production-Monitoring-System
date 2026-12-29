@@ -5,7 +5,7 @@ import {
   moldingCsv,
   moldingPdf,
   moldingXlsx,
-  namaFileMolding,
+  namaFileLap,
 } from "@/lib/molding/laporan";
 import { laporanMolding } from "@/lib/molding/laporanData";
 
@@ -44,7 +44,7 @@ export async function GET(
       {
         headers: {
           "Content-Type": TYPE[file],
-          "Content-Disposition": `attachment; filename="${namaFileMolding(L.sd, file)}"`,
+          "Content-Disposition": `attachment; filename="${namaFileLap(L, file)}"`,
           "Cache-Control": "no-store",
         },
       },

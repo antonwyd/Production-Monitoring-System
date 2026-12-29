@@ -167,6 +167,12 @@ function pressNav(role: Session["role"]): NavGroup[] {
           label: "Masalah & PDCA",
           icon: "check",
         },
+        {
+          key: "press-laporan",
+          href: "/press/laporan",
+          label: "Laporan",
+          icon: "report",
+        },
         ...(lead
           ? [
               {

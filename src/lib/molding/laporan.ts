@@ -11,6 +11,7 @@ import type { RingkasMc } from "../press/logic";
 import type { MasalahLengkap } from "../press/pdca";
 import {
   C,
+  DEC1,
   INT,
   PCT,
   cell,
@@ -28,7 +29,37 @@ import type { RekapType, StokType } from "./logic";
 // Angka diambil dari dashboard Molding (target harian = kapasitas 100%) + Plan Induk PPIC.
 // Quality (NG) tidak dimasukkan: Molding tidak mencatat NG (keputusan 22 Des).
 
+export type Modul = {
+  nama: "MOLDING" | "PRESS";
+  label: "Molding" | "Press";
+  kode: "MLD" | "PRS";
+  /** Press mencatat material masuk, jadi NG (kg) bisa dihitung; Molding tidak. */
+  ng: boolean;
+  tanpaKap: string;
+  /** Tujuan kirim hasil. */
+  tujuan: "QA" | "Barrel";
+};
+export const MODUL_MOLDING: Modul = {
+  nama: "MOLDING",
+  label: "Molding",
+  kode: "MLD",
+  ng: false,
+  tujuan: "QA",
+  tanpaKap:
+    "MC aktif belum punya type di menu Type per MC, jadi kapasitasnya belum terhitung.",
+};
+export const MODUL_PRESS: Modul = {
+  nama: "PRESS",
+  label: "Press",
+  kode: "PRS",
+  ng: true,
+  tujuan: "Barrel",
+  tanpaKap:
+    "MC aktif belum punya kapasitas (pcs/jam) di PPIC > Kapasitas, jadi targetnya 0.",
+};
+
 export type LaporanMolding = {
+  modul: Modul;
   bulan: string;
   sd: string;
   ringkas: {
@@ -49,6 +80,7 @@ export type LaporanMolding = {
     jamOt: number;
     mcAktif: number;
     mcTanpaType: number;
+    ngKg: number | null;
     hariData: number;
     stokAwal: number;
     kirim: number;
@@ -66,6 +98,7 @@ export type LaporanMolding = {
     hariLoss: number;
     hariMati: number;
     tanpaPenyebab: number;
+    ngKg: number | null;
   }[];
   type: {
     type: string;
@@ -108,8 +141,9 @@ export function susunLaporan(x: {
   induk: number;
   rows: RingkasMc[];
   types: RekapType[];
-  stok: StokType[];
+  stok: Pick<StokType, "type" | "awal" | "kirim" | "akhir">[];
   masalah: MasalahLengkap[];
+  modul?: Modul;
 }): LaporanMolding {
   const { bulan, sd, days, induk, rows, types, stok } = x;
   const actual = rows.reduce((a, r) => a + r.actualSd, 0);
@@ -139,6 +173,7 @@ export function susunLaporan(x: {
   const S = new Map(stok.map((s) => [s.type, s]));
   const kodeMc = new Map(rows.map((r) => [r.mesin.id, r.mesin.kode]));
   return {
+    modul: x.modul ?? MODUL_MOLDING,
     bulan,
     sd,
     ringkas: {
@@ -159,6 +194,9 @@ export function susunLaporan(x: {
       jamOt: rows.reduce((a, r) => a + r.jamOt, 0),
       mcAktif: rows.filter((r) => r.mesin.aktif).length,
       mcTanpaType: rows.filter((r) => r.mesin.aktif && !r.planBulan).length,
+      ngKg: rows.some((r) => r.ngKg != null)
+        ? rows.reduce((a, r) => a + (r.ngKg ?? 0), 0)
+        : null,
       hariData,
       stokAwal: stok.reduce((a, s) => a + s.awal, 0),
       kirim: stok.reduce((a, s) => a + s.kirim, 0),
@@ -176,6 +214,7 @@ export function susunLaporan(x: {
       hariLoss: r.hariLoss,
       hariMati: r.hariMati,
       tanpaPenyebab: r.tanpaPenyebab,
+      ngKg: r.ngKg,
     })),
     type: types.map((t) => ({
       type: t.type,
@@ -238,7 +277,11 @@ export function susunLaporan(x: {
   };
 }
 
-export const nomorMolding = (sd: string) => `MLD/PR/${sd.replace(/-/g, "")}`;
+export const nomorMolding = (sd: string, kode = "MLD") =>
+  `${kode}/PR/${sd.replace(/-/g, "")}`;
+export const nomorLap = (L: LaporanMolding) => nomorMolding(L.sd, L.modul.kode);
+export const namaFileLap = (L: LaporanMolding, ext: string) =>
+  `Production_Report_${L.modul.nama}_${L.sd}.${ext}`;
 export const namaFileMolding = (sd: string, ext: string) =>
   `Production_Report_MOLDING_${sd}.${ext}`;
 const dibuat = () =>
@@ -258,11 +301,11 @@ export function analisisMolding(L: LaporanMolding): string[] {
   const out: string[] = [];
   if (!R.induk)
     out.push(
-      "Plan Induk Molding bulan ini belum diisi PPIC, jadi pencapaian bulanan belum bisa dihitung.",
+      `Plan Induk ${L.modul.label} bulan ini belum diisi PPIC, jadi pencapaian bulanan belum bisa dihitung.`,
     );
   else if (R.achSd == null)
     out.push(
-      `Plan Induk ${rp(R.induk)} pcs, belum ada input hasil Molding s/d ${formatDateId(L.sd)}.`,
+      `Plan Induk ${rp(R.induk)} pcs, belum ada input hasil ${L.modul.label} s/d ${formatDateId(L.sd)}.`,
     );
   else
     out.push(
@@ -278,13 +321,10 @@ export function analisisMolding(L: LaporanMolding): string[] {
     out.push(
       `Result vs kapasitas 100% type yang jalan s/d ${formatDateId(L.sd)}: ${pc(R.achKap)} (${rp(R.actual)} dari ${rp(R.kapSd)} pcs).`,
     );
-  if (R.mcTanpaType)
-    out.push(
-      `${R.mcTanpaType} MC aktif belum punya type di menu Type per MC, jadi kapasitasnya belum terhitung.`,
-    );
+  if (R.mcTanpaType) out.push(`${R.mcTanpaType} ${L.modul.tanpaKap}`);
   const loss = L.mc
     .filter((m) => m.hariLoss > 0)
-    .sort((a, b) => b.actual - b.kapSd - (a.actual - a.kapSd));
+    .sort((a, b) => a.actual - a.kapSd - (b.actual - b.kapSd));
   if (loss.length)
     out.push(
       `MC di bawah kapasitas: ${loss
@@ -319,15 +359,15 @@ export async function moldingXlsx(
   kop(
     wb,
     ws,
-    "Production Report MOLDING",
+    `Production Report ${L.modul.nama}`,
     `${namaBulan(L.bulan)} · data s/d ${formatDateId(L.sd)}`,
     [
-      ["No.", nomorMolding(L.sd)],
+      ["No.", nomorLap(L)],
       ["Dibuat", dibuat()],
       ["Oleh", oleh],
     ],
     last,
-    "Molding",
+    L.modul.label,
   );
   heading(ws, 7, 2, last, "1. Summary");
   tile(
@@ -368,7 +408,7 @@ export async function moldingXlsx(
     "Stok akhir",
     R.stokAkhir,
     INT,
-    `Kirim QA ${rp(R.kirim)}`,
+    `Kirim ${L.modul.tujuan} ${rp(R.kirim)}`,
   );
   // Tabel angka dengan rumus supaya bisa ditelusuri.
   const K: [string, ExcelJS.CellValue, string?][] = [
@@ -445,7 +485,7 @@ export async function moldingXlsx(
       hex: v ? undefined : C.faint,
     });
   });
-  pageSetup(ws, `${nomorMolding(L.sd)} · Ringkasan`);
+  pageSetup(ws, `${nomorLap(L)} · Ringkasan`);
 
   const tabel = (
     nama: string,
@@ -463,11 +503,11 @@ export async function moldingXlsx(
     kop(
       wb,
       s,
-      "Production Report MOLDING",
+      `Production Report ${L.modul.nama}`,
       `${judul} · s/d ${formatDateId(L.sd)}`,
-      [["No.", nomorMolding(L.sd)]],
+      [["No.", nomorLap(L)]],
       H.length + 1,
-      "Molding",
+      L.modul.label,
     );
     H.forEach((h, i) => head(s.getCell(7, i + 2), h, fmt[i] === undefined));
     s.getRow(7).height = 28;
@@ -489,7 +529,7 @@ export async function moldingXlsx(
         s,
         `${String.fromCharCode(65 + pctCol)}8:${String.fromCharCode(65 + pctCol)}${7 + rows.length}`,
       );
-    pageSetup(s, `${nomorMolding(L.sd)} · ${judul}`);
+    pageSetup(s, `${nomorLap(L)} · ${judul}`);
   };
   tabel(
     "Performa MC",
@@ -506,8 +546,9 @@ export async function moldingXlsx(
       "Hari loss",
       "Hari mati",
       "Penyebab kosong",
+      ...(L.modul.ng ? ["NG material (kg)"] : []),
     ],
-    [8, 12, 18, 14, 14, 9, 11, 9, 9, 9, 12],
+    [8, 12, 18, 14, 14, 9, 11, 9, 9, 9, 12, 13],
     L.mc.map((m, j) => [
       m.kode,
       m.jenis,
@@ -520,8 +561,24 @@ export async function moldingXlsx(
       m.hariLoss,
       m.hariMati,
       m.tanpaPenyebab,
+      ...(L.modul.ng
+        ? [m.ngKg == null ? null : Math.round(m.ngKg * 10) / 10]
+        : []),
     ]),
-    [undefined, undefined, undefined, INT, INT, PCT, INT, INT, INT, INT, INT],
+    [
+      undefined,
+      undefined,
+      undefined,
+      INT,
+      INT,
+      PCT,
+      INT,
+      INT,
+      INT,
+      INT,
+      INT,
+      DEC1,
+    ],
     6,
   );
   tabel(
@@ -533,7 +590,7 @@ export async function moldingXlsx(
       "Kapasitas s/d",
       "Result s/d",
       "Ach.",
-      "Kirim QA (bulan)",
+      `Kirim ${L.modul.tujuan} (bulan)`,
       "Stok akhir",
     ],
     [18, 22, 14, 14, 9, 15, 13],
@@ -637,11 +694,12 @@ export function moldingCsv(L: LaporanMolding): string {
     "hari_loss",
     "hari_mati",
     "penyebab_kosong",
+    ...(L.modul.ng ? ["ng_kg"] : []),
   ];
   const q = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
   const lines = L.mc.map((m) =>
     [
-      nomorMolding(L.sd),
+      nomorLap(L),
       L.bulan,
       L.sd,
       m.kode,
@@ -655,6 +713,7 @@ export function moldingCsv(L: LaporanMolding): string {
       m.hariLoss,
       m.hariMati,
       m.tanpaPenyebab,
+      ...(L.modul.ng ? [m.ngKg == null ? "" : m.ngKg.toFixed(1)] : []),
     ]
       .map(q)
       .join(","),
@@ -662,7 +721,7 @@ export function moldingCsv(L: LaporanMolding): string {
   const R = L.ringkas;
   lines.push(
     [
-      nomorMolding(L.sd),
+      nomorLap(L),
       L.bulan,
       L.sd,
       "TOTAL",
@@ -676,6 +735,7 @@ export function moldingCsv(L: LaporanMolding): string {
       "",
       "",
       "",
+      ...(L.modul.ng ? [R.ngKg == null ? "" : R.ngKg.toFixed(1)] : []),
     ]
       .map(q)
       .join(","),
@@ -709,7 +769,7 @@ export function moldingPdf(L: LaporanMolding, oleh: string): Buffer {
     .setFont("helvetica", "bold")
     .setFontSize(15)
     .setTextColor(...INK)
-    .text("Production Report MOLDING", x0, 11.5);
+    .text(`Production Report ${L.modul.nama}`, x0, 11.5);
   doc
     .setFontSize(10)
     .setTextColor(...MAROON)
@@ -718,7 +778,7 @@ export function moldingPdf(L: LaporanMolding, oleh: string): Buffer {
     .setFont("helvetica", "normal")
     .setFontSize(8)
     .setTextColor(...MUTED);
-  doc.text([`No. ${nomorMolding(L.sd)}`, `Dibuat ${dibuat()}`], W - 10, 10, {
+  doc.text([`No. ${nomorLap(L)}`, `Dibuat ${dibuat()}`], W - 10, 10, {
     align: "right",
   });
   doc
@@ -840,6 +900,7 @@ export function moldingPdf(L: LaporanMolding, oleh: string): Buffer {
       "Hari loss",
       "Hari mati",
       "Penyebab kosong",
+      ...(L.modul.ng ? ["NG (kg)"] : []),
     ],
     L.mc.map((m) => [
       m.kode,
@@ -853,6 +914,13 @@ export function moldingPdf(L: LaporanMolding, oleh: string): Buffer {
       m.hariLoss,
       m.hariMati,
       m.tanpaPenyebab,
+      ...(L.modul.ng
+        ? [
+            m.ngKg == null
+              ? "-"
+              : m.ngKg.toLocaleString("id-ID", { maximumFractionDigits: 1 }),
+          ]
+        : []),
     ]),
     [3, 4, 5, 6, 7, 8, 9, 10],
     [5],
@@ -865,7 +933,7 @@ export function moldingPdf(L: LaporanMolding, oleh: string): Buffer {
       "Kapasitas s/d",
       "Result s/d",
       "Ach.",
-      "Kirim QA",
+      `Kirim ${L.modul.tujuan}`,
       "Stok akhir",
     ],
     L.type.map((t) => [
@@ -978,7 +1046,7 @@ export function moldingPdf(L: LaporanMolding, oleh: string): Buffer {
       .setFontSize(7)
       .setTextColor(...MUTED);
     doc.text(
-      `PT. Takai Seiki Indonesia · ${nomorMolding(L.sd)} · Production Monitoring System`,
+      `PT. Takai Seiki Indonesia · ${nomorLap(L)} · Production Monitoring System`,
       10,
       Hh - 6,
     );
