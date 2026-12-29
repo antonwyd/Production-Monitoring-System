@@ -13,7 +13,7 @@ import { defaultWorkDays } from "./monthly";
 export type InfoInduk = { bulan: string; pic: string | null; update_tgl: string | null; catatan: string | null; diubah_oleh: string; diubah_pada: string };
 
 export const bacaInduk = (bulan: string) => sel<SelInduk>(`plan_induk?bulan=eq.${bulan}&select=section,kelompok,part,d,qty,urut&order=urut,section`);
-const bacaInfo = async (bulan: string) => (await sel<InfoInduk>(`plan_induk_info?bulan=eq.${bulan}&select=bulan,pic,update_tgl,catatan,diubah_oleh,diubah_pada`))[0] ?? null;
+export const infoInduk = async (bulan: string) => (await sel<InfoInduk>(`plan_induk_info?bulan=eq.${bulan}&select=bulan,pic,update_tgl,catatan,diubah_oleh,diubah_pada`))[0] ?? null;
 
 /** Simpan plan induk satu bulan (ganti seluruh isi bulan itu). */
 export async function simpanInduk(bulan: string, sel_: SelInduk[], info: { pic: string | null; update_tgl: string | null; catatan: string | null }, oleh: string) {
@@ -125,7 +125,7 @@ const QA_MAP: { section: SectionInduk; kelompok: Kelompok; key: string }[] = [
 export async function dataInduk(bulan: string) {
   const [s, info, press, molding, barel, qa] = await Promise.all([
     bacaInduk(bulan),
-    bacaInfo(bulan),
+    infoInduk(bulan),
     dashPress(bulan, `${bulan}-31`).catch(() => null),
     dashMolding(bulan, `${bulan}-31`).catch(() => null),
     planBarel(bulan).catch(() => null),
