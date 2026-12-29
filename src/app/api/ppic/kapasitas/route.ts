@@ -11,20 +11,28 @@ export async function POST(req: Request) {
     const preview = new URL(req.url).searchParams.get("preview") === "1";
     const fd = await req.formData();
     const f = fd.get("file");
-    if (!(f instanceof File)) throw new HttpError(400, "Pilih file Excel dulu.");
-    if (f.size > 5_000_000) throw new HttpError(400, "File terlalu besar (maks 5 MB).");
+    if (!(f instanceof File))
+      throw new HttpError(400, "Pilih file Excel dulu.");
+    if (f.size > 5_000_000)
+      throw new HttpError(400, "File terlalu besar (maks 5 MB).");
     let d;
     try {
       d = await bacaKapasitas(await f.arrayBuffer());
     } catch (e) {
-      throw new HttpError(400, e instanceof Error ? e.message : "File tidak bisa dibaca.");
+      throw new HttpError(
+        400,
+        e instanceof Error ? e.message : "File tidak bisa dibaca.",
+      );
     }
     if (preview) return Response.json({ ok: true, data: d });
     try {
       const n = await simpanKapasitas(d, s.name, f.name);
       return Response.json({ ok: true, jenis: d.jenis, baris: n });
     } catch (e) {
-      throw new HttpError(400, e instanceof Error ? e.message : "Gagal menyimpan.");
+      throw new HttpError(
+        400,
+        e instanceof Error ? e.message : "Gagal menyimpan.",
+      );
     }
   });
 }

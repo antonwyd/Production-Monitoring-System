@@ -8,10 +8,35 @@ const TABS: { k: TabKey | "qa"; href: string | null; label: string }[] = [
 ];
 
 /** Header modul PPIC: judul + tab antar plan section (HP saja). */
-export function PpicHeader({ active, title, sub, bulan, actions, children }: { active: TabKey; title: string; sub?: React.ReactNode; bulan?: string; actions?: React.ReactNode; children?: React.ReactNode }) {
+export function PpicHeader({
+  active,
+  title,
+  sub,
+  bulan,
+  actions,
+  children,
+}: {
+  active: TabKey;
+  title: string;
+  sub?: React.ReactNode;
+  bulan?: string;
+  actions?: React.ReactNode;
+  children?: React.ReactNode;
+}) {
   const q = bulan ? `?bulan=${bulan}` : "";
   return (
-    <PageHeader modul="PPIC" title={title} sub={sub} active={active} actions={actions} tabs={TABS.map((t) => ({ k: t.k, href: t.href ? `${t.href}${q}` : null, label: t.label }))}>
+    <PageHeader
+      modul="PPIC"
+      title={title}
+      sub={sub}
+      active={active}
+      actions={actions}
+      tabs={TABS.map((t) => ({
+        k: t.k,
+        href: t.href ? `${t.href}${q}` : null,
+        label: t.label,
+      }))}
+    >
       {children}
     </PageHeader>
   );

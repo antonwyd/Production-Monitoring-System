@@ -10,7 +10,11 @@ const KEL = KELOMPOK.map((k) => k.k) as [string, ...string[]];
 const Body = z.object({
   bulan: z.string().regex(/^\d{4}-\d{2}$/),
   pic: z.string().trim().max(80).nullable().default(null),
-  update_tgl: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().default(null),
+  update_tgl: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .nullable()
+    .default(null),
   catatan: z.string().trim().max(1000).nullable().default(null),
   sel: z
     .array(
@@ -35,10 +39,18 @@ export async function POST(req: Request) {
     if (!p.success) throw new HttpError(400, "Data plan induk tidak valid.");
     const { bulan, sel, pic, update_tgl, catatan } = p.data;
     try {
-      const n = await simpanInduk(bulan, sel as never, { pic: pic || null, update_tgl, catatan: catatan || null }, s.name);
+      const n = await simpanInduk(
+        bulan,
+        sel as never,
+        { pic: pic || null, update_tgl, catatan: catatan || null },
+        s.name,
+      );
       return Response.json({ ok: true, sel: n });
     } catch (e) {
-      throw new HttpError(422, e instanceof Error ? e.message : "Gagal menyimpan plan induk.");
+      throw new HttpError(
+        422,
+        e instanceof Error ? e.message : "Gagal menyimpan plan induk.",
+      );
     }
   });
 }
