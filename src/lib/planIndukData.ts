@@ -4,7 +4,9 @@ import { bandingkanPart, KELOMPOK, perPart, SECTION_INDUK, totalInduk, type Coco
 import { dashboard as dashPress } from "./press/data";
 import { dataPlan as planBarel } from "./barel/data";
 import { dashboard as dashMolding } from "./molding/data";
-import { readPlans } from "./sheets/plan";
+import { readPlans, savePlan } from "./sheets/plan";
+import { addDays } from "./dates";
+import { defaultWorkDays } from "./monthly";
 
 export type InfoInduk = { bulan: string; pic: string | null; update_tgl: string | null; catatan: string | null; diubah_oleh: string; diubah_pada: string };
 
@@ -21,7 +23,75 @@ export async function simpanInduk(bulan: string, sel_: SelInduk[], info: { pic: 
   await ups("plan_induk_info", [{ bulan, ...info, diubah_oleh: oleh, diubah_pada: new Date().toISOString() }], "bulan");
   const ringkas = (s: SelInduk[]) => Object.fromEntries(SECTION_INDUK.map((x) => [x.k, totalInduk(s, x.k)]));
   await audit(oleh, "plan_induk", bulan, lama.length ? "ubah plan induk" : "plan induk", lama.length ? ringkas(lama) : null, ringkas(sel_));
+  await syncDariInduk(bulan, sel_, oleh);
   return rows.length;
+}
+
+type SetBarel = { line: "kakei" | "jiki"; plan_pcs: number; plan_mc_hari: number; kap_mc_hari: number | null; mc_per_jam: number | null; jam_normal: number | null; menit_hari: number | null; loss_terencana: number | null };
+const MC_DEFAULT = { kakei: 150, jiki: 82 } as const;
+
+/**
+ * Plan Barrel & QA diambil otomatis dari Plan Induk (keputusan Anton 29 Des: "cukup plan induk saja").
+ * Barrel: total Induk dibagi ke Kakeishiki/Jiki memakai perbandingan bulan lalu (kalau belum ada: kapasitas 150:82);
+ *         M/c per hari & setelan lain dibawa dari bulan ini/bulan lalu.
+ * QA: tab Sheet "Plan Bulanan" (dibaca laporan QA) diisi production per section dari Induk; hari kerja/member tetap.
+ */
+export async function syncDariInduk(bulan: string, s: SelInduk[], oleh: string) {
+  const prev = addDays(`${bulan}-01`, -1).slice(0, 7);
+  // ---- Barrel
+  const tot = totalInduk(s, "barel");
+  if (tot > 0) {
+    const q = "select=line,plan_pcs,plan_mc_hari,kap_mc_hari,mc_per_jam,jam_normal,menit_hari,loss_terencana";
+    const [ini, lalu] = await Promise.all([sel<SetBarel>(`barel_bulan?bulan=eq.${bulan}&${q}`), sel<SetBarel>(`barel_bulan?bulan=eq.${prev}&${q}`)]);
+    const dasar = (l: "kakei" | "jiki") => ini.find((x) => x.line === l) ?? lalu.find((x) => x.line === l);
+    const pcsLalu = (l: "kakei" | "jiki") => Number(lalu.find((x) => x.line === l)?.plan_pcs ?? 0);
+    const sumLalu = pcsLalu("kakei") + pcsLalu("jiki");
+    const rasio = (l: "kakei" | "jiki") => (sumLalu > 0 ? pcsLalu(l) / sumLalu : MC_DEFAULT[l] / (MC_DEFAULT.kakei + MC_DEFAULT.jiki));
+    const sumIni = ini.reduce((a, x) => a + Number(x.plan_pcs ?? 0), 0);
+    // Bulan ini sudah ada & totalnya sudah sama: biarkan pembagian yang ada.
+    if (!(ini.length === 2 && Math.abs(sumIni - tot) <= 5)) {
+      const k = Math.round(tot * rasio("kakei"));
+      const now = new Date().toISOString();
+      const baris = (["kakei", "jiki"] as const).map((l) => {
+        const b = dasar(l);
+        return {
+          bulan,
+          line: l,
+          plan_pcs: l === "kakei" ? k : tot - k,
+          plan_mc_hari: Number(b?.plan_mc_hari ?? MC_DEFAULT[l]),
+          kap_mc_hari: b?.kap_mc_hari ?? null,
+          mc_per_jam: b?.mc_per_jam ?? null,
+          jam_normal: b?.jam_normal ?? null,
+          menit_hari: b?.menit_hari ?? 480,
+          loss_terencana: b?.loss_terencana ?? (l === "kakei" ? 30 : 70),
+          diubah_oleh: `${oleh} (Plan Induk)`,
+          diubah_pada: now,
+        };
+      });
+      await ups("barel_bulan", baris, "bulan,line");
+      await audit(oleh, "barel_bulan", bulan, "plan dari Plan Induk", ini, baris);
+    }
+  }
+  // ---- QA
+  const plans = await readPlans([bulan, prev]);
+  for (const m of QA_MAP) {
+    const qty = totalInduk(s, m.section, m.kelompok);
+    const ada = plans.find((x) => x.month === bulan && x.section === m.key);
+    if (!qty && !ada) continue;
+    if (ada && Math.abs(ada.production - qty) <= 5) continue;
+    const b = ada ?? plans.find((x) => x.month === prev && x.section === m.key);
+    await savePlan({
+      month: bulan,
+      section: m.key,
+      production: qty,
+      workDays: ada?.workDays.length ? ada.workDays : defaultWorkDays(bulan),
+      hoursNormal: b?.hoursNormal ?? 0,
+      units: b?.units ?? 0,
+      productivity: b?.productivity ?? 0,
+      note: ada?.note ?? "Dari Plan Induk",
+      by: `${oleh} (Plan Induk)`,
+    });
+  }
 }
 
 /** Status turunan satu section dibanding plan induk. */
@@ -81,7 +151,7 @@ export async function dataInduk(bulan: string) {
       induk: totalInduk(s, "barel"),
       turunan: st.length ? k + j : 0,
       label: "Plan Kakeishiki + Jiki",
-      href: `/ppic/barel?bulan=${bulan}`,
+      href: `/ppic/induk?bulan=${bulan}`,
       rincian: [
         { l: "Kakeishiki", induk: 0, turunan: k },
         { l: "Jiki", induk: 0, turunan: j },
@@ -103,7 +173,7 @@ export async function dataInduk(bulan: string) {
       induk: totalInduk(s, sec),
       turunan: ada ? rincian.reduce((a, r) => a + (r.turunan ?? 0), 0) : 0,
       label: "Plan QA bulanan",
-      href: `/ppic/qa?bulan=${bulan}`,
+      href: `/ppic/induk?bulan=${bulan}`,
       rincian: rincian.length > 1 ? rincian : [],
       part: [],
     });

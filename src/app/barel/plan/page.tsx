@@ -17,7 +17,7 @@ export default async function BarelPlanPage({ searchParams }: { searchParams: Pr
   const session = await requirePageRole(["leader", "manager", "admin", "ppic"]);
   const q = (await searchParams).bulan;
   const bulan = q && /^\d{4}-\d{2}$/.test(q) ? q : addDays(todayJakarta(), -1).slice(0, 7);
-  if (bolehEditPlan(session.role)) redirect(`/ppic/barel?bulan=${bulan}`);
+  if (bolehEditPlan(session.role)) redirect(`/ppic/induk?bulan=${bulan}`);
   const d = supaReady() ? await dataPlan(bulan) : null;
   return (
     <AppShell session={session} active="barel-plan">

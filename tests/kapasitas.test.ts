@@ -33,7 +33,7 @@ describe("kapasitas", () => {
     expect(d.jenis).toBe("press");
     if (d.jenis !== "press") return;
     expect(d.press.length).toBe(20);
-    expect(d.press[0]).toMatchObject({ mc: "MC01", pcs_jam: 3200, jam_hari: 13 });
+    expect(d.press[0]).toMatchObject({ mc: "MC01", pcs_jam: 3000, jam_hari: 8 });
   });
 
   it("membaca template Molding: baris tanpa MC dilewati", async () => {

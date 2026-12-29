@@ -24,7 +24,7 @@ type Kartu = { k: string; nama: string; href: string | null; status: Status; uta
 
 async function kartuBarel(bulan: string): Promise<Kartu> {
   const d = await planBarel(bulan).catch(() => null);
-  if (!d || !d.setting.length) return { k: "barel", nama: "Barrel", href: `/ppic/barel?bulan=${bulan}`, status: "belum", rincian: [], catatan: "Plan bulan ini belum diinput." };
+  if (!d || !d.setting.length) return { k: "barel", nama: "Barrel", href: `/ppic/induk?bulan=${bulan}`, status: "belum", rincian: [], catatan: "Belum ada Plan Induk bulan ini." };
   const s = (line: string) => d.setting.find((x) => x.line === line);
   const k = s("kakei");
   const j = s("jiki");
@@ -32,10 +32,10 @@ async function kartuBarel(bulan: string): Promise<Kartu> {
   return {
     k: "barel",
     nama: "Barrel",
-    href: `/ppic/barel?bulan=${bulan}`,
+    href: `/ppic/induk?bulan=${bulan}`,
     status: "ok",
     utama: `${n0((k?.plan_pcs ?? 0) + (j?.plan_pcs ?? 0))} pcs`,
-    versi: d.eksekusi.some((h) => h.exec_mc != null) ? `Plan Awal + Eksekusi ${d.eksekusi.filter((h) => h.exec_mc != null).length} hari` : "Plan Awal",
+    versi: "Dari Plan Induk",
     rincian: [
       { l: "Kakeishiki", v: k ? `${n0(k.plan_pcs)} pcs · ${n0(k.plan_mc_hari)} M/c/hari` : "belum" },
       { l: "Jiki", v: j ? `${n0(j.plan_pcs)} pcs · ${n0(j.plan_mc_hari)} M/c/hari` : "belum" },
@@ -47,8 +47,8 @@ async function kartuBarel(bulan: string): Promise<Kartu> {
 async function kartuQa(bulan: string): Promise<Kartu> {
   const p = await readPlans([bulan]).catch(() => []);
   const isi = SECTIONS.filter((s) => p.some((x) => x.section === s.key));
-  const href = `/ppic/qa?bulan=${bulan}`;
-  if (!isi.length) return { k: "qa", nama: "QA", href, status: "belum", rincian: [], catatan: "Plan bulan ini belum diinput." };
+  const href = `/ppic/induk?bulan=${bulan}`;
+  if (!isi.length) return { k: "qa", nama: "QA", href, status: "belum", rincian: [], catatan: "Belum ada Plan Induk bulan ini." };
   const total = p.filter((x) => x.month === bulan).reduce((a, x) => a + x.production, 0);
   const belum = SECTIONS.filter((s) => !isi.includes(s)).map((s) => s.name);
   return {
@@ -114,7 +114,7 @@ export default async function PpicPage({ searchParams }: { searchParams: Promise
             : Math.abs(t.turunan - t.induk) <= TOLERANSI
               ? "cocok"
               : "selisih";
-    const versi = t.mode === "kapasitas" ? "Target harian = kapasitas" : (m?.versi ?? (t.turunan ? "Plan Awal" : undefined));
+    const versi = t.mode === "kapasitas" ? "Target harian = kapasitas" : (m?.versi ?? (t.turunan ? "Dari Plan Induk" : undefined));
     return { ...t, tampil: !dev, versi, diubah: m?.diubah, status };
   });
   const aktif = baris.filter((b) => b.status !== "modul" && b.status !== "dev");
@@ -165,7 +165,7 @@ export default async function PpicPage({ searchParams }: { searchParams: Promise
                   {adaInduk ? "Buka Plan Induk" : canEdit ? "Isi Plan Induk" : "Lihat"} →
                 </Link>
               </Kpi>
-              <Kpi icon={ICO.alert} title={`Plan ${namaBulan(depan)}`} tone="rose" help="Plan bulan depan. Plan Awal dikunci tanggal 25 bulan ini." badge={{ t: `${depanSiap}/${depanList.length}`, tone: depanSiap === depanList.length ? "ok" : "warn" }}>
+              <Kpi icon={ICO.alert} title={`Plan ${namaBulan(depan)}`} tone="rose" help="Plan bulan depan, otomatis terisi setelah Plan Induk bulan depan disimpan." badge={{ t: `${depanSiap}/${depanList.length}`, tone: depanSiap === depanList.length ? "ok" : "warn" }}>
                 <div className="flex flex-wrap gap-1.5">
                   {depanList.map((x) => (
                     <span key={x.k} className={`rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ${x.status === "ok" ? "bg-emerald-50 text-emerald-700 ring-emerald-200" : "bg-slate-50 text-slate-500 ring-slate-200"}`}>
@@ -174,7 +174,7 @@ export default async function PpicPage({ searchParams }: { searchParams: Promise
                     </span>
                   ))}
                 </div>
-                <div className="text-xs text-slate-500">Plan Awal dikunci 25 {namaBulan(bulan).split(" ")[0]}</div>
+                <div className="text-xs text-slate-500">Terisi dari Plan Induk {namaBulan(depan)}</div>
                 <Link href={`/ppic?bulan=${depan}`} className="mt-auto text-sm font-semibold text-brand-700 hover:underline">
                   Lihat {namaBulan(depan)} →
                 </Link>

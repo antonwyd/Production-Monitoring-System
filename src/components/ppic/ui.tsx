@@ -5,8 +5,6 @@ const TABS: { k: TabKey | "qa"; href: string | null; label: string }[] = [
   { k: "ringkasan", href: "/ppic", label: "Ringkasan" },
   { k: "induk", href: "/ppic/induk", label: "Plan Induk" },
   { k: "kapasitas", href: "/ppic/kapasitas", label: "Kapasitas" },
-  { k: "barel", href: "/ppic/barel", label: "Plan Barrel" },
-  { k: "qa", href: "/ppic/qa", label: "Plan QA" },
 ];
 
 /** Header modul PPIC: judul + tab antar plan section (HP saja). */

@@ -57,8 +57,6 @@ function ppicNav(role: Session["role"]): NavGroup[] {
         { key: "ppic", href: "/ppic", label: "Ringkasan Plan", icon: "dash" },
         { key: "ppic-induk", href: "/ppic/induk", label: "Plan Induk", icon: "data" },
         { key: "ppic-kapasitas", href: "/ppic/kapasitas", label: "Kapasitas Harian", icon: "today" },
-        { key: "ppic-barel", href: "/ppic/barel", label: "Plan Barrel", icon: "today" },
-        { key: "ppic-qa", href: "/ppic/qa", label: "Plan QA", icon: "today" },
       ],
     },
   ];
