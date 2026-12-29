@@ -1,23 +1,93 @@
 import type { Session } from "@/lib/auth";
 import Sidebar, { type NavGroup } from "./Sidebar";
-import { FEATURES, REPORT_HOME } from "@/lib/features";
+import { FEATURES, lihatPress, REPORT_HOME } from "@/lib/features";
+import { supaReady } from "@/lib/db/supa";
+import { fontModul } from "@/app/fonts";
 
 const ROLE_LABEL: Record<Session["role"], string> = {
   operator: "Operator",
   leader: "Leader",
   manager: "Manajemen",
   admin: "Admin",
+  ppic: "PPIC",
 };
 
-/** Menu samping per peran: admin semua, leader & manajemen tanpa Master Data / Sheet. */
+/** Section aktif ditentukan dari kunci menu halaman. */
+export type SectionKey = "qa" | "barel" | "press" | "ppic";
+export function sectionOf(active: string): SectionKey {
+  if (active.startsWith("barel")) return "barel";
+  if (active.startsWith("press")) return "press";
+  if (active.startsWith("ppic")) return "ppic";
+  return "qa";
+}
+
+const SECTION_LABEL: Record<SectionKey, string> = { qa: "QA", barel: "Barrel", press: "Press", ppic: "PPIC" };
+
+/** Tombol kembali ke beranda Pilih Modul (hanya kalau modul section aktif). */
+function backGroup(role: Session["role"]): NavGroup[] {
+  if (!supaReady() || role === "operator") return [];
+  return [{ title: "", items: [{ key: "section", href: "/section", label: "Semua Modul", icon: "grid" }] }];
+}
+
+/** Menu Barrel: hanya isi section Barrel. */
+function barelNav(role: Session["role"]): NavGroup[] {
+  const lead = role === "leader" || role === "admin";
+  return [
+    ...backGroup(role),
+    {
+      title: "Barrel",
+      items: [
+        { key: "barel", href: "/barel", label: "Dashboard", icon: "dash" },
+        ...(lead ? [{ key: "barel-input", href: "/barel/input", label: "Input Harian", icon: "form" }] : []),
+        { key: "barel-pdca", href: "/barel/pdca", label: "PDCA", icon: "check" },
+        { key: "barel-plan", href: "/barel/plan", label: "Plan", icon: "today" },
+      ],
+    },
+  ];
+}
+
+/** Menu PPIC: input plan semua section (hanya PPIC & admin yang bisa mengubah). */
+function ppicNav(role: Session["role"]): NavGroup[] {
+  return [
+    ...backGroup(role),
+    {
+      title: "PPIC · Plan",
+      items: [
+        { key: "ppic", href: "/ppic", label: "Ringkasan Plan", icon: "dash" },
+        ...(lihatPress(role) ? [{ key: "ppic-press", href: "/ppic/press", label: "Plan Press", icon: "today" }] : []),
+        { key: "ppic-barel", href: "/ppic/barel", label: "Plan Barrel", icon: "today" },
+      ],
+    },
+  ];
+}
+
+/** Menu Press: hanya isi section Press. */
+function pressNav(role: Session["role"]): NavGroup[] {
+  const lead = role === "leader" || role === "admin";
+  return [
+    ...backGroup(role),
+    {
+      title: "Press",
+      items: [
+        { key: "press", href: "/press", label: "Dashboard", icon: "dash" },
+        ...(lead ? [{ key: "press-input", href: "/press/input", label: "Input Hasil", icon: "form" }] : []),
+        ...(lead ? [{ key: "press-kirim", href: "/press/kirim", label: "Kirim ke Barrel", icon: "box" }] : []),
+        { key: "press-stok", href: "/press/stok", label: "Stok Press", icon: "data" },
+        { key: "press-plan", href: "/press/plan", label: "Plan PPIC", icon: "today" },
+        { key: "press-pdca", href: "/press/pdca", label: "Masalah & PDCA", icon: "check" },
+        ...(lead ? [{ key: "press-master", href: "/press/master", label: "Master Mesin", icon: "data" }] : []),
+      ],
+    },
+  ];
+}
+
 function navFor(role: Session["role"]): NavGroup[] {
   const canValidate = role === "leader" || role === "admin";
   const groups: NavGroup[] = [
-    ...(FEATURES.planning && role !== "operator"
-      ? [{ title: "Perencanaan", items: [{ key: "perencanaan", href: "/perencanaan", label: "Rencana Hari Ini", icon: "clock" }] }]
-      : []),
+    ...backGroup(role),
+    ...(FEATURES.planning && role !== "operator" ? [{ title: "Perencanaan", items: [{ key: "perencanaan", href: "/perencanaan", label: "Rencana Hari Ini", icon: "clock" }] }] : []),
     {
-      title: "Main",
+      title: "QA",
       items: [
         { key: "hari-ini", href: "/hari-ini", label: "Dashboard", icon: "dash" },
         { key: "form", href: "/", label: "Input Produksi", icon: "form", external: true },
@@ -33,7 +103,8 @@ function navFor(role: Session["role"]): NavGroup[] {
         { key: "report:ng-type", href: "/reports/ng-type", label: "Kualitas (NG)", icon: "quality" },
         { key: "report:member", href: "/reports/member", label: "Produktivitas", icon: "user" },
         { key: "report:waktu", href: "/reports/waktu", label: "Waktu & Lost Time", icon: "clock" },
-        { key: "report:machine", href: "/reports/machine", label: "Mesin", icon: "machine" },      ],
+        { key: "report:machine", href: "/reports/machine", label: "Mesin", icon: "machine" },
+      ],
     },
   ];
   if (role === "admin") {
@@ -44,16 +115,22 @@ function navFor(role: Session["role"]): NavGroup[] {
         { key: "akses", href: "/master?t=users", label: "Akun & Hak Akses", icon: "lock" },
       ],
     });
-    if (process.env.SHEET_URL)
-      groups.push({ title: "Tools", items: [{ key: "sheet", href: process.env.SHEET_URL, label: "Google Sheet", icon: "sheet", external: true }] });
+    if (process.env.SHEET_URL) groups.push({ title: "Tools", items: [{ key: "sheet", href: process.env.SHEET_URL, label: "Google Sheet", icon: "sheet", external: true }] });
   }
   return groups;
 }
 
 export default function AppShell({ session, active, children }: { session: Session; active: string; children: React.ReactNode }) {
+  const sec = sectionOf(active);
   return (
-    <div className="min-h-screen pb-20 transition-[padding] duration-200 ease-out lg:pb-0 lg:pl-[var(--sb-w)]">
-      <Sidebar groups={navFor(session.role)} active={active} user={{ name: session.name, role: ROLE_LABEL[session.role] }} />
+    <div className={`min-h-screen pb-20 transition-[padding] duration-200 ease-out lg:pb-0 lg:pl-[var(--sb-w)] ${sec === "qa" ? "" : fontModul}`}>
+      <Sidebar
+        groups={sec === "barel" ? barelNav(session.role) : sec === "press" ? pressNav(session.role) : sec === "ppic" ? ppicNav(session.role) : navFor(session.role)}
+        active={active}
+        section={sec}
+        sectionLabel={SECTION_LABEL[sec]}
+        user={{ name: session.name, role: ROLE_LABEL[session.role] }}
+      />
       <div className="anim-page w-full">{children}</div>
     </div>
   );

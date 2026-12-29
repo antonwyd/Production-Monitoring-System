@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 export type DownloadLink = { label: string; hint: string; href: string };
 
 /** Satu tombol "Unduh" dengan pilihan Excel / PDF. */
-export default function DownloadMenu({ links, className = "", compact = false }: { links: DownloadLink[]; className?: string; compact?: boolean }) {
+export default function DownloadMenu({ links, className = "", compact = false, secondary = false }: { links: DownloadLink[]; className?: string; compact?: boolean; secondary?: boolean }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -15,7 +15,7 @@ export default function DownloadMenu({ links, className = "", compact = false }:
   }, [open]);
   return (
     <div ref={ref} className={`relative ${className}`}>
-      <button type="button" className="btn-primary h-10 px-3 sm:px-4" onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-haspopup="menu" aria-label="Unduh Excel atau PDF">
+      <button type="button" className={secondary ? "btn-secondary h-10 px-3 text-sm sm:px-4" : "btn-primary h-10 px-3 sm:px-4"} onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-haspopup="menu" aria-label="Unduh Excel atau PDF">
         <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
           <path d="M12 3v12M7 10l5 5 5-5M5 21h14" />
         </svg>

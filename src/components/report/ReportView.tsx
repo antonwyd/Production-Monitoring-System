@@ -117,6 +117,7 @@ export default function ReportView({
         }
         downloads={k === "monthly" ? [
           { label: "Production Report Presdir (.xlsx)", hint: "Laporan bulanan per section seperti PPT: grafik, daily production, plan & result. Plan diketik di Excel", href: `/api/production-report/production-report.xlsx?month=${params.month ?? defaults.month}` },
+          { label: "Presentasi (PowerPoint)", hint: "Lihat pratinjau slide dulu, lalu unduh", href: `/qa/presentasi?month=${params.month ?? defaults.month}` },
           { label: "Rekap bulanan (.xlsx)", hint: "Kop + angka vs target + semua tabel, siap cetak A4", href: `/api/export/${k}.xlsx${qs ? `?${qs}` : ""}` },
           { label: "Rekap bulanan (PDF)", hint: "Untuk dikirim atau dicetak, dengan kotak tanda tangan", href: `/api/export/${k}.pdf${qs ? `?${qs}` : ""}` },
         ] : k === "ng-bulanan" ? [

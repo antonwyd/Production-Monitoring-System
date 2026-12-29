@@ -1,0 +1,2428 @@
+{
+"types": [
+{
+"urut": 1,
+"type": "608JCL-1-J",
+"d": "D1",
+"qty_kakei": 24000,
+"qty_jiki": 24000,
+"plan_kakei": 48000,
+"plan_jiki": 0,
+"plan_jiki_next": 0
+},
+{
+"urut": 2,
+"type": "608JCL-1-J",
+"d": "D2",
+"qty_kakei": 12000,
+"qty_jiki": 12000,
+"plan_kakei": 36000,
+"plan_jiki": 0,
+"plan_jiki_next": 0
+},
+{
+"urut": 3,
+"type": "626-J",
+"d": "D1",
+"qty_kakei": null,
+"qty_jiki": null,
+"plan_kakei": 0,
+"plan_jiki": 0,
+"plan_jiki_next": 0
+},
+{
+"urut": 4,
+"type": "626-J",
+"d": "D2",
+"qty_kakei": null,
+"qty_jiki": null,
+"plan_kakei": 0,
+"plan_jiki": 0,
+"plan_jiki_next": 0
+},
+{
+"urut": 5,
+"type": "627-J",
+"d": "D1",
+"qty_kakei": 21600,
+"qty_jiki": 21600,
+"plan_kakei": 4168800,
+"plan_jiki": 0,
+"plan_jiki_next": 0
+},
+{
+"urut": 6,
+"type": "627-J",
+"d": "D2",
+"qty_kakei": 10800,
+"qty_jiki": 10800,
+"plan_kakei": 4201200,
+"plan_jiki": 0,
+"plan_jiki_next": 0
+},
+{
+"urut": 7,
+"type": "628-J",
+"d": "D1",
+"qty_kakei": 18000,
+"qty_jiki": 18000,
+"plan_kakei": 0,
+"plan_jiki": 0,
+"plan_jiki_next": 0
+},
+{
+"urut": 8,
+"type": "628-J",
+"d": "D2",
+"qty_kakei": 9000,
+"qty_jiki": 9000,
+"plan_kakei": 0,
+"plan_jiki": 0,
+"plan_jiki_next": 0
+},
+{
+"urut": 9,
+"type": "629-J",
+"d": "D1",
+"qty_kakei": 12000,
+"qty_jiki": 12000,
+"plan_kakei": 3468000,
+"plan_jiki": 0,
+"plan_jiki_next": 0
+},
+{
+"urut": 10,
+"type": "629-J",
+"d": "D2",
+"qty_kakei": 6000,
+"qty_jiki": 6000,
+"plan_kakei": 3432000,
+"plan_jiki": 0,
+"plan_jiki_next": 0
+},
+{
+"urut": 11,
+"type": "6800-J",
+"d": "D1",
+"qty_kakei": 18000,
+"qty_jiki": 18000,
+"plan_kakei": 468000,
+"plan_jiki": 0,
+"plan_jiki_next": 0
+},
+{
+"urut": 12,
+"type": "6800-J",
+"d": "D2",
+"qty_kakei": 9000,
+"qty_jiki": 9000,
+"plan_kakei": 468000,
+"plan_jiki": 0,
+"plan_jiki_next": 0
+},
+{
+"urut": 13,
+"type": "6801-J",
+"d": "D1",
+"qty_kakei": 9000,
+"qty_jiki": 9000,
+"plan_kakei": 0,
+"plan_jiki": 0,
+"plan_jiki_next": 0
+},
+{
+"urut": 14,
+"type": "6801-J",
+"d": "D2",
+"qty_kakei": 6000,
+"qty_jiki": 6000,
+"plan_kakei": 0,
+"plan_jiki": 0,
+"plan_jiki_next": 0
+},
+{
+"urut": 15,
+"type": "6802-H",
+"d": "D1",
+"qty_kakei": 1500,
+"qty_jiki": 1500,
+"plan_kakei": 0,
+"plan_jiki": 864000,
+"plan_jiki_next": 840000
+},
+{
+"urut": 16,
+"type": "6802-H",
+"d": "D2",
+"qty_kakei": 1000,
+"qty_jiki": 1000,
+"plan_kakei": 0,
+"plan_jiki": 864000,
+"plan_jiki_next": 834000
+},
+{
+"urut": 17,
+"type": "6802-J",
+"d": "D1",
+"qty_kakei": 6000,
+"qty_jiki": 6000,
+"plan_kakei": 24000,
+"plan_jiki": 0,
+"plan_jiki_next": 0
+},
+{
+"urut": 18,
+"type": "6802-J",
+"d": "D2",
+"qty_kakei": 3000,
+"qty_jiki": 3000,
+"plan_kakei": 24000,
+"plan_jiki": 0,
+"plan_jiki_next": 0
+},
+{
+"urut": 19,
+"type": "6803-J",
+"d": "D1",
+"qty_kakei": 4200,
+"qty_jiki": 4200,
+"plan_kakei": 176400,
+"plan_jiki": 0,
+"plan_jiki_next": 0
+},
+{
+"urut": 20,
+"type": "6803-J",
+"d": "D2",
+"qty_kakei": 2100,
+"qty_jiki": 2100,
+"plan_kakei": 195300,
+"plan_jiki": 0,
+"plan_jiki_next": 0
+},
+{
+"urut": 21,
+"type": "6900-J",
+"d": "D1",
+"qty_kakei": 9000,
+"qty_jiki": 9000,
+"plan_kakei": 882000,
+"plan_jiki": 0,
+"plan_jiki_next": 0
+},
+{
+"urut": 22,
+"type": "6900-J",
+"d": "D2",
+"qty_kakei": 4500,
+"qty_jiki": 4500,
+"plan_kakei": 909000,
+"plan_jiki": 0,
+"plan_jiki_next": 0
+},
+{
+"urut": 23,
+"type": "6901-J",
+"d": "D1",
+"qty_kakei": 12600,
+"qty_jiki": 12600,
+"plan_kakei": 516600,
+"plan_jiki": 0,
+"plan_jiki_next": 0
+},
+{
+"urut": 24,
+"type": "6901-J",
+"d": "D2",
+"qty_kakei": 6300,
+"qty_jiki": 6300,
+"plan_kakei": 529200,
+"plan_jiki": 0,
+"plan_jiki_next": 0
+},
+{
+"urut": 25,
+"type": "6902-J",
+"d": "D1",
+"qty_kakei": 6600,
+"qty_jiki": 6600,
+"plan_kakei": 455400,
+"plan_jiki": 0,
+"plan_jiki_next": 0
+},
+{
+"urut": 26,
+"type": "6902-J",
+"d": "D2",
+"qty_kakei": 3300,
+"qty_jiki": 3300,
+"plan_kakei": 429000,
+"plan_jiki": 0,
+"plan_jiki_next": 0
+},
+{
+"urut": 27,
+"type": "6903-J",
+"d": "D1",
+"qty_kakei": null,
+"qty_jiki": null,
+"plan_kakei": 0,
+"plan_jiki": 0,
+"plan_jiki_next": 0
+},
+{
+"urut": 28,
+"type": "6903-J",
+"d": "D2",
+"qty_kakei": null,
+"qty_jiki": null,
+"plan_kakei": 0,
+"plan_jiki": 0,
+"plan_jiki_next": 0
+},
+{
+"urut": 29,
+"type": "698-J",
+"d": "D1",
+"qty_kakei": 13500,
+"qty_jiki": 13500,
+"plan_kakei": 607500,
+"plan_jiki": 0,
+"plan_jiki_next": 0
+},
+{
+"urut": 30,
+"type": "698-J",
+"d": "D2",
+"qty_kakei": 13500,
+"qty_jiki": 13500,
+"plan_kakei": 715500,
+"plan_jiki": 0,
+"plan_jiki_next": 0
+},
+{
+"urut": 31,
+"type": "699B-J",
+"d": "D1",
+"qty_kakei": 10000,
+"qty_jiki": 10000,
+"plan_kakei": 0,
+"plan_jiki": 0,
+"plan_jiki_next": 0
+},
+{
+"urut": 32,
+"type": "699B-J",
+"d": "D2",
+"qty_kakei": 10000,
+"qty_jiki": 10000,
+"plan_kakei": 0,
+"plan_jiki": 0,
+"plan_jiki_next": 0
+},
+{
+"urut": 33,
+"type": "B8-133-J",
+"d": "D1",
+"qty_kakei": 21600,
+"qty_jiki": 21600,
+"plan_kakei": 0,
+"plan_jiki": 0,
+"plan_jiki_next": 0
+},
+{
+"urut": 34,
+"type": "B8-133-J",
+"d": "D2",
+"qty_kakei": 10800,
+"qty_jiki": 10800,
+"plan_kakei": 0,
+"plan_jiki": 0,
+"plan_jiki_next": 0
+},
+{
+"urut": 35,
+"type": "625-H",
+"d": "D1",
+"qty_kakei": 24000,
+"qty_jiki": 24000,
+"plan_kakei": 960000,
+"plan_jiki": 0,
+"plan_jiki_next": 0
+},
+{
+"urut": 36,
+"type": "625-H",
+"d": "D2",
+"qty_kakei": 12000,
+"qty_jiki": 3000,
+"plan_kakei": 900000,
+"plan_jiki": 0,
+"plan_jiki_next": 0
+},
+{
+"urut": 37,
+"type": "626B-H",
+"d": "D1",
+"qty_kakei": 20000,
+"qty_jiki": 20000,
+"plan_kakei": 0,
+"plan_jiki": 0,
+"plan_jiki_next": 0
+},
+{
+"urut": 38,
+"type": "626B-H",
+"d": "D2",
+"qty_kakei": 10000,
+"qty_jiki": 10000,
+"plan_kakei": 0,
+"plan_jiki": 0,
+"plan_jiki_next": 0
+},
+{
+"urut": 39,
+"type": "627-H",
+"d": "D1",
+"qty_kakei": 21600,
+"qty_jiki": 21600,
+"plan_kakei": 21600,
+"plan_jiki": 0,
+"plan_jiki_next": 0
+},
+{
+"urut": 40,
+"type": "627-H",
+"d": "D2",
+"qty_kakei": 10800,
+"qty_jiki": 10800,
+"plan_kakei": 10800,
+"plan_jiki": 0,
+"plan_jiki_next": 0
+},
+{
+"urut": 41,
+"type": "688A-H",
+"d": "D1",
+"qty_kakei": 6000,
+"qty_jiki": 6000,
+"plan_kakei": 0,
+"plan_jiki": 600000,
+"plan_jiki_next": 732000
+},
+{
+"urut": 42,
+"type": "688A-H",
+"d": "D2",
+"qty_kakei": 3000,
+"qty_jiki": 3000,
+"plan_kakei": 0,
+"plan_jiki": 600000,
+"plan_jiki_next": 744000
+},
+{
+"urut": 43,
+"type": "695-H",
+"d": "D1",
+"qty_kakei": 7500,
+"qty_jiki": 7500,
+"plan_kakei": 0,
+"plan_jiki": 30000,
+"plan_jiki_next": 120000
+},
+{
+"urut": 44,
+"type": "695-H",
+"d": "D2",
+"qty_kakei": 5000,
+"qty_jiki": 5000,
+"plan_kakei": 0,
+"plan_jiki": 30000,
+"plan_jiki_next": 120000
+}
+],
+"setting": {
+"bulan": "2026-12",
+"kakei": {
+"plan_pcs": 21432300,
+"plan_mc_hari": 150,
+"kap_mc_hari": 150,
+"mc_per_jam": 17.5,
+"jam_normal": 136
+},
+"jiki": {
+"plan_pcs": 3390000,
+"plan_mc_hari": 82,
+"kap_mc_hari": 82,
+"mc_per_jam": 10.25,
+"jam_normal": 144
+}
+},
+"kalender": [
+{
+"tanggal": "2026-12-25",
+"status": "Libur"
+},
+{
+"tanggal": "2026-12-28",
+"status": "Libur"
+},
+{
+"tanggal": "2026-12-29",
+"status": "Libur"
+},
+{
+"tanggal": "2026-12-30",
+"status": "Libur"
+},
+{
+"tanggal": "2026-12-31",
+"status": "Libur"
+}
+],
+"hasil": [
+{
+"tanggal": "2026-12-01",
+"line": "kakei",
+"urut": 5,
+"mc_reg": 9,
+"mc_ot": 0,
+"qty_per_mc": 21600
+},
+{
+"tanggal": "2026-12-02",
+"line": "kakei",
+"urut": 5,
+"mc_reg": 15,
+"mc_ot": 0,
+"qty_per_mc": 21600
+},
+{
+"tanggal": "2026-12-03",
+"line": "kakei",
+"urut": 5,
+"mc_reg": 13,
+"mc_ot": 0,
+"qty_per_mc": 21600
+},
+{
+"tanggal": "2026-12-04",
+"line": "kakei",
+"urut": 5,
+"mc_reg": 14,
+"mc_ot": 0,
+"qty_per_mc": 21600
+},
+{
+"tanggal": "2026-12-07",
+"line": "kakei",
+"urut": 5,
+"mc_reg": 13,
+"mc_ot": 0,
+"qty_per_mc": 21600
+},
+{
+"tanggal": "2026-12-08",
+"line": "kakei",
+"urut": 5,
+"mc_reg": 11,
+"mc_ot": 0,
+"qty_per_mc": 21600
+},
+{
+"tanggal": "2026-12-09",
+"line": "kakei",
+"urut": 5,
+"mc_reg": 2,
+"mc_ot": 0,
+"qty_per_mc": 21600
+},
+{
+"tanggal": "2026-12-10",
+"line": "kakei",
+"urut": 5,
+"mc_reg": 6,
+"mc_ot": 0,
+"qty_per_mc": 21600
+},
+{
+"tanggal": "2026-12-11",
+"line": "kakei",
+"urut": 5,
+"mc_reg": 10,
+"mc_ot": 0,
+"qty_per_mc": 21600
+},
+{
+"tanggal": "2026-12-14",
+"line": "kakei",
+"urut": 5,
+"mc_reg": 20,
+"mc_ot": 0,
+"qty_per_mc": 21600
+},
+{
+"tanggal": "2026-12-15",
+"line": "kakei",
+"urut": 5,
+"mc_reg": 16,
+"mc_ot": 0,
+"qty_per_mc": 21600
+},
+{
+"tanggal": "2026-12-16",
+"line": "kakei",
+"urut": 5,
+"mc_reg": 20,
+"mc_ot": 0,
+"qty_per_mc": 21600
+},
+{
+"tanggal": "2026-12-17",
+"line": "kakei",
+"urut": 5,
+"mc_reg": 15,
+"mc_ot": 0,
+"qty_per_mc": 21600
+},
+{
+"tanggal": "2026-12-18",
+"line": "kakei",
+"urut": 5,
+"mc_reg": 8,
+"mc_ot": 0,
+"qty_per_mc": 21600
+},
+{
+"tanggal": "2026-12-01",
+"line": "kakei",
+"urut": 6,
+"mc_reg": 12,
+"mc_ot": 0,
+"qty_per_mc": 10800
+},
+{
+"tanggal": "2026-12-02",
+"line": "kakei",
+"urut": 6,
+"mc_reg": 24,
+"mc_ot": 0,
+"qty_per_mc": 10800
+},
+{
+"tanggal": "2026-12-03",
+"line": "kakei",
+"urut": 6,
+"mc_reg": 30,
+"mc_ot": 0,
+"qty_per_mc": 10800
+},
+{
+"tanggal": "2026-12-04",
+"line": "kakei",
+"urut": 6,
+"mc_reg": 30,
+"mc_ot": 0,
+"qty_per_mc": 10800
+},
+{
+"tanggal": "2026-12-07",
+"line": "kakei",
+"urut": 6,
+"mc_reg": 24,
+"mc_ot": 0,
+"qty_per_mc": 10800
+},
+{
+"tanggal": "2026-12-08",
+"line": "kakei",
+"urut": 6,
+"mc_reg": 24,
+"mc_ot": 0,
+"qty_per_mc": 10800
+},
+{
+"tanggal": "2026-12-11",
+"line": "kakei",
+"urut": 6,
+"mc_reg": 18,
+"mc_ot": 0,
+"qty_per_mc": 10800
+},
+{
+"tanggal": "2026-12-14",
+"line": "kakei",
+"urut": 6,
+"mc_reg": 30,
+"mc_ot": 0,
+"qty_per_mc": 10800
+},
+{
+"tanggal": "2026-12-15",
+"line": "kakei",
+"urut": 6,
+"mc_reg": 36,
+"mc_ot": 0,
+"qty_per_mc": 10800
+},
+{
+"tanggal": "2026-12-16",
+"line": "kakei",
+"urut": 6,
+"mc_reg": 36,
+"mc_ot": 0,
+"qty_per_mc": 10800
+},
+{
+"tanggal": "2026-12-17",
+"line": "kakei",
+"urut": 6,
+"mc_reg": 36,
+"mc_ot": 0,
+"qty_per_mc": 10800
+},
+{
+"tanggal": "2026-12-18",
+"line": "kakei",
+"urut": 6,
+"mc_reg": 18,
+"mc_ot": 0,
+"qty_per_mc": 10800
+},
+{
+"tanggal": "2026-12-01",
+"line": "kakei",
+"urut": 9,
+"mc_reg": 10,
+"mc_ot": 0,
+"qty_per_mc": 12000
+},
+{
+"tanggal": "2026-12-02",
+"line": "kakei",
+"urut": 9,
+"mc_reg": 15,
+"mc_ot": 0,
+"qty_per_mc": 12000
+},
+{
+"tanggal": "2026-12-03",
+"line": "kakei",
+"urut": 9,
+"mc_reg": 14,
+"mc_ot": 0,
+"qty_per_mc": 12000
+},
+{
+"tanggal": "2026-12-04",
+"line": "kakei",
+"urut": 9,
+"mc_reg": 15,
+"mc_ot": 0,
+"qty_per_mc": 12000
+},
+{
+"tanggal": "2026-12-07",
+"line": "kakei",
+"urut": 9,
+"mc_reg": 13,
+"mc_ot": 0,
+"qty_per_mc": 12000
+},
+{
+"tanggal": "2026-12-08",
+"line": "kakei",
+"urut": 9,
+"mc_reg": 16,
+"mc_ot": 0,
+"qty_per_mc": 12000
+},
+{
+"tanggal": "2026-12-09",
+"line": "kakei",
+"urut": 9,
+"mc_reg": 4,
+"mc_ot": 0,
+"qty_per_mc": 12000
+},
+{
+"tanggal": "2026-12-10",
+"line": "kakei",
+"urut": 9,
+"mc_reg": 8,
+"mc_ot": 0,
+"qty_per_mc": 12000
+},
+{
+"tanggal": "2026-12-11",
+"line": "kakei",
+"urut": 9,
+"mc_reg": 6,
+"mc_ot": 0,
+"qty_per_mc": 12000
+},
+{
+"tanggal": "2026-12-14",
+"line": "kakei",
+"urut": 9,
+"mc_reg": 8,
+"mc_ot": 0,
+"qty_per_mc": 12000
+},
+{
+"tanggal": "2026-12-15",
+"line": "kakei",
+"urut": 9,
+"mc_reg": 2,
+"mc_ot": 0,
+"qty_per_mc": 12000
+},
+{
+"tanggal": "2026-12-16",
+"line": "kakei",
+"urut": 9,
+"mc_reg": 4,
+"mc_ot": 0,
+"qty_per_mc": 12000
+},
+{
+"tanggal": "2026-12-17",
+"line": "kakei",
+"urut": 9,
+"mc_reg": 6,
+"mc_ot": 0,
+"qty_per_mc": 12000
+},
+{
+"tanggal": "2026-12-18",
+"line": "kakei",
+"urut": 9,
+"mc_reg": 2,
+"mc_ot": 0,
+"qty_per_mc": 12000
+},
+{
+"tanggal": "2026-12-01",
+"line": "kakei",
+"urut": 10,
+"mc_reg": 12,
+"mc_ot": 0,
+"qty_per_mc": 6000
+},
+{
+"tanggal": "2026-12-02",
+"line": "kakei",
+"urut": 10,
+"mc_reg": 24,
+"mc_ot": 0,
+"qty_per_mc": 6000
+},
+{
+"tanggal": "2026-12-03",
+"line": "kakei",
+"urut": 10,
+"mc_reg": 30,
+"mc_ot": 0,
+"qty_per_mc": 6000
+},
+{
+"tanggal": "2026-12-04",
+"line": "kakei",
+"urut": 10,
+"mc_reg": 30,
+"mc_ot": 0,
+"qty_per_mc": 6000
+},
+{
+"tanggal": "2026-12-07",
+"line": "kakei",
+"urut": 10,
+"mc_reg": 30,
+"mc_ot": 0,
+"qty_per_mc": 6000
+},
+{
+"tanggal": "2026-12-08",
+"line": "kakei",
+"urut": 10,
+"mc_reg": 36,
+"mc_ot": 0,
+"qty_per_mc": 6000
+},
+{
+"tanggal": "2026-12-09",
+"line": "kakei",
+"urut": 10,
+"mc_reg": 12,
+"mc_ot": 0,
+"qty_per_mc": 6000
+},
+{
+"tanggal": "2026-12-10",
+"line": "kakei",
+"urut": 10,
+"mc_reg": 30,
+"mc_ot": 0,
+"qty_per_mc": 6000
+},
+{
+"tanggal": "2026-12-11",
+"line": "kakei",
+"urut": 10,
+"mc_reg": 18,
+"mc_ot": 0,
+"qty_per_mc": 6000
+},
+{
+"tanggal": "2026-12-14",
+"line": "kakei",
+"urut": 10,
+"mc_reg": 30,
+"mc_ot": 0,
+"qty_per_mc": 6000
+},
+{
+"tanggal": "2026-12-15",
+"line": "kakei",
+"urut": 10,
+"mc_reg": 24,
+"mc_ot": 0,
+"qty_per_mc": 6000
+},
+{
+"tanggal": "2026-12-16",
+"line": "kakei",
+"urut": 10,
+"mc_reg": 24,
+"mc_ot": 0,
+"qty_per_mc": 6000
+},
+{
+"tanggal": "2026-12-17",
+"line": "kakei",
+"urut": 10,
+"mc_reg": 18,
+"mc_ot": 0,
+"qty_per_mc": 6000
+},
+{
+"tanggal": "2026-12-18",
+"line": "kakei",
+"urut": 10,
+"mc_reg": 6,
+"mc_ot": 0,
+"qty_per_mc": 6000
+},
+{
+"tanggal": "2026-12-01",
+"line": "kakei",
+"urut": 11,
+"mc_reg": 4,
+"mc_ot": 0,
+"qty_per_mc": 18000
+},
+{
+"tanggal": "2026-12-02",
+"line": "kakei",
+"urut": 11,
+"mc_reg": 4,
+"mc_ot": 0,
+"qty_per_mc": 18000
+},
+{
+"tanggal": "2026-12-03",
+"line": "kakei",
+"urut": 11,
+"mc_reg": 2,
+"mc_ot": 0,
+"qty_per_mc": 18000
+},
+{
+"tanggal": "2026-12-04",
+"line": "kakei",
+"urut": 11,
+"mc_reg": 4,
+"mc_ot": 0,
+"qty_per_mc": 18000
+},
+{
+"tanggal": "2026-12-07",
+"line": "kakei",
+"urut": 11,
+"mc_reg": 2,
+"mc_ot": 0,
+"qty_per_mc": 18000
+},
+{
+"tanggal": "2026-12-17",
+"line": "kakei",
+"urut": 11,
+"mc_reg": 4,
+"mc_ot": 0,
+"qty_per_mc": 18000
+},
+{
+"tanggal": "2026-12-18",
+"line": "kakei",
+"urut": 11,
+"mc_reg": 4,
+"mc_ot": 0,
+"qty_per_mc": 18000
+},
+{
+"tanggal": "2026-12-02",
+"line": "kakei",
+"urut": 12,
+"mc_reg": 4,
+"mc_ot": 0,
+"qty_per_mc": 9000
+},
+{
+"tanggal": "2026-12-03",
+"line": "kakei",
+"urut": 12,
+"mc_reg": 4,
+"mc_ot": 0,
+"qty_per_mc": 9000
+},
+{
+"tanggal": "2026-12-04",
+"line": "kakei",
+"urut": 12,
+"mc_reg": 4,
+"mc_ot": 0,
+"qty_per_mc": 9000
+},
+{
+"tanggal": "2026-12-07",
+"line": "kakei",
+"urut": 12,
+"mc_reg": 4,
+"mc_ot": 0,
+"qty_per_mc": 9000
+},
+{
+"tanggal": "2026-12-08",
+"line": "kakei",
+"urut": 12,
+"mc_reg": 4,
+"mc_ot": 0,
+"qty_per_mc": 9000
+},
+{
+"tanggal": "2026-12-15",
+"line": "kakei",
+"urut": 12,
+"mc_reg": 4,
+"mc_ot": 0,
+"qty_per_mc": 9000
+},
+{
+"tanggal": "2026-12-16",
+"line": "kakei",
+"urut": 12,
+"mc_reg": 8,
+"mc_ot": 0,
+"qty_per_mc": 9000
+},
+{
+"tanggal": "2026-12-17",
+"line": "kakei",
+"urut": 12,
+"mc_reg": 10,
+"mc_ot": 0,
+"qty_per_mc": 9000
+},
+{
+"tanggal": "2026-12-18",
+"line": "kakei",
+"urut": 12,
+"mc_reg": 4,
+"mc_ot": 0,
+"qty_per_mc": 9000
+},
+{
+"tanggal": "2026-12-02",
+"line": "kakei",
+"urut": 17,
+"mc_reg": 2,
+"mc_ot": 0,
+"qty_per_mc": 6000
+},
+{
+"tanggal": "2026-12-02",
+"line": "kakei",
+"urut": 18,
+"mc_reg": 2,
+"mc_ot": 0,
+"qty_per_mc": 3000
+},
+{
+"tanggal": "2026-12-03",
+"line": "kakei",
+"urut": 19,
+"mc_reg": 4,
+"mc_ot": 0,
+"qty_per_mc": 4200
+},
+{
+"tanggal": "2026-12-04",
+"line": "kakei",
+"urut": 19,
+"mc_reg": 4,
+"mc_ot": 0,
+"qty_per_mc": 4200
+},
+{
+"tanggal": "2026-12-07",
+"line": "kakei",
+"urut": 19,
+"mc_reg": 4,
+"mc_ot": 0,
+"qty_per_mc": 4200
+},
+{
+"tanggal": "2026-12-08",
+"line": "kakei",
+"urut": 19,
+"mc_reg": 2,
+"mc_ot": 0,
+"qty_per_mc": 4200
+},
+{
+"tanggal": "2026-12-10",
+"line": "kakei",
+"urut": 19,
+"mc_reg": 4,
+"mc_ot": 0,
+"qty_per_mc": 4200
+},
+{
+"tanggal": "2026-12-11",
+"line": "kakei",
+"urut": 19,
+"mc_reg": 4,
+"mc_ot": 0,
+"qty_per_mc": 4200
+},
+{
+"tanggal": "2026-12-14",
+"line": "kakei",
+"urut": 19,
+"mc_reg": 4,
+"mc_ot": 0,
+"qty_per_mc": 4200
+},
+{
+"tanggal": "2026-12-15",
+"line": "kakei",
+"urut": 19,
+"mc_reg": 4,
+"mc_ot": 0,
+"qty_per_mc": 4200
+},
+{
+"tanggal": "2026-12-16",
+"line": "kakei",
+"urut": 19,
+"mc_reg": 4,
+"mc_ot": 0,
+"qty_per_mc": 4200
+},
+{
+"tanggal": "2026-12-17",
+"line": "kakei",
+"urut": 19,
+"mc_reg": 4,
+"mc_ot": 0,
+"qty_per_mc": 4200
+},
+{
+"tanggal": "2026-12-18",
+"line": "kakei",
+"urut": 19,
+"mc_reg": 12,
+"mc_ot": 0,
+"qty_per_mc": 4200
+},
+{
+"tanggal": "2026-12-01",
+"line": "kakei",
+"urut": 20,
+"mc_reg": 6,
+"mc_ot": 0,
+"qty_per_mc": 2100
+},
+{
+"tanggal": "2026-12-03",
+"line": "kakei",
+"urut": 20,
+"mc_reg": 4,
+"mc_ot": 0,
+"qty_per_mc": 2100
+},
+{
+"tanggal": "2026-12-04",
+"line": "kakei",
+"urut": 20,
+"mc_reg": 6,
+"mc_ot": 0,
+"qty_per_mc": 2100
+},
+{
+"tanggal": "2026-12-07",
+"line": "kakei",
+"urut": 20,
+"mc_reg": 6,
+"mc_ot": 0,
+"qty_per_mc": 2100
+},
+{
+"tanggal": "2026-12-08",
+"line": "kakei",
+"urut": 20,
+"mc_reg": 16,
+"mc_ot": 0,
+"qty_per_mc": 2100
+},
+{
+"tanggal": "2026-12-10",
+"line": "kakei",
+"urut": 20,
+"mc_reg": 12,
+"mc_ot": 0,
+"qty_per_mc": 2100
+},
+{
+"tanggal": "2026-12-11",
+"line": "kakei",
+"urut": 20,
+"mc_reg": 8,
+"mc_ot": 0,
+"qty_per_mc": 2100
+},
+{
+"tanggal": "2026-12-14",
+"line": "kakei",
+"urut": 20,
+"mc_reg": 14,
+"mc_ot": 0,
+"qty_per_mc": 2100
+},
+{
+"tanggal": "2026-12-15",
+"line": "kakei",
+"urut": 20,
+"mc_reg": 12,
+"mc_ot": 0,
+"qty_per_mc": 2100
+},
+{
+"tanggal": "2026-12-16",
+"line": "kakei",
+"urut": 20,
+"mc_reg": 8,
+"mc_ot": 0,
+"qty_per_mc": 2100
+},
+{
+"tanggal": "2026-12-17",
+"line": "kakei",
+"urut": 20,
+"mc_reg": 6,
+"mc_ot": 0,
+"qty_per_mc": 2100
+},
+{
+"tanggal": "2026-12-18",
+"line": "kakei",
+"urut": 20,
+"mc_reg": 10,
+"mc_ot": 0,
+"qty_per_mc": 2100
+},
+{
+"tanggal": "2026-12-02",
+"line": "kakei",
+"urut": 21,
+"mc_reg": 4,
+"mc_ot": 0,
+"qty_per_mc": 9000
+},
+{
+"tanggal": "2026-12-04",
+"line": "kakei",
+"urut": 21,
+"mc_reg": 16,
+"mc_ot": 0,
+"qty_per_mc": 9000
+},
+{
+"tanggal": "2026-12-07",
+"line": "kakei",
+"urut": 21,
+"mc_reg": 16,
+"mc_ot": 0,
+"qty_per_mc": 9000
+},
+{
+"tanggal": "2026-12-08",
+"line": "kakei",
+"urut": 21,
+"mc_reg": 4,
+"mc_ot": 0,
+"qty_per_mc": 9000
+},
+{
+"tanggal": "2026-12-09",
+"line": "kakei",
+"urut": 21,
+"mc_reg": 4,
+"mc_ot": 0,
+"qty_per_mc": 9000
+},
+{
+"tanggal": "2026-12-11",
+"line": "kakei",
+"urut": 21,
+"mc_reg": 4,
+"mc_ot": 0,
+"qty_per_mc": 9000
+},
+{
+"tanggal": "2026-12-14",
+"line": "kakei",
+"urut": 21,
+"mc_reg": 4,
+"mc_ot": 0,
+"qty_per_mc": 9000
+},
+{
+"tanggal": "2026-12-15",
+"line": "kakei",
+"urut": 21,
+"mc_reg": 6,
+"mc_ot": 0,
+"qty_per_mc": 9000
+},
+{
+"tanggal": "2026-12-16",
+"line": "kakei",
+"urut": 21,
+"mc_reg": 8,
+"mc_ot": 0,
+"qty_per_mc": 9000
+},
+{
+"tanggal": "2026-12-17",
+"line": "kakei",
+"urut": 21,
+"mc_reg": 8,
+"mc_ot": 0,
+"qty_per_mc": 9000
+},
+{
+"tanggal": "2026-12-01",
+"line": "kakei",
+"urut": 22,
+"mc_reg": 14,
+"mc_ot": 0,
+"qty_per_mc": 4500
+},
+{
+"tanggal": "2026-12-02",
+"line": "kakei",
+"urut": 22,
+"mc_reg": 14,
+"mc_ot": 0,
+"qty_per_mc": 4500
+},
+{
+"tanggal": "2026-12-03",
+"line": "kakei",
+"urut": 22,
+"mc_reg": 8,
+"mc_ot": 0,
+"qty_per_mc": 4500
+},
+{
+"tanggal": "2026-12-04",
+"line": "kakei",
+"urut": 22,
+"mc_reg": 10,
+"mc_ot": 0,
+"qty_per_mc": 4500
+},
+{
+"tanggal": "2026-12-07",
+"line": "kakei",
+"urut": 22,
+"mc_reg": 8,
+"mc_ot": 0,
+"qty_per_mc": 4500
+},
+{
+"tanggal": "2026-12-08",
+"line": "kakei",
+"urut": 22,
+"mc_reg": 12,
+"mc_ot": 0,
+"qty_per_mc": 4500
+},
+{
+"tanggal": "2026-12-09",
+"line": "kakei",
+"urut": 22,
+"mc_reg": 8,
+"mc_ot": 0,
+"qty_per_mc": 4500
+},
+{
+"tanggal": "2026-12-10",
+"line": "kakei",
+"urut": 22,
+"mc_reg": 10,
+"mc_ot": 0,
+"qty_per_mc": 4500
+},
+{
+"tanggal": "2026-12-11",
+"line": "kakei",
+"urut": 22,
+"mc_reg": 8,
+"mc_ot": 0,
+"qty_per_mc": 4500
+},
+{
+"tanggal": "2026-12-14",
+"line": "kakei",
+"urut": 22,
+"mc_reg": 18,
+"mc_ot": 0,
+"qty_per_mc": 4500
+},
+{
+"tanggal": "2026-12-15",
+"line": "kakei",
+"urut": 22,
+"mc_reg": 20,
+"mc_ot": 0,
+"qty_per_mc": 4500
+},
+{
+"tanggal": "2026-12-16",
+"line": "kakei",
+"urut": 22,
+"mc_reg": 18,
+"mc_ot": 0,
+"qty_per_mc": 4500
+},
+{
+"tanggal": "2026-12-17",
+"line": "kakei",
+"urut": 22,
+"mc_reg": 10,
+"mc_ot": 0,
+"qty_per_mc": 4500
+},
+{
+"tanggal": "2026-12-18",
+"line": "kakei",
+"urut": 22,
+"mc_reg": 12,
+"mc_ot": 0,
+"qty_per_mc": 4500
+},
+{
+"tanggal": "2026-12-01",
+"line": "kakei",
+"urut": 23,
+"mc_reg": 6,
+"mc_ot": 0,
+"qty_per_mc": 12600
+},
+{
+"tanggal": "2026-12-02",
+"line": "kakei",
+"urut": 23,
+"mc_reg": 6,
+"mc_ot": 0,
+"qty_per_mc": 12600
+},
+{
+"tanggal": "2026-12-03",
+"line": "kakei",
+"urut": 23,
+"mc_reg": 4,
+"mc_ot": 0,
+"qty_per_mc": 12600
+},
+{
+"tanggal": "2026-12-04",
+"line": "kakei",
+"urut": 23,
+"mc_reg": 2,
+"mc_ot": 0,
+"qty_per_mc": 12600
+},
+{
+"tanggal": "2026-12-07",
+"line": "kakei",
+"urut": 23,
+"mc_reg": 2,
+"mc_ot": 0,
+"qty_per_mc": 12600
+},
+{
+"tanggal": "2026-12-15",
+"line": "kakei",
+"urut": 23,
+"mc_reg": 2,
+"mc_ot": 0,
+"qty_per_mc": 12600
+},
+{
+"tanggal": "2026-12-16",
+"line": "kakei",
+"urut": 23,
+"mc_reg": 4,
+"mc_ot": 0,
+"qty_per_mc": 12600
+},
+{
+"tanggal": "2026-12-17",
+"line": "kakei",
+"urut": 23,
+"mc_reg": 2,
+"mc_ot": 0,
+"qty_per_mc": 12600
+},
+{
+"tanggal": "2026-12-18",
+"line": "kakei",
+"urut": 23,
+"mc_reg": 2,
+"mc_ot": 0,
+"qty_per_mc": 12600
+},
+{
+"tanggal": "2026-12-01",
+"line": "kakei",
+"urut": 24,
+"mc_reg": 6,
+"mc_ot": 0,
+"qty_per_mc": 6300
+},
+{
+"tanggal": "2026-12-02",
+"line": "kakei",
+"urut": 24,
+"mc_reg": 9,
+"mc_ot": 0,
+"qty_per_mc": 6300
+},
+{
+"tanggal": "2026-12-03",
+"line": "kakei",
+"urut": 24,
+"mc_reg": 8,
+"mc_ot": 0,
+"qty_per_mc": 6300
+},
+{
+"tanggal": "2026-12-07",
+"line": "kakei",
+"urut": 24,
+"mc_reg": 4,
+"mc_ot": 0,
+"qty_per_mc": 6300
+},
+{
+"tanggal": "2026-12-17",
+"line": "kakei",
+"urut": 24,
+"mc_reg": 10,
+"mc_ot": 0,
+"qty_per_mc": 6300
+},
+{
+"tanggal": "2026-12-18",
+"line": "kakei",
+"urut": 24,
+"mc_reg": 8,
+"mc_ot": 0,
+"qty_per_mc": 6300
+},
+{
+"tanggal": "2026-12-01",
+"line": "kakei",
+"urut": 25,
+"mc_reg": 3,
+"mc_ot": 0,
+"qty_per_mc": 6600
+},
+{
+"tanggal": "2026-12-02",
+"line": "kakei",
+"urut": 25,
+"mc_reg": 6,
+"mc_ot": 0,
+"qty_per_mc": 6600
+},
+{
+"tanggal": "2026-12-03",
+"line": "kakei",
+"urut": 25,
+"mc_reg": 4,
+"mc_ot": 0,
+"qty_per_mc": 6600
+},
+{
+"tanggal": "2026-12-08",
+"line": "kakei",
+"urut": 25,
+"mc_reg": 3,
+"mc_ot": 0,
+"qty_per_mc": 6600
+},
+{
+"tanggal": "2026-12-10",
+"line": "kakei",
+"urut": 25,
+"mc_reg": 4,
+"mc_ot": 0,
+"qty_per_mc": 6600
+},
+{
+"tanggal": "2026-12-11",
+"line": "kakei",
+"urut": 25,
+"mc_reg": 4,
+"mc_ot": 0,
+"qty_per_mc": 6600
+},
+{
+"tanggal": "2026-12-14",
+"line": "kakei",
+"urut": 25,
+"mc_reg": 4,
+"mc_ot": 0,
+"qty_per_mc": 6600
+},
+{
+"tanggal": "2026-12-15",
+"line": "kakei",
+"urut": 25,
+"mc_reg": 4,
+"mc_ot": 0,
+"qty_per_mc": 6600
+},
+{
+"tanggal": "2026-12-16",
+"line": "kakei",
+"urut": 25,
+"mc_reg": 4,
+"mc_ot": 0,
+"qty_per_mc": 6600
+},
+{
+"tanggal": "2026-12-17",
+"line": "kakei",
+"urut": 25,
+"mc_reg": 4,
+"mc_ot": 0,
+"qty_per_mc": 6600
+},
+{
+"tanggal": "2026-12-02",
+"line": "kakei",
+"urut": 26,
+"mc_reg": 12,
+"mc_ot": 0,
+"qty_per_mc": 3300
+},
+{
+"tanggal": "2026-12-03",
+"line": "kakei",
+"urut": 26,
+"mc_reg": 10,
+"mc_ot": 0,
+"qty_per_mc": 3300
+},
+{
+"tanggal": "2026-12-04",
+"line": "kakei",
+"urut": 26,
+"mc_reg": 6,
+"mc_ot": 0,
+"qty_per_mc": 3300
+},
+{
+"tanggal": "2026-12-07",
+"line": "kakei",
+"urut": 26,
+"mc_reg": 6,
+"mc_ot": 0,
+"qty_per_mc": 3300
+},
+{
+"tanggal": "2026-12-08",
+"line": "kakei",
+"urut": 26,
+"mc_reg": 10,
+"mc_ot": 0,
+"qty_per_mc": 3300
+},
+{
+"tanggal": "2026-12-10",
+"line": "kakei",
+"urut": 26,
+"mc_reg": 8,
+"mc_ot": 0,
+"qty_per_mc": 3300
+},
+{
+"tanggal": "2026-12-11",
+"line": "kakei",
+"urut": 26,
+"mc_reg": 10,
+"mc_ot": 0,
+"qty_per_mc": 3300
+},
+{
+"tanggal": "2026-12-14",
+"line": "kakei",
+"urut": 26,
+"mc_reg": 8,
+"mc_ot": 0,
+"qty_per_mc": 3300
+},
+{
+"tanggal": "2026-12-15",
+"line": "kakei",
+"urut": 26,
+"mc_reg": 8,
+"mc_ot": 0,
+"qty_per_mc": 3300
+},
+{
+"tanggal": "2026-12-16",
+"line": "kakei",
+"urut": 26,
+"mc_reg": 4,
+"mc_ot": 0,
+"qty_per_mc": 3300
+},
+{
+"tanggal": "2026-12-17",
+"line": "kakei",
+"urut": 26,
+"mc_reg": 4,
+"mc_ot": 0,
+"qty_per_mc": 3300
+},
+{
+"tanggal": "2026-12-02",
+"line": "kakei",
+"urut": 29,
+"mc_reg": 3,
+"mc_ot": 0,
+"qty_per_mc": 13500
+},
+{
+"tanggal": "2026-12-03",
+"line": "kakei",
+"urut": 29,
+"mc_reg": 3,
+"mc_ot": 0,
+"qty_per_mc": 13500
+},
+{
+"tanggal": "2026-12-04",
+"line": "kakei",
+"urut": 29,
+"mc_reg": 3,
+"mc_ot": 0,
+"qty_per_mc": 13500
+},
+{
+"tanggal": "2026-12-07",
+"line": "kakei",
+"urut": 29,
+"mc_reg": 6,
+"mc_ot": 0,
+"qty_per_mc": 13500
+},
+{
+"tanggal": "2026-12-08",
+"line": "kakei",
+"urut": 29,
+"mc_reg": 6,
+"mc_ot": 0,
+"qty_per_mc": 13500
+},
+{
+"tanggal": "2026-12-17",
+"line": "kakei",
+"urut": 29,
+"mc_reg": 3,
+"mc_ot": 0,
+"qty_per_mc": 13500
+},
+{
+"tanggal": "2026-12-02",
+"line": "kakei",
+"urut": 30,
+"mc_reg": 6,
+"mc_ot": 0,
+"qty_per_mc": 13500
+},
+{
+"tanggal": "2026-12-03",
+"line": "kakei",
+"urut": 30,
+"mc_reg": 6,
+"mc_ot": 0,
+"qty_per_mc": 13500
+},
+{
+"tanggal": "2026-12-07",
+"line": "kakei",
+"urut": 30,
+"mc_reg": 4,
+"mc_ot": 0,
+"qty_per_mc": 13500
+},
+{
+"tanggal": "2026-12-14",
+"line": "kakei",
+"urut": 30,
+"mc_reg": 2,
+"mc_ot": 0,
+"qty_per_mc": 13500
+},
+{
+"tanggal": "2026-12-15",
+"line": "kakei",
+"urut": 30,
+"mc_reg": 4,
+"mc_ot": 0,
+"qty_per_mc": 13500
+},
+{
+"tanggal": "2026-12-16",
+"line": "kakei",
+"urut": 30,
+"mc_reg": 4,
+"mc_ot": 0,
+"qty_per_mc": 13500
+},
+{
+"tanggal": "2026-12-17",
+"line": "kakei",
+"urut": 30,
+"mc_reg": 4,
+"mc_ot": 0,
+"qty_per_mc": 13500
+},
+{
+"tanggal": "2026-12-01",
+"line": "kakei",
+"urut": 35,
+"mc_reg": 4,
+"mc_ot": 0,
+"qty_per_mc": 24000
+},
+{
+"tanggal": "2026-12-03",
+"line": "kakei",
+"urut": 35,
+"mc_reg": 2,
+"mc_ot": 0,
+"qty_per_mc": 24000
+},
+{
+"tanggal": "2026-12-04",
+"line": "kakei",
+"urut": 35,
+"mc_reg": 2,
+"mc_ot": 0,
+"qty_per_mc": 24000
+},
+{
+"tanggal": "2026-12-07",
+"line": "kakei",
+"urut": 35,
+"mc_reg": 4,
+"mc_ot": 0,
+"qty_per_mc": 24000
+},
+{
+"tanggal": "2026-12-08",
+"line": "kakei",
+"urut": 35,
+"mc_reg": 2,
+"mc_ot": 0,
+"qty_per_mc": 24000
+},
+{
+"tanggal": "2026-12-10",
+"line": "kakei",
+"urut": 35,
+"mc_reg": 2,
+"mc_ot": 0,
+"qty_per_mc": 24000
+},
+{
+"tanggal": "2026-12-14",
+"line": "kakei",
+"urut": 35,
+"mc_reg": 2,
+"mc_ot": 0,
+"qty_per_mc": 24000
+},
+{
+"tanggal": "2026-12-15",
+"line": "kakei",
+"urut": 35,
+"mc_reg": 2,
+"mc_ot": 0,
+"qty_per_mc": 24000
+},
+{
+"tanggal": "2026-12-17",
+"line": "kakei",
+"urut": 35,
+"mc_reg": 2,
+"mc_ot": 0,
+"qty_per_mc": 24000
+},
+{
+"tanggal": "2026-12-01",
+"line": "kakei",
+"urut": 36,
+"mc_reg": 4,
+"mc_ot": 0,
+"qty_per_mc": 12000
+},
+{
+"tanggal": "2026-12-03",
+"line": "kakei",
+"urut": 36,
+"mc_reg": 4,
+"mc_ot": 0,
+"qty_per_mc": 12000
+},
+{
+"tanggal": "2026-12-04",
+"line": "kakei",
+"urut": 36,
+"mc_reg": 4,
+"mc_ot": 0,
+"qty_per_mc": 12000
+},
+{
+"tanggal": "2026-12-07",
+"line": "kakei",
+"urut": 36,
+"mc_reg": 4,
+"mc_ot": 0,
+"qty_per_mc": 12000
+},
+{
+"tanggal": "2026-12-08",
+"line": "kakei",
+"urut": 36,
+"mc_reg": 4,
+"mc_ot": 0,
+"qty_per_mc": 12000
+},
+{
+"tanggal": "2026-12-10",
+"line": "kakei",
+"urut": 36,
+"mc_reg": 6,
+"mc_ot": 0,
+"qty_per_mc": 12000
+},
+{
+"tanggal": "2026-12-14",
+"line": "kakei",
+"urut": 36,
+"mc_reg": 6,
+"mc_ot": 0,
+"qty_per_mc": 12000
+},
+{
+"tanggal": "2026-12-15",
+"line": "kakei",
+"urut": 36,
+"mc_reg": 6,
+"mc_ot": 0,
+"qty_per_mc": 12000
+},
+{
+"tanggal": "2026-12-16",
+"line": "kakei",
+"urut": 36,
+"mc_reg": 4,
+"mc_ot": 0,
+"qty_per_mc": 12000
+},
+{
+"tanggal": "2026-12-17",
+"line": "kakei",
+"urut": 36,
+"mc_reg": 4,
+"mc_ot": 0,
+"qty_per_mc": 12000
+},
+{
+"tanggal": "2026-12-18",
+"line": "kakei",
+"urut": 36,
+"mc_reg": 4,
+"mc_ot": 0,
+"qty_per_mc": 12000
+},
+{
+"tanggal": "2026-12-01",
+"line": "jiki",
+"urut": 15,
+"mc_reg": 24,
+"mc_ot": 0,
+"qty_per_mc": 1500
+},
+{
+"tanggal": "2026-12-02",
+"line": "jiki",
+"urut": 15,
+"mc_reg": 24,
+"mc_ot": 0,
+"qty_per_mc": 1500
+},
+{
+"tanggal": "2026-12-03",
+"line": "jiki",
+"urut": 15,
+"mc_reg": 32,
+"mc_ot": 0,
+"qty_per_mc": 1500
+},
+{
+"tanggal": "2026-12-04",
+"line": "jiki",
+"urut": 15,
+"mc_reg": 24,
+"mc_ot": 0,
+"qty_per_mc": 1500
+},
+{
+"tanggal": "2026-12-07",
+"line": "jiki",
+"urut": 15,
+"mc_reg": 24,
+"mc_ot": 0,
+"qty_per_mc": 1500
+},
+{
+"tanggal": "2026-12-08",
+"line": "jiki",
+"urut": 15,
+"mc_reg": 24,
+"mc_ot": 0,
+"qty_per_mc": 1500
+},
+{
+"tanggal": "2026-12-09",
+"line": "jiki",
+"urut": 15,
+"mc_reg": 32,
+"mc_ot": 0,
+"qty_per_mc": 1500
+},
+{
+"tanggal": "2026-12-10",
+"line": "jiki",
+"urut": 15,
+"mc_reg": 32,
+"mc_ot": 0,
+"qty_per_mc": 1500
+},
+{
+"tanggal": "2026-12-11",
+"line": "jiki",
+"urut": 15,
+"mc_reg": 32,
+"mc_ot": 24,
+"qty_per_mc": 1500
+},
+{
+"tanggal": "2026-12-14",
+"line": "jiki",
+"urut": 15,
+"mc_reg": 24,
+"mc_ot": 0,
+"qty_per_mc": 1500
+},
+{
+"tanggal": "2026-12-15",
+"line": "jiki",
+"urut": 15,
+"mc_reg": 16,
+"mc_ot": 0,
+"qty_per_mc": 1500
+},
+{
+"tanggal": "2026-12-16",
+"line": "jiki",
+"urut": 15,
+"mc_reg": 16,
+"mc_ot": 0,
+"qty_per_mc": 1500
+},
+{
+"tanggal": "2026-12-17",
+"line": "jiki",
+"urut": 15,
+"mc_reg": 24,
+"mc_ot": 0,
+"qty_per_mc": 1500
+},
+{
+"tanggal": "2026-12-18",
+"line": "jiki",
+"urut": 15,
+"mc_reg": 24,
+"mc_ot": 0,
+"qty_per_mc": 1500
+},
+{
+"tanggal": "2026-12-01",
+"line": "jiki",
+"urut": 16,
+"mc_reg": 48,
+"mc_ot": 0,
+"qty_per_mc": 1000
+},
+{
+"tanggal": "2026-12-02",
+"line": "jiki",
+"urut": 16,
+"mc_reg": 48,
+"mc_ot": 0,
+"qty_per_mc": 1000
+},
+{
+"tanggal": "2026-12-03",
+"line": "jiki",
+"urut": 16,
+"mc_reg": 36,
+"mc_ot": 0,
+"qty_per_mc": 1000
+},
+{
+"tanggal": "2026-12-04",
+"line": "jiki",
+"urut": 16,
+"mc_reg": 36,
+"mc_ot": 0,
+"qty_per_mc": 1000
+},
+{
+"tanggal": "2026-12-07",
+"line": "jiki",
+"urut": 16,
+"mc_reg": 36,
+"mc_ot": 0,
+"qty_per_mc": 1000
+},
+{
+"tanggal": "2026-12-08",
+"line": "jiki",
+"urut": 16,
+"mc_reg": 30,
+"mc_ot": 0,
+"qty_per_mc": 1000
+},
+{
+"tanggal": "2026-12-09",
+"line": "jiki",
+"urut": 16,
+"mc_reg": 36,
+"mc_ot": 0,
+"qty_per_mc": 1000
+},
+{
+"tanggal": "2026-12-10",
+"line": "jiki",
+"urut": 16,
+"mc_reg": 48,
+"mc_ot": 0,
+"qty_per_mc": 1000
+},
+{
+"tanggal": "2026-12-11",
+"line": "jiki",
+"urut": 16,
+"mc_reg": 48,
+"mc_ot": 0,
+"qty_per_mc": 1000
+},
+{
+"tanggal": "2026-12-14",
+"line": "jiki",
+"urut": 16,
+"mc_reg": 54,
+"mc_ot": 0,
+"qty_per_mc": 1000
+},
+{
+"tanggal": "2026-12-15",
+"line": "jiki",
+"urut": 16,
+"mc_reg": 54,
+"mc_ot": 0,
+"qty_per_mc": 1000
+},
+{
+"tanggal": "2026-12-16",
+"line": "jiki",
+"urut": 16,
+"mc_reg": 36,
+"mc_ot": 0,
+"qty_per_mc": 1000
+},
+{
+"tanggal": "2026-12-17",
+"line": "jiki",
+"urut": 16,
+"mc_reg": 54,
+"mc_ot": 0,
+"qty_per_mc": 1000
+},
+{
+"tanggal": "2026-12-18",
+"line": "jiki",
+"urut": 16,
+"mc_reg": 42,
+"mc_ot": 0,
+"qty_per_mc": 1000
+},
+{
+"tanggal": "2026-12-01",
+"line": "jiki",
+"urut": 41,
+"mc_reg": 6,
+"mc_ot": 0,
+"qty_per_mc": 6000
+},
+{
+"tanggal": "2026-12-02",
+"line": "jiki",
+"urut": 41,
+"mc_reg": 6,
+"mc_ot": 0,
+"qty_per_mc": 6000
+},
+{
+"tanggal": "2026-12-03",
+"line": "jiki",
+"urut": 41,
+"mc_reg": 6,
+"mc_ot": 0,
+"qty_per_mc": 6000
+},
+{
+"tanggal": "2026-12-04",
+"line": "jiki",
+"urut": 41,
+"mc_reg": 10,
+"mc_ot": 0,
+"qty_per_mc": 6000
+},
+{
+"tanggal": "2026-12-07",
+"line": "jiki",
+"urut": 41,
+"mc_reg": 2,
+"mc_ot": 0,
+"qty_per_mc": 6000
+},
+{
+"tanggal": "2026-12-08",
+"line": "jiki",
+"urut": 41,
+"mc_reg": 12,
+"mc_ot": 0,
+"qty_per_mc": 6000
+},
+{
+"tanggal": "2026-12-09",
+"line": "jiki",
+"urut": 41,
+"mc_reg": 6,
+"mc_ot": 0,
+"qty_per_mc": 6000
+},
+{
+"tanggal": "2026-12-10",
+"line": "jiki",
+"urut": 41,
+"mc_reg": 2,
+"mc_ot": 0,
+"qty_per_mc": 6000
+},
+{
+"tanggal": "2026-12-11",
+"line": "jiki",
+"urut": 41,
+"mc_reg": 2,
+"mc_ot": 0,
+"qty_per_mc": 6000
+},
+{
+"tanggal": "2026-12-16",
+"line": "jiki",
+"urut": 41,
+"mc_reg": 8,
+"mc_ot": 0,
+"qty_per_mc": 6000
+},
+{
+"tanggal": "2026-12-18",
+"line": "jiki",
+"urut": 41,
+"mc_reg": 4,
+"mc_ot": 0,
+"qty_per_mc": 6000
+},
+{
+"tanggal": "2026-12-01",
+"line": "jiki",
+"urut": 42,
+"mc_reg": 4,
+"mc_ot": 0,
+"qty_per_mc": 3000
+},
+{
+"tanggal": "2026-12-02",
+"line": "jiki",
+"urut": 42,
+"mc_reg": 4,
+"mc_ot": 0,
+"qty_per_mc": 3000
+},
+{
+"tanggal": "2026-12-03",
+"line": "jiki",
+"urut": 42,
+"mc_reg": 8,
+"mc_ot": 0,
+"qty_per_mc": 3000
+},
+{
+"tanggal": "2026-12-04",
+"line": "jiki",
+"urut": 42,
+"mc_reg": 12,
+"mc_ot": 0,
+"qty_per_mc": 3000
+},
+{
+"tanggal": "2026-12-08",
+"line": "jiki",
+"urut": 42,
+"mc_reg": 12,
+"mc_ot": 0,
+"qty_per_mc": 3000
+},
+{
+"tanggal": "2026-12-09",
+"line": "jiki",
+"urut": 42,
+"mc_reg": 8,
+"mc_ot": 0,
+"qty_per_mc": 3000
+},
+{
+"tanggal": "2026-12-14",
+"line": "jiki",
+"urut": 42,
+"mc_reg": 4,
+"mc_ot": 0,
+"qty_per_mc": 3000
+},
+{
+"tanggal": "2026-12-15",
+"line": "jiki",
+"urut": 42,
+"mc_reg": 12,
+"mc_ot": 0,
+"qty_per_mc": 3000
+},
+{
+"tanggal": "2026-12-16",
+"line": "jiki",
+"urut": 42,
+"mc_reg": 16,
+"mc_ot": 0,
+"qty_per_mc": 3000
+},
+{
+"tanggal": "2026-12-17",
+"line": "jiki",
+"urut": 42,
+"mc_reg": 4,
+"mc_ot": 0,
+"qty_per_mc": 3000
+},
+{
+"tanggal": "2026-12-18",
+"line": "jiki",
+"urut": 42,
+"mc_reg": 12,
+"mc_ot": 0,
+"qty_per_mc": 3000
+},
+{
+"tanggal": "2026-12-07",
+"line": "jiki",
+"urut": 43,
+"mc_reg": 8,
+"mc_ot": 0,
+"qty_per_mc": 7500
+},
+{
+"tanggal": "2026-12-08",
+"line": "jiki",
+"urut": 43,
+"mc_reg": 4,
+"mc_ot": 0,
+"qty_per_mc": 7500
+},
+{
+"tanggal": "2026-12-07",
+"line": "jiki",
+"urut": 44,
+"mc_reg": 12,
+"mc_ot": 0,
+"qty_per_mc": 5000
+},
+{
+"tanggal": "2026-12-16",
+"line": "jiki",
+"urut": 44,
+"mc_reg": 6,
+"mc_ot": 0,
+"qty_per_mc": 5000
+}
+],
+"expected": {
+"kakei_act": 16367700,
+"jiki_act": 2022000,
+"kakei_mc": 1740,
+"jiki_mc_reg": 1148,
+"jiki_mc_ot": 24
+}
+}

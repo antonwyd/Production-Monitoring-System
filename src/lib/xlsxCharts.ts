@@ -91,7 +91,31 @@ export async function addCharts(buf: Buffer | Uint8Array, charts: ChartSpec[]): 
     const sp = sheetPath(sheet);
     const relPath = sp.replace(/worksheets\/(sheet\d+\.xml)$/, "worksheets/_rels/$1.rels");
     let sheetXml = (await read(sp))!;
-    if (sheetXml.includes("<drawing ")) throw new Error(`Sheet ${sheet} sudah punya drawing`);
+    if (sheetXml.includes("<drawing ")) {
+      // Sheet sudah punya drawing (mis. logo di kop): tambahkan grafik ke drawing itu.
+      const rid0 = /<drawing r:id="([^"]+)"/.exec(sheetXml)![1];
+      const srels = (await read(relPath))!;
+      const tgt = (new RegExp(`<Relationship [^>]*Id="${rid0}"[^>]*Target="([^"]+)"`).exec(srels) ?? new RegExp(`<Relationship [^>]*Target="([^"]+)"[^>]*Id="${rid0}"`).exec(srels))![1];
+      const file = tgt.split("/").pop()!;
+      const dPath = `xl/drawings/${file}`;
+      const dRels = `xl/drawings/_rels/${file}.rels`;
+      let d = (await read(dPath))!;
+      let dr = (await read(dRels)) ?? `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="${REL_NS}"></Relationships>`;
+      const used = Math.max(0, ...[...d.matchAll(/ id="(\d+)"/g)].map((m) => Number(m[1])));
+      list.forEach((c, i) => {
+        const n = ++chartNo;
+        zip.file(`xl/charts/chart${n}.xml`, chartXml(c));
+        types = types.replace("</Types>", `<Override PartName="/xl/charts/chart${n}.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/></Types>`);
+        const rid = `rIdC${n}`;
+        dr = dr.replace("</Relationships>", `<Relationship Id="${rid}" Type="${CHART_T}" Target="../charts/chart${n}.xml"/></Relationships>`);
+        const a = anchorXml(c, used + i).replace(/r:id="rId\d+"/, `r:id="${rid}"`);
+        d = d.replace("</xdr:wsDr>", `${a}</xdr:wsDr>`);
+      });
+      if (!/xmlns:r=/.test(d.slice(0, d.indexOf(">", d.indexOf("<xdr:wsDr"))))) d = d.replace("<xdr:wsDr ", '<xdr:wsDr xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" ');
+      zip.file(dPath, d);
+      zip.file(dRels, dr);
+      continue;
+    }
     const dNo = ++drawNo;
     const drawRels: string[] = [];
     const anchors: string[] = [];
