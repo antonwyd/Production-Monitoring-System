@@ -26,7 +26,7 @@ export default async function PressInputPage({ searchParams }: { searchParams: P
               Ke hari ini
             </a>
           )}
-          {d && (d.revisi == null ? <Pill tone="amber">Plan bulan ini belum diisi PPIC</Pill> : <Pill tone="brand">Plan: {d.revisi === 0 ? "Awal" : `eksekusi rev ${d.revisi}`}</Pill>)}
+          {d && <Pill tone="brand">Target = kapasitas MC</Pill>}
         </PressHeader>
         {d ? <InputHasil key={tanggal} tanggal={tanggal} operatorPress={operatorPress} {...d} /> : <div className="card p-6">Database produksi belum disambungkan.</div>}
       </div>

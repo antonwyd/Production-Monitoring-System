@@ -24,7 +24,7 @@ export default async function PlanIndukPage({ searchParams }: { searchParams: Pr
   const d = supaReady() ? await dataInduk(bulan) : null;
   const sembunyi = new Set([...(lihatPress(session.role) ? [] : ["press"]), ...(lihatMolding(session.role) ? [] : ["molding"])]);
   const turunan = (d?.turunan ?? []).map((t) => (sembunyi.has(t.section) ? { ...t, href: null } : t));
-  const cek = turunan.filter((t) => t.turunan != null && t.induk > 0);
+  const cek = turunan.filter((t) => t.mode !== "kapasitas" && t.turunan != null && t.induk > 0);
   const cocok = cek.filter((t) => Math.abs(t.turunan! - t.induk) <= TOLERANSI).length;
   return (
     <AppShell session={session} active="ppic-induk">
@@ -48,7 +48,7 @@ export default async function PlanIndukPage({ searchParams }: { searchParams: Pr
                 <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2 px-1">
                   <h2 className="text-sm font-semibold text-slate-900">Cek turunan vs plan induk</h2>
                   <span className="text-xs text-slate-500">
-                    {cocok} dari {cek.length} section cocok · pembanding: Plan Awal tiap section
+                    {cocok} dari {cek.length} section cocok · Press & Molding: kapasitas sebulan
                   </span>
                 </div>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4 2xl:grid-cols-5">
@@ -70,11 +70,28 @@ function KartuCek({ t }: { t: Turunan }) {
   const tanpa = t.turunan == null;
   const kosong = !tanpa && t.turunan === 0 && t.induk > 0;
   const selisih = tanpa ? 0 : Math.round(t.turunan!) - Math.round(t.induk);
-  const ok = !tanpa && !kosong && Math.abs(selisih) <= TOLERANSI;
+  const kap = t.mode === "kapasitas";
+  const ok = !tanpa && !kosong && (kap ? t.turunan! >= t.induk : Math.abs(selisih) <= TOLERANSI);
   const tone = tanpa || t.induk === 0 ? "slate" : ok ? "emerald" : kosong ? "rose" : "amber";
   const ring = { slate: "ring-slate-200/70", emerald: "ring-emerald-200", rose: "ring-rose-200", amber: "ring-amber-300" }[tone];
   const chip = { slate: "bg-slate-100 text-slate-500", emerald: "bg-emerald-50 text-emerald-700", rose: "bg-rose-50 text-rose-700", amber: "bg-amber-50 text-amber-800" }[tone];
-  const label = tanpa ? "Belum ada modul" : t.induk === 0 ? "Plan induk 0" : ok ? "Cocok" : kosong ? "Turunan belum diisi" : `Selisih ${selisih > 0 ? "+" : ""}${n0(selisih)}`;
+  const label = kap
+    ? kosong
+      ? "Kapasitas belum diisi"
+      : t.induk === 0
+        ? "Plan induk 0"
+        : ok
+          ? "Kapasitas cukup"
+          : `Kurang ${n0(-selisih)}`
+    : tanpa
+      ? "Belum ada modul"
+      : t.induk === 0
+        ? "Plan induk 0"
+        : ok
+          ? "Cocok"
+          : kosong
+            ? "Turunan belum diisi"
+            : `Selisih ${selisih > 0 ? "+" : ""}${n0(selisih)}`;
   const partBeda = t.part.filter((p) => Math.abs(p.selisih) > TOLERANSI);
   const body = (
     <div className={`h-full rounded-2xl bg-white p-4 shadow-sm ring-1 transition ${ring} ${t.href ? "hover:shadow-md" : ""}`}>

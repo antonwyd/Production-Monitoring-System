@@ -1,9 +1,9 @@
 import "server-only";
 import { audit, del, ins, sel, ups } from "./db/supa";
 import { bandingkanPart, KELOMPOK, perPart, SECTION_INDUK, totalInduk, type Cocok, type Kelompok, type SectionInduk, type SelInduk } from "./planInduk";
-import { dataPlan as planPress } from "./press/data";
+import { dashboard as dashPress } from "./press/data";
 import { dataPlan as planBarel } from "./barel/data";
-import { dataPlan as planMolding } from "./molding/data";
+import { dashboard as dashMolding } from "./molding/data";
 import { readPlans } from "./sheets/plan";
 
 export type InfoInduk = { bulan: string; pic: string | null; update_tgl: string | null; catatan: string | null; diubah_oleh: string; diubah_pada: string };
@@ -35,6 +35,8 @@ export type Turunan = {
   href: string | null;
   rincian: { l: string; induk: number; turunan: number | null }[];
   part: Cocok[];
+  /** "kapasitas" = section ini tidak punya plan turunan; turunan = kapasitas 100% sebulan (cukup kalau >= induk). */
+  mode?: "kapasitas";
 };
 
 const QA_MAP: { section: SectionInduk; kelompok: Kelompok; key: string }[] = [
@@ -52,45 +54,21 @@ export async function dataInduk(bulan: string) {
   const [s, info, press, molding, barel, qa] = await Promise.all([
     bacaInduk(bulan),
     bacaInfo(bulan),
-    planPress(bulan).catch(() => null),
-    planMolding(bulan).catch(() => null),
+    dashPress(bulan, `${bulan}-31`).catch(() => null),
+    dashMolding(bulan, `${bulan}-31`).catch(() => null),
     planBarel(bulan).catch(() => null),
     readPlans([bulan]).catch(() => []),
   ]);
   const nama = (k: SectionInduk) => SECTION_INDUK.find((x) => x.k === k)!.nama;
   const out: Turunan[] = [];
 
-  // Press: Plan Awal per MC dijumlah per type.
-  {
-    const ada = !!press?.uploads.length;
-    const awal = press?.awalCells ?? [];
-    const per = new Map<number, string>((press?.mesin ?? []).map((m) => [m.id, m.type_utama ?? ""]));
-    const turunan = awal.map((c) => ({ type: c.type || per.get(c.mesin_id) || "?", qty: Number(c.qty) || 0 }));
-    out.push({
-      section: "press",
-      nama: nama("press"),
-      induk: totalInduk(s, "press"),
-      turunan: ada ? turunan.reduce((a, x) => a + x.qty, 0) : 0,
-      label: "Plan Awal per MC",
-      href: `/ppic/press?bulan=${bulan}`,
-      rincian: [],
-      part: bandingkanPart(perPart(s, "press"), turunan),
-    });
-  }
-  // Molding: Plan Awal per type.
-  {
-    const awal = molding?.awalRows ?? [];
-    const turunan = awal.map((r) => ({ type: r.type, qty: Object.values(r.harian).reduce((a, b) => a + b, 0) }));
-    out.push({
-      section: "molding",
-      nama: nama("molding"),
-      induk: totalInduk(s, "molding"),
-      turunan: turunan.reduce((a, x) => a + x.qty, 0),
-      label: "Plan Awal per type",
-      href: `/ppic/molding?bulan=${bulan}`,
-      rincian: [],
-      part: bandingkanPart(perPart(s, "molding"), turunan),
-    });
+  // Press & Molding: tidak ada plan turunan. Target harian = kapasitas 100%; kapasitas sebulan dibanding Plan Induk.
+  for (const [sec, d, label] of [
+    ["press", press, "Kapasitas MC sebulan"],
+    ["molding", molding, "Kapasitas type x MC sebulan"],
+  ] as const) {
+    const kap = d ? d.rows.reduce((a, r) => a + r.planBulan, 0) : 0;
+    out.push({ section: sec, nama: nama(sec), induk: totalInduk(s, sec), turunan: kap, label, href: `/ppic/kapasitas?tab=${sec}`, rincian: [], part: [], mode: "kapasitas" });
   }
   // Barrel: plan pcs Kakeishiki + Jiki.
   {

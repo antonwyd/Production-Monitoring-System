@@ -251,7 +251,7 @@ export default function InputHasil({ tanggal, mesin, plan, hasil, stok = [], ope
           </div>
         </div>
         {[
-          { t: "Plan", v: n0(totPlan) },
+          { t: "Target (kapasitas)", v: n0(totPlan) },
           { t: "Actual tersimpan", v: n0(totAct), s: totPlan ? pct(totAct / totPlan) : "", c: totAct >= totPlan && totPlan ? "text-emerald-700" : "text-slate-900" },
           { t: "MC mati", v: String(nMati), c: nMati ? "text-rose-600" : "text-slate-900" },
         ].map((k) => (
@@ -376,7 +376,7 @@ export default function InputHasil({ tanggal, mesin, plan, hasil, stok = [], ope
                   </div>
                 </div>
                 <div className="ml-auto text-right">
-                  <div className="text-xs text-white/60">Plan hari ini</div>
+                  <div className="text-xs text-white/60">Target hari ini (kapasitas)</div>
                   <div className="text-2xl font-semibold tabular-nums">
                     {r.plan ? n0(r.plan) : "-"}
                     {r.plan ? <span className="ml-1 text-sm font-medium text-white/60">pcs</span> : null}
@@ -641,7 +641,7 @@ function Rekap({ data, onUbah }: { data: RekapItem[]; onUbah: (i: number) => voi
               <th className="px-3">Type</th>
               <th className="px-3">Operator</th>
               <th className="px-3">Status</th>
-              <th className="px-3 text-right">Plan</th>
+              <th className="px-3 text-right">Target</th>
               <th className="px-3 text-right">Hasil</th>
               <th className="px-3 text-right">%</th>
               <th className="px-3 text-right">Jam N</th>

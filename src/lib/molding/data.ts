@@ -1,7 +1,10 @@
 import "server-only";
+import { pcsJamMolding, selKapasitas } from "../kapasitas";
+import { bacaInduk } from "../planIndukData";
+import { totalInduk } from "../planInduk";
 import { audit, del, ins, sel, upd, ups } from "../db/supa";
 import { daysOfMonth, type Mesin, type PlanCell } from "../press/logic";
-import { barisPlanType, planPerMc, rekapType, ringkasMolding, stokPerType, stokTypeSebelum, typeAktif, type BarisPlanType, type HasilMolding, type KirimQa, type PlanTypeCell, type StokAwalType, type TypeMc } from "./logic";
+import { barisPlanType, kunciType, planPerMc, rekapType, ringkasMolding, stokPerType, stokTypeSebelum, typeAktif, type BarisPlanType, type HasilMolding, type KirimQa, type PlanTypeCell, type StokAwalType, type TypeMc } from "./logic";
 import { alasanValid, batasPlanAwal, planAwalTerkunci, tanggalTerkunci } from "../planLapis";
 import { todayJakarta } from "../dates";
 
@@ -148,18 +151,58 @@ export async function dataPlan(bulan: string) {
 
 export const hasilRange = (dari: string, sampai: string) => semua<HasilMolding>(`molding_hasil?tanggal=gte.${dari}&tanggal=lte.${sampai}&select=${HASIL_COLS}&order=tanggal,mesin_id`);
 
+export type KapMolding = { type: string; mesin_id: number; ct: number | null; cavity_aktif: number | null; cavity_total: number | null; pcs_jam: number; jam_hari: number; catatan?: string | null };
+export const kapasitasMolding = () => sel<KapMolding>("molding_kapasitas?select=type,mesin_id,ct,cavity_aktif,cavity_total,pcs_jam,jam_hari,catatan&limit=2000").catch(() => [] as KapMolding[]);
+/** Jam kerja per hari Molding kalau kombinasi type x MC belum ada di master kapasitas. */
+export const JAM_MOLDING = 24;
+
+/**
+ * Target harian Molding = kapasitas 100% type yang aktif di MC itu (master Type x MC).
+ * Kalau kombinasi belum ada: cycle time x cavity aktif dari master type, x 24 jam.
+ */
+export function targetMolding(bulan: string, mesin: Mesin[], riwayat: TypeMc[], kap: KapMolding[], master: TypeMaster[], hasil: { mesin_id: number; tanggal: string; type?: string | null }[]): PlanCell[] {
+  const K = new Map(kap.map((k) => [`${kunciType(k.type)}|${k.mesin_id}`, k]));
+  const M = new Map(master.map((t) => [kunciType(t.kode), t]));
+  const ada = new Set(hasil.map((h) => `${h.mesin_id}|${h.tanggal}`));
+  const typeHasil = new Map(hasil.filter((h) => h.type).map((h) => [`${h.mesin_id}|${h.tanggal}`, h.type!]));
+  return selKapasitas(
+    bulan,
+    mesin.map((m) => ({
+      id: m.id,
+      aktif: m.aktif,
+      type: null,
+      kapHari: null,
+      kapTanggal: (d: string) => {
+        const type = typeHasil.get(`${m.id}|${d}`) ?? typeAktif(riwayat, m.id, d)?.type ?? null;
+        if (!type) return { kap: null, type: null };
+        const k = K.get(`${kunciType(type)}|${m.id}`);
+        if (k) return { kap: Number(k.pcs_jam) * Number(k.jam_hari || JAM_MOLDING), type };
+        const t = M.get(kunciType(type));
+        const pj = pcsJamMolding(t?.ct, t?.cavity);
+        return { kap: pj ? pj * JAM_MOLDING : null, type };
+      },
+    })),
+    (id, d) => ada.has(`${id}|${d}`),
+  );
+}
+
 export async function dashboard(bulan: string, asOf: string) {
   const days = daysOfMonth(bulan);
-  const [proses, mesin, pb, hasil, riwayat] = await Promise.all([prosesMolding(), daftarMesin(), planBulan(bulan), hasilRange(days[0], days.at(-1)!), riwayatType()]);
-  const { uploads, cells, awalCells } = pb;
-  const plan = planPerMc(cells, mesin, riwayat);
+  const [proses, mesin, uploads, hasil, riwayat, kap, master, induk] = await Promise.all([
+    prosesMolding(),
+    daftarMesin(),
+    daftarUpload(bulan),
+    hasilRange(days[0], days.at(-1)!),
+    riwayatType(),
+    kapasitasMolding(),
+    masterType(),
+    bacaInduk(bulan).then((s) => totalInduk(s, "molding")),
+  ]);
+  const plan = targetMolding(bulan, mesin, riwayat, kap, master, hasil);
   const jam = Number(proses.jam_normal) || 8;
-  const rows = ringkasMolding(bulan, asOf, jam, mesin, riwayat, plan, planPerMc(awalCells, mesin, riwayat), hasil);
-  const types = rekapType(bulan, asOf, mesin, riwayat, plan, hasil, cells);
-  // Plan PPIC per tanggal (semua type), tidak tergantung type aktif tiap MC.
-  const planTanggal: Record<string, number> = {};
-  for (const c of cells) planTanggal[c.tanggal] = (planTanggal[c.tanggal] ?? 0) + (Number(c.qty) || 0);
-  return { proses, uploads, rows, types, hasil, riwayat, planTanggal };
+  const rows = ringkasMolding(bulan, asOf, jam, mesin, riwayat, plan, plan, hasil);
+  const types = rekapType(bulan, asOf, mesin, riwayat, plan, hasil);
+  return { proses, uploads, rows, types, hasil, riwayat, induk };
 }
 
 /* ---------------- Input hasil harian ---------------- */
@@ -175,8 +218,8 @@ export async function dataInput(tanggal: string) {
     daftarType(),
   ]);
   const exec = uploads.at(-1);
-  const planHari = exec ? await sel<PlanTypeCell>(`plan_type_harian?upload_id=eq.${exec.id}&tanggal=eq.${tanggal}&select=baris,type,cavity,ct,tanggal,qty`) : [];
-  const plan = planPerMc(planHari, mesin.filter((m) => m.aktif), riwayat);
+  const [kap, master] = await Promise.all([kapasitasMolding(), masterType()]);
+  const plan = targetMolding(bulan, mesin.filter((m) => m.aktif), riwayat, kap, master, hasil).filter((c) => c.tanggal === tanggal);
   const aktif = mesin.filter((m) => m.aktif);
   return {
     mesin: aktif,

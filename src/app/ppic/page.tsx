@@ -3,11 +3,9 @@ import AppShell from "@/components/AppShell";
 import { geserBulan, namaBulan, Stepper } from "@/components/press/ui";
 import { PpicHeader } from "@/components/ppic/ui";
 import { requirePageRole } from "@/lib/auth";
-import { formatDateTimeId, todayJakarta } from "@/lib/dates";
+import { todayJakarta } from "@/lib/dates";
 import { supaReady } from "@/lib/db/supa";
-import { dataPlan as planPress } from "@/lib/press/data";
 import { dataPlan as planBarel } from "@/lib/barel/data";
-import { dataPlan as planMolding } from "@/lib/molding/data";
 import { bolehEditPlan } from "@/lib/ppic";
 import { lihatMolding, lihatPress } from "@/lib/features";
 import { readPlans } from "@/lib/sheets/plan";
@@ -23,28 +21,6 @@ const n0 = (n: number) => Math.round(n).toLocaleString("id-ID");
 
 type Status = "ok" | "belum" | "segera";
 type Kartu = { k: string; nama: string; href: string | null; status: Status; utama?: string; rincian: { l: string; v: string }[]; catatan?: string; versi?: string; diubah?: string };
-
-async function kartuPress(bulan: string): Promise<Kartu> {
-  const d = await planPress(bulan).catch(() => null);
-  const exec = d?.uploads.at(-1);
-  if (!d || !exec) return { k: "press", nama: "Press", href: `/ppic/press?bulan=${bulan}`, status: "belum", rincian: [], catatan: "Plan bulan ini belum diinput." };
-  const total = d.cells.reduce((s, c) => s + (Number(c.qty) || 0), 0);
-  const mc = new Set(d.cells.filter((c) => Number(c.qty) > 0).map((c) => c.mesin_id)).size;
-  return {
-    k: "press",
-    nama: "Press",
-    href: `/ppic/press?bulan=${bulan}`,
-    status: "ok",
-    utama: `${n0(total)} pcs`,
-    versi: exec.revisi === 0 ? "Plan Awal" : `Eksekusi rev ${exec.revisi}`,
-    diubah: `${exec.diunggah_oleh} · ${formatDateTimeId(exec.diunggah_pada)}`,
-    rincian: [
-      { l: "Versi berlaku", v: exec.revisi === 0 ? "Plan Awal" : `Eksekusi rev ${exec.revisi}` },
-      { l: "Mesin dengan plan", v: `${mc} dari ${d.mesin.length}` },
-      { l: "Terakhir diubah", v: `${exec.diunggah_oleh} · ${formatDateTimeId(exec.diunggah_pada)}` },
-    ],
-  };
-}
 
 async function kartuBarel(bulan: string): Promise<Kartu> {
   const d = await planBarel(bulan).catch(() => null);
@@ -88,28 +64,6 @@ async function kartuQa(bulan: string): Promise<Kartu> {
   };
 }
 
-async function kartuMolding(bulan: string): Promise<Kartu> {
-  const d = await planMolding(bulan).catch(() => null);
-  const exec = d?.uploads.at(-1);
-  if (!d || !exec) return { k: "molding", nama: "Molding", href: `/ppic/molding?bulan=${bulan}`, status: "belum", rincian: [], catatan: "Plan bulan ini belum diinput." };
-  const total = d.rows.reduce((s, r) => s + Object.values(r.harian).reduce((a, b) => a + b, 0), 0);
-  const type = new Set(d.rows.map((r) => r.type)).size;
-  return {
-    k: "molding",
-    nama: "Molding",
-    href: `/ppic/molding?bulan=${bulan}`,
-    status: "ok",
-    utama: `${n0(total)} pcs`,
-    versi: exec.revisi === 0 ? "Plan Awal" : `Eksekusi rev ${exec.revisi}`,
-    diubah: `${exec.diunggah_oleh} · ${formatDateTimeId(exec.diunggah_pada)}`,
-    rincian: [
-      { l: "Versi berlaku", v: exec.revisi === 0 ? "Plan Awal" : `Eksekusi rev ${exec.revisi}` },
-      { l: "Type dengan plan", v: `${type} type · ${d.rows.length} baris` },
-      { l: "Terakhir diubah", v: `${exec.diunggah_oleh} · ${formatDateTimeId(exec.diunggah_pada)}` },
-    ],
-  };
-}
-
 /** Laporan yang memakai plan tiap section. */
 const LAPORAN: Partial<Record<SectionInduk, { t: string; href: string }>> = {
   molding: { t: "Dashboard Molding", href: "/molding" },
@@ -126,7 +80,7 @@ const GRUP: { judul: string; k: SectionInduk[] }[] = [
   { judul: "Setelah QA", k: ["wash", "fg", "delivery"] },
 ];
 
-type Baris = Turunan & { tampil: boolean; versi?: string; diubah?: string; status: "cocok" | "selisih" | "kosong" | "tanpaInduk" | "modul" | "dev" };
+type Baris = Turunan & { tampil: boolean; versi?: string; diubah?: string; status: "cocok" | "selisih" | "kosong" | "tanpaInduk" | "modul" | "dev" | "kapCukup" | "kapKurang" | "kapKosong" };
 
 export default async function PpicPage({ searchParams }: { searchParams: Promise<{ bulan?: string }> }) {
   const session = await requirePageRole(["leader", "manager", "admin", "ppic"]);
@@ -137,25 +91,20 @@ export default async function PpicPage({ searchParams }: { searchParams: Promise
   const adaPress = lihatPress(session.role);
   const adaMolding = lihatMolding(session.role);
   const canEdit = bolehEditPlan(session.role);
-  const [ind, press, barel, molding, pressDepan, barelDepan, moldingDepan, qaDepan] = ready
-    ? await Promise.all([
-        dataInduk(bulan).catch(() => null),
-        adaPress ? kartuPress(bulan) : null,
-        kartuBarel(bulan),
-        adaMolding ? kartuMolding(bulan) : null,
-        adaPress ? kartuPress(depan) : null,
-        kartuBarel(depan),
-        adaMolding ? kartuMolding(depan) : null,
-        kartuQa(depan),
-      ])
-    : [null, null, null, null, null, null, null, null];
-  const meta: Partial<Record<SectionInduk, Kartu | null>> = { press, barel, molding };
+  const [ind, barel, barelDepan, qaDepan] = ready ? await Promise.all([dataInduk(bulan).catch(() => null), kartuBarel(bulan), kartuBarel(depan), kartuQa(depan)]) : [null, null, null, null];
+  const meta: Partial<Record<SectionInduk, Kartu | null>> = { barel };
   const adaInduk = !!ind?.sel.length;
   const baris: Baris[] = (ind?.turunan ?? []).map((t) => {
     const dev = (t.section === "press" && !adaPress) || (t.section === "molding" && !adaMolding);
     const m = meta[t.section];
     const status: Baris["status"] = dev
       ? "dev"
+      : t.mode === "kapasitas"
+        ? !t.turunan
+          ? "kapKosong"
+          : !t.induk || t.turunan >= t.induk
+            ? "kapCukup"
+            : "kapKurang"
       : t.turunan == null
         ? "modul"
         : !t.turunan
@@ -165,14 +114,15 @@ export default async function PpicPage({ searchParams }: { searchParams: Promise
             : Math.abs(t.turunan - t.induk) <= TOLERANSI
               ? "cocok"
               : "selisih";
-    return { ...t, tampil: !dev, versi: m?.versi ?? (t.turunan ? "Plan Awal" : undefined), diubah: m?.diubah, status };
+    const versi = t.mode === "kapasitas" ? "Target harian = kapasitas" : (m?.versi ?? (t.turunan ? "Plan Awal" : undefined));
+    return { ...t, tampil: !dev, versi, diubah: m?.diubah, status };
   });
   const aktif = baris.filter((b) => b.status !== "modul" && b.status !== "dev");
-  const siap = aktif.filter((b) => b.status === "cocok" || b.status === "selisih" || b.status === "tanpaInduk").length;
-  const cocok = aktif.filter((b) => b.status === "cocok").length;
-  const selisih = aktif.filter((b) => b.status === "selisih");
-  const kosong = aktif.filter((b) => b.status === "kosong");
-  const depanList = [pressDepan, barelDepan, moldingDepan, qaDepan].filter((x): x is Kartu => !!x);
+  const siap = aktif.filter((b) => ["cocok", "selisih", "tanpaInduk", "kapCukup", "kapKurang"].includes(b.status)).length;
+  const cocok = aktif.filter((b) => b.status === "cocok" || b.status === "kapCukup").length;
+  const selisih = aktif.filter((b) => b.status === "selisih" || b.status === "kapKurang");
+  const kosong = aktif.filter((b) => b.status === "kosong" || b.status === "kapKosong");
+  const depanList = [barelDepan, qaDepan].filter((x): x is Kartu => !!x);
   const depanSiap = depanList.filter((x) => x.status === "ok").length;
   const info = ind?.info;
 
@@ -235,7 +185,7 @@ export default async function PpicPage({ searchParams }: { searchParams: Promise
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
                 <div>
                   <h2 className="text-base font-semibold text-slate-900">Plan per section</h2>
-                  <p className="text-xs text-slate-500">Plan section dipakai langsung oleh laporan section itu.</p>
+                  <p className="text-xs text-slate-500">Press dan Molding: target harian = kapasitas, dibanding Plan Induk sebulan.</p>
                 </div>
               </div>
               <div className="overflow-x-auto">
@@ -244,7 +194,7 @@ export default async function PpicPage({ searchParams }: { searchParams: Promise
                     <tr className="bg-slate-50 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                       <th className="px-5 py-2.5">Section</th>
                       <th className="px-3 py-2.5 text-right">Plan Induk</th>
-                      <th className="px-3 py-2.5 text-right">Plan section</th>
+                      <th className="px-3 py-2.5 text-right">Plan / kapasitas</th>
                       <th className="w-44 px-3 py-2.5">Status</th>
                       <th className="px-3 py-2.5">Versi berlaku</th>
                       <th className="px-3 py-2.5">Dipakai di</th>
@@ -294,6 +244,9 @@ const STATUS: Record<Baris["status"], { t: string; c: string }> = {
   tanpaInduk: { t: "Plan siap", c: "bg-emerald-50 text-emerald-700 ring-emerald-200" },
   modul: { t: "Belum ada modul", c: "bg-slate-100 text-slate-500 ring-slate-200" },
   dev: { t: "Pengembangan", c: "bg-slate-100 text-slate-500 ring-slate-200" },
+  kapCukup: { t: "Kapasitas cukup", c: "bg-emerald-50 text-emerald-700 ring-emerald-200" },
+  kapKurang: { t: "Kapasitas kurang", c: "bg-amber-50 text-amber-800 ring-amber-200" },
+  kapKosong: { t: "Kapasitas belum diisi", c: "bg-rose-50 text-rose-700 ring-rose-200" },
 };
 
 function BarisSection({ b, canEdit }: { b: Baris; canEdit: boolean }) {
@@ -312,6 +265,8 @@ function BarisSection({ b, canEdit }: { b: Baris; canEdit: boolean }) {
       <td className={`px-3 py-3 text-right font-semibold tabular-nums ${redup ? "" : "text-slate-900"}`}>{b.turunan ? n0(b.turunan) : "–"}</td>
       <td className="px-3 py-3">
         <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ${st.c}`}>{st.t}</span>
+        {b.status === "kapKurang" && <div className="mt-1 text-xs font-medium tabular-nums text-amber-700">{`kurang ${n0(b.induk - (b.turunan ?? 0))} pcs`}</div>}
+        {b.status === "kapCukup" && b.induk > 0 && <div className="mt-1 text-xs tabular-nums text-slate-500">{`${Math.round(((b.turunan ?? 0) / b.induk) * 100)}% dari Plan Induk`}</div>}
         {b.status === "selisih" && <div className="mt-1 text-xs font-medium tabular-nums text-amber-700">{`${selisih > 0 ? "+" : ""}${n0(selisih)} pcs`}</div>}
         {(b.status === "cocok" || b.status === "selisih") && (
           <div className="mt-1.5 h-1 w-32 overflow-hidden rounded-full bg-slate-100">
@@ -342,9 +297,9 @@ function BarisSection({ b, canEdit }: { b: Baris; canEdit: boolean }) {
         {b.href && !redup ? (
           <Link
             href={b.href}
-            className={`inline-flex whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-semibold transition ${b.status === "kosong" && canEdit ? "bg-brand-600 text-white hover:bg-brand-700" : "bg-slate-100 text-slate-700 hover:bg-slate-200"}`}
+            className={`inline-flex whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-semibold transition ${(b.status === "kosong" || b.status === "kapKosong") && canEdit ? "bg-brand-600 text-white hover:bg-brand-700" : "bg-slate-100 text-slate-700 hover:bg-slate-200"}`}
           >
-            {canEdit ? (b.status === "kosong" ? "Isi plan" : "Buka") : "Lihat"} →
+            {canEdit ? (b.status === "kosong" ? "Isi plan" : b.status === "kapKosong" ? "Upload kapasitas" : "Buka") : "Lihat"} →
           </Link>
         ) : null}
       </td>

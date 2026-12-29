@@ -6,7 +6,8 @@ import { lihatMolding, lihatPress, REPORT_HOME } from "@/lib/features";
 import { supaReady } from "@/lib/db/supa";
 import { dashboard as barelDashboard } from "@/lib/barel/data";
 import { masalahHari, tidakStatus } from "@/lib/barel/logic";
-import { dashboard as pressDashboard, daftarUpload } from "@/lib/press/data";
+import { dashboard as pressDashboard } from "@/lib/press/data";
+import { bacaInduk } from "@/lib/planIndukData";
 import { dashboard as moldingDashboard } from "@/lib/molding/data";
 import { settingBulan } from "@/lib/barel/data";
 import { bolehEditPlan } from "@/lib/ppic";
@@ -127,19 +128,19 @@ const geser = (b: string, n: number) => {
 };
 
 /** PPIC: berapa section yang plannya sudah ada untuk bulan ini dan bulan depan. */
-async function infoPpic(today: string, press = true): Promise<Info> {
+async function infoPpic(today: string): Promise<Info> {
   const ini = today.slice(0, 7);
   const depan = geser(ini, 1);
   const cek = async (b: string) => {
-    const [p, s] = await Promise.all([daftarUpload(b), settingBulan(b)]);
-    return [p.length || !press ? null : "Press", s.length ? null : "Barrel"].filter((x): x is string => !!x);
+    const [p, s] = await Promise.all([bacaInduk(b).catch(() => []), settingBulan(b)]);
+    return [p.length ? null : "Plan Induk", s.length ? null : "Barrel"].filter((x): x is string => !!x);
   };
   const [kIni, kDepan] = await Promise.all([cek(ini), cek(depan)]);
   const alerts: Alert[] = [];
   const h = "/ppic";
   if (kIni.length) alerts.push({ tone: "bad", sec: "PPIC", text: `Plan ${bln(ini)} belum ada: ${kIni.join(", ")}`, href: h });
   if (kDepan.length && Number(today.slice(8)) >= 20) alerts.push({ tone: "warn", sec: "PPIC", text: `Plan ${bln(depan)} belum ada: ${kDepan.join(", ")}`, href: h });
-  const n = press ? 2 : 1;
+  const n = 2;
   return {
     stats: [
       { label: `Plan ${bln(ini)}`, value: `${n - kIni.length}/${n}`, tone: kIni.length ? "bad" : "good" },
@@ -176,7 +177,7 @@ export default async function SectionPage() {
     press_ ? safe(() => infoPress(sd)) : null,
     molding_ ? safe(() => infoMolding(sd)) : null,
     r === "ppic" ? null : safe(() => infoQa(sd), 9000),
-    safe(() => infoPpic(today, press_)),
+    safe(() => infoPpic(today)),
   ]);
 
   const SEC: Sec[] = [

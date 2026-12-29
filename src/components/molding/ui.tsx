@@ -5,7 +5,7 @@ const TABS: { k: MoldingTab; href: string; label: string; who: "all" | "leader" 
   { k: "dash", href: "/molding", label: "Plan vs Actual", who: "all" },
   { k: "input", href: "/molding/input", label: "Input Hasil", who: "leader" },
   { k: "stok", href: "/molding/stok", label: "Stok & Kirim QA", who: "all" },
-  { k: "plan", href: "/molding/plan", label: "Plan PPIC", who: "all" },
+  { k: "plan", href: "/ppic/kapasitas?tab=molding", label: "Kapasitas", who: "all" },
   { k: "pdca", href: "/molding/pdca", label: "Masalah & PDCA", who: "all" },
   { k: "master", href: "/molding/master", label: "Type per MC", who: "leader" },
 ];
