@@ -143,7 +143,7 @@ const ICON: Record<string, string> = {
   washing: "M12 3c3 4.2 6 7.6 6 11a6 6 0 0 1-12 0c0-3.4 3-6.8 6-11zM9 15a3 3 0 0 0 3 3",
 };
 
-type Sec = { k: string; nama: string; ket: string; href?: string; status: "aktif" | "uji" | "segera"; roles?: Session["role"][]; info?: Info; foto: string };
+type Sec = { k: string; nama: string; ket: string; href?: string; status: "aktif" | "uji" | "dev" | "belum"; roles?: Session["role"][]; info?: Info; foto: string };
 
 export default async function SectionPage() {
   const session = await requirePageRole(["leader", "manager", "admin", "ppic"]);
@@ -160,17 +160,18 @@ export default async function SectionPage() {
   const SEC: Sec[] = [
     { k: "ppic", nama: "PPIC", ket: "Input plan produksi semua section", href: "/ppic", status: "uji", info: ppic, foto: "/sec-ppic.webp" },
     press_
-      ? { k: "press", nama: "Press", ket: "Plan PPIC per MC, hasil harian, loss & PDCA", href: "/press", status: "uji", info: press, foto: "/sec-press.webp" }
-      : { k: "press", nama: "Press", ket: "Plan PPIC per MC, hasil harian, loss & PDCA", status: "segera", foto: "/sec-press.webp" },
-    { k: "molding", nama: "Molding", ket: "Plan per part, kapasitas CT × cavity", status: "segera", foto: "/sec-molding.webp" },
+      ? { k: "press", nama: "Press", ket: "Plan PPIC per MC, hasil harian, loss & PDCA", href: "/press", status: "dev", info: press, foto: "/sec-press.webp" }
+      : { k: "press", nama: "Press", ket: "Plan PPIC per MC, hasil harian, loss & PDCA", status: "dev", foto: "/sec-press.webp" },
+    { k: "molding", nama: "Molding", ket: "Plan per part, kapasitas CT × cavity", status: "dev", foto: "/sec-molding.webp" },
     { k: "qa", nama: "QA", ket: "Laporan operator, validasi, NG & produktivitas", href: qaHref, status: "aktif", roles: ["leader", "manager", "admin"], info: qa, foto: "/sec-qa.webp" },
     { k: "barel", nama: "Barrel", ket: "M/c harian Kakeishiki & Jiki, plan vs actual", href: "/barel", status: "uji", info: barel, foto: "/sec-barel.webp" },
-    { k: "washing", nama: "Washing", ket: "Kirim contoh laporannya, modul dibuatkan", status: "segera", foto: "/sec-washing.webp" },
+    { k: "washing", nama: "Washing", ket: "Kirim contoh laporannya, modul dibuatkan", status: "belum", foto: "/sec-washing.webp" },
   ];
   const STATUS = {
     aktif: { t: "Berjalan", c: "bg-emerald-500/90 text-white" },
     uji: { t: "Uji coba", c: "bg-amber-400/95 text-amber-950" },
-    segera: { t: "Segera", c: "bg-white/85 text-slate-600" },
+    dev: { t: "Pengembangan", c: "bg-sky-600/90 text-white" },
+    belum: { t: "Belum dimulai", c: "bg-white/85 text-slate-600" },
   };
   const TONE = { good: "text-emerald-700", warn: "text-amber-700", bad: "text-rose-700" };
 
@@ -251,7 +252,9 @@ export default async function SectionPage() {
                       ))}
                     </div>
                   ) : (
-                    <div className="mt-3 w-full rounded-lg bg-slate-50 py-2 text-[11px] leading-[2.1rem] text-slate-400">{s.status === "segera" ? "Belum tersedia" : "Belum ada data"}</div>
+                    <div className="mt-3 w-full rounded-lg bg-slate-50 py-2 text-[11px] leading-[2.1rem] text-slate-400">
+                      {s.status === "dev" ? "Sedang dikembangkan" : s.status === "belum" ? "Belum tersedia" : "Belum ada data"}
+                    </div>
                   )}
                   <div className="mt-auto w-full pt-3">
                     <span
@@ -261,8 +264,10 @@ export default async function SectionPage() {
                         <>
                           Masuk <span aria-hidden>›</span>
                         </>
-                      ) : s.status === "segera" ? (
-                        "Segera hadir"
+                      ) : s.status === "dev" ? (
+                        "Dalam pengembangan"
+                      ) : s.status === "belum" ? (
+                        "Belum dimulai"
                       ) : (
                         "Tidak ada akses"
                       )}
