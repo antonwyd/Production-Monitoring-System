@@ -4,6 +4,7 @@ import { formatDateId, nowJakarta } from "@/lib/dates";
 import {
   analisisMolding,
   nomorLap,
+  ringkasLoss,
   type LaporanMolding,
 } from "@/lib/molding/laporan";
 import { STATUS_PVA } from "@/lib/ppic/laporan";
@@ -400,38 +401,40 @@ export default function LaporanMesinView({
             </section>
 
             <section className="mt-6">
-              <H2>3. Loss / downtime</H2>
+              <H2>3. Loss / downtime per MC</H2>
               <Tabel
                 head={[
-                  "Tanggal",
                   "MC",
-                  "Type",
-                  "Kapasitas",
-                  "Result",
-                  "Kurang",
+                  "Hari loss",
                   "MC mati",
-                  "Penyebab",
+                  "Total kurang",
+                  "Penyebab terbanyak",
+                  "Belum diisi",
                 ]}
-                kanan={[3, 4, 5]}
+                kanan={[1, 2, 3, 5]}
                 kosong={!L.loss.length}
               >
-                {L.loss.map((l) => (
-                  <tr key={`${l.tanggal}${l.mc}`}>
-                    <Td>{formatDateId(l.tanggal)}</Td>
-                    <Td cls="font-semibold">{l.mc}</Td>
-                    <Td cls="font-mono">{l.type ?? "–"}</Td>
-                    <Td r>{n0(l.kap)}</Td>
-                    <Td r>{n0(l.actual)}</Td>
+                {ringkasLoss(L).map((g) => (
+                  <tr key={g.mc}>
+                    <Td cls="font-semibold">{g.mc}</Td>
+                    <Td r>{g.hari}</Td>
+                    <Td r>{g.mati || ""}</Td>
                     <Td r cls="font-semibold text-rose-700">
-                      {n0(l.kurang)}
+                      {n0(g.kurang)}
                     </Td>
-                    <Td>{l.mati ? "Ya" : ""}</Td>
-                    <Td cls={l.penyebab ? "" : "italic text-amber-700"}>
-                      {l.penyebab ?? "belum diisi"}
+                    <Td cls={g.penyebab ? "" : "italic text-amber-700"}>
+                      {g.penyebab ?? "belum diisi"}
+                    </Td>
+                    <Td r cls={g.belumDiisi ? "text-amber-700" : ""}>
+                      {g.belumDiisi || ""}
                     </Td>
                   </tr>
                 ))}
               </Tabel>
+              <p className="mt-1 text-xs text-slate-500">
+                Rincian loss per hari ada di Excel (sheet &quot;Loss &amp;
+                Downtime&quot;) dan CSV.
+              </p>
               {L.modul.ng ? (
                 <p className="mt-2 text-xs italic text-slate-500">
                   Quality: NG material Press s/d {formatDateId(L.sd)} ={" "}

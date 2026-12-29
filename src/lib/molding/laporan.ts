@@ -296,6 +296,61 @@ const pc = (v: number | null | undefined) =>
     : `${(v * 100).toLocaleString("id-ID", { maximumFractionDigits: 1 })}%`;
 
 /** Kalimat analisis langsung dari angka, tanpa menebak penyebab. */
+/** Ringkasan loss per MC (laporan): hari loss, MC mati, total kurang, penyebab
+ *  terbanyak. Rincian per hari tetap di L.loss (Excel sheet & CSV). */
+export function ringkasLoss(L: LaporanMolding) {
+  const m = new Map<
+    string,
+    {
+      mc: string;
+      hari: number;
+      mati: number;
+      kurang: number;
+      kosong: number;
+      sebab: Map<string, number>;
+      tgl: string[];
+    }
+  >();
+  for (const l of L.loss) {
+    const g = m.get(l.mc) ?? {
+      mc: l.mc,
+      hari: 0,
+      mati: 0,
+      kurang: 0,
+      kosong: 0,
+      sebab: new Map<string, number>(),
+      tgl: [] as string[],
+    };
+    g.hari++;
+    if (l.mati) g.mati++;
+    g.kurang += l.kurang;
+    g.tgl.push(l.tanggal);
+    if (l.penyebab) g.sebab.set(l.penyebab, (g.sebab.get(l.penyebab) ?? 0) + 1);
+    else g.kosong++;
+    m.set(l.mc, g);
+  }
+  return [...m.values()]
+    .map((g) => {
+      const top = [...g.sebab.entries()].sort((a, b) => b[1] - a[1]);
+      return {
+        mc: g.mc,
+        hari: g.hari,
+        mati: g.mati,
+        kurang: g.kurang,
+        belumDiisi: g.kosong,
+        penyebab: top.length
+          ? top
+              .slice(0, 2)
+              .map(([k, n]) => `${k} (${n}x)`)
+              .join("; ") + (top.length > 2 ? `; +${top.length - 2} lain` : "")
+          : null,
+        dari: g.tgl.sort()[0],
+        sampai: g.tgl[g.tgl.length - 1],
+      };
+    })
+    .sort((a, b) => b.kurang - a.kurang || a.mc.localeCompare(b.mc));
+}
+
 export function analisisMolding(L: LaporanMolding): string[] {
   const R = L.ringkas;
   const out: string[] = [];
@@ -605,6 +660,28 @@ export async function moldingXlsx(
     ]),
     [undefined, undefined, INT, INT, PCT, INT, INT],
     5,
+  );
+  tabel(
+    "Loss per MC",
+    "3. Loss / downtime per MC (ringkasan)",
+    [
+      "MC",
+      "Hari loss",
+      "MC mati (hari)",
+      "Total kurang",
+      "Penyebab terbanyak",
+      "Belum diisi",
+    ],
+    [8, 11, 14, 15, 50, 12],
+    ringkasLoss(L).map((g) => [
+      g.mc,
+      g.hari,
+      g.mati,
+      Math.round(g.kurang),
+      g.penyebab ?? "(belum diisi)",
+      g.belumDiisi,
+    ]),
+    [undefined, INT, INT, INT, undefined, INT],
   );
   tabel(
     "Loss & Downtime",
@@ -948,29 +1025,25 @@ export function moldingPdf(L: LaporanMolding, oleh: string): Buffer {
     [2, 3, 4, 5, 6],
     [4],
   );
-  judul("3. Loss / downtime");
+  judul("3. Loss / downtime per MC (rincian per hari di Excel)");
   tabel(
     [
-      "Tanggal",
       "MC",
-      "Type",
-      "Kapasitas",
-      "Result",
-      "Kurang",
+      "Hari loss",
       "MC mati",
-      "Penyebab",
+      "Total kurang",
+      "Penyebab terbanyak",
+      "Belum diisi",
     ],
-    L.loss.map((l) => [
-      formatDateId(l.tanggal),
-      l.mc,
-      l.type ?? "-",
-      rp(l.kap),
-      rp(l.actual),
-      rp(l.kurang),
-      l.mati ? "Ya" : "",
-      l.penyebab ?? "(belum diisi)",
+    ringkasLoss(L).map((g) => [
+      g.mc,
+      g.hari,
+      g.mati || "",
+      rp(g.kurang),
+      g.penyebab ?? "(belum diisi)",
+      g.belumDiisi || "",
     ]),
-    [3, 4, 5],
+    [1, 2, 3, 5],
   );
   judul("4. Analysis");
   doc

@@ -115,6 +115,12 @@ function ppicNav(role: Session["role"]): NavGroup[] {
           label: "Laporan Plan vs Actual",
           icon: "report",
         },
+        {
+          key: "ppic-routing",
+          href: "/ppic/routing",
+          label: "Routing per Part",
+          icon: "trend",
+        },
       ],
     },
   ];

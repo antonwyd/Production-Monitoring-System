@@ -1,10 +1,11 @@
 import { handle } from "@/lib/api";
 import { HttpError, requireApiRole } from "@/lib/auth";
 import { todayJakarta } from "@/lib/dates";
-import { dataInduk } from "@/lib/planIndukData";
+import { bacaInduk, dataInduk } from "@/lib/planIndukData";
 import { dataKapasitas } from "@/lib/kapasitasData";
 import { lihatMolding, lihatPress } from "@/lib/features";
 import { planVsActual } from "@/lib/ppic/aktual";
+import { routingCsv, routingDariInduk } from "@/lib/ppic/routing";
 import {
   laporanCsv,
   laporanPdf,
@@ -27,6 +28,7 @@ const FILES = [
   "laporan.xlsx",
   "laporan.pdf",
   "laporan.csv",
+  "routing.csv",
 ];
 
 /** GET /api/ppic/unduh/plan-induk.xlsx|.pdf?bulan=YYYY-MM, /api/ppic/unduh/kapasitas.xlsx|.pdf */
@@ -47,6 +49,16 @@ export async function GET(
     const bq = new URL(req.url).searchParams.get("bulan");
     const bulanQ =
       bq && /^\d{4}-\d{2}$/.test(bq) ? bq : todayJakarta().slice(0, 7);
+    if (file === "routing.csv")
+      return new Response(
+        routingCsv(bulanQ, routingDariInduk(await bacaInduk(bulanQ))),
+        {
+          headers: {
+            "Content-Type": "text/csv; charset=utf-8",
+            "Content-Disposition": `attachment; filename="Routing_Plan_Induk_${bulanQ}.csv"`,
+          },
+        },
+      );
     if (file.startsWith("laporan")) {
       const { rows } = await planVsActual(bulanQ);
       const vis = rows.filter(
