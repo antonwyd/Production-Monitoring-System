@@ -11,6 +11,11 @@ export const FEATURES = {
   forecast: false,
   /** Perencanaan > Rencana Hari Ini (/perencanaan): alokasi orang & mesin pagi hari. Disembunyikan 23 Nov 2026 (belum dipakai). */
   planning: false,
+  /** Modul Press (beranda, /press, Plan Press di PPIC). Rilis 29 Des 2026 khusus Barrel untuk trial; Press masih uji, hanya admin. */
+  press: false,
 };
+
+/** Modul Press terlihat? Saat belum dirilis hanya admin (untuk uji). */
+export const lihatPress = (role: string) => FEATURES.press || role === "admin";
 
 export const REPORT_HOME = FEATURES.planActual ? "/production-report" : "/production-report/rekap";

@@ -8,6 +8,7 @@ import { supaReady } from "@/lib/db/supa";
 import { dataPlan as planPress } from "@/lib/press/data";
 import { dataPlan as planBarel } from "@/lib/barel/data";
 import { bolehEditPlan } from "@/lib/ppic";
+import { lihatPress } from "@/lib/features";
 
 export const metadata = { title: "PPIC: Ringkasan Plan" };
 export const dynamic = "force-dynamic";
@@ -66,10 +67,9 @@ export default async function PpicPage({ searchParams }: { searchParams: Promise
   const bulan = q && /^\d{4}-\d{2}$/.test(q) ? q : todayJakarta().slice(0, 7);
   const depan = geserBulan(bulan, 1);
   const ready = supaReady();
-  const [press, barel, pressDepan, barelDepan] = ready
-    ? await Promise.all([kartuPress(bulan), kartuBarel(bulan), kartuPress(depan), kartuBarel(depan)])
-    : [null, null, null, null];
-  const kartu: Kartu[] = [press, barel].filter((x): x is Kartu => !!x).concat([SEGERA("qa", "QA"), SEGERA("molding", "Molding"), SEGERA("washing", "Washing")]);
+  const adaPress = lihatPress(session.role);
+  const [press, barel, pressDepan, barelDepan] = ready ? await Promise.all([adaPress ? kartuPress(bulan) : null, kartuBarel(bulan), adaPress ? kartuPress(depan) : null, kartuBarel(depan)]) : [null, null, null, null];
+  const kartu: Kartu[] = [press, barel].filter((x): x is Kartu => !!x).concat([...(adaPress ? [] : [SEGERA("press", "Press")]), SEGERA("qa", "QA"), SEGERA("molding", "Molding"), SEGERA("washing", "Washing")]);
   const aktif = [press, barel].filter((x): x is Kartu => !!x);
   const siap = aktif.filter((x) => x.status === "ok").length;
   const belumDepan = [pressDepan, barelDepan].filter((x): x is Kartu => !!x && x.status === "belum");
@@ -78,8 +78,13 @@ export default async function PpicPage({ searchParams }: { searchParams: Promise
   return (
     <AppShell session={session} active="ppic">
       <div className="w-full px-4 pb-6 pt-6 lg:px-6">
-        <PpicHeader actions={<Stepper label={namaBulan(bulan)} prev={`/ppic?bulan=${geserBulan(bulan, -1)}`} next={`/ppic?bulan=${depan}`} />} active="ringkasan" bulan={bulan} title="Ringkasan Plan" sub="Semua plan produksi diinput di sini oleh PPIC. Section produksi melihat plan yang sama di modulnya masing-masing.">
-        </PpicHeader>
+        <PpicHeader
+          actions={<Stepper label={namaBulan(bulan)} prev={`/ppic?bulan=${geserBulan(bulan, -1)}`} next={`/ppic?bulan=${depan}`} />}
+          active="ringkasan"
+          bulan={bulan}
+          title="Ringkasan Plan"
+          sub="Semua plan produksi diinput di sini oleh PPIC. Section produksi melihat plan yang sama di modulnya masing-masing."
+        ></PpicHeader>
 
         {!ready ? (
           <div className="card p-6">Database produksi belum disambungkan.</div>
@@ -124,12 +129,7 @@ export default async function PpicPage({ searchParams }: { searchParams: Promise
 }
 
 function KartuPlan({ c, canEdit }: { c: Kartu; canEdit: boolean }) {
-  const chip =
-    c.status === "ok"
-      ? "bg-emerald-50 text-emerald-700 ring-emerald-200"
-      : c.status === "belum"
-        ? "bg-rose-50 text-rose-700 ring-rose-200"
-        : "bg-slate-100 text-slate-500 ring-slate-200";
+  const chip = c.status === "ok" ? "bg-emerald-50 text-emerald-700 ring-emerald-200" : c.status === "belum" ? "bg-rose-50 text-rose-700 ring-rose-200" : "bg-slate-100 text-slate-500 ring-slate-200";
   const label = c.status === "ok" ? "Plan siap" : c.status === "belum" ? "Belum ada plan" : "Segera";
   return (
     <section className={`card lift anim-in flex flex-col p-5 ${c.status === "segera" ? "opacity-70" : ""}`}>
@@ -159,7 +159,10 @@ function KartuPlan({ c, canEdit }: { c: Kartu; canEdit: boolean }) {
       {c.catatan && <p className="mt-3 text-sm text-slate-500">{c.catatan}</p>}
       <div className="mt-auto pt-4">
         {c.href ? (
-          <Link href={c.href} className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-semibold transition ${c.status === "belum" && canEdit ? "bg-brand-600 text-white hover:bg-brand-700" : "bg-slate-100 text-slate-700 hover:bg-slate-200"}`}>
+          <Link
+            href={c.href}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-semibold transition ${c.status === "belum" && canEdit ? "bg-brand-600 text-white hover:bg-brand-700" : "bg-slate-100 text-slate-700 hover:bg-slate-200"}`}
+          >
             {canEdit ? (c.status === "belum" ? "Input plan" : "Buka / ubah plan") : "Lihat plan"} →
           </Link>
         ) : (

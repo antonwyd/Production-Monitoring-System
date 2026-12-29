@@ -2,7 +2,7 @@ import { fontModul } from "@/app/fonts";
 import { redirect } from "next/navigation";
 import HomeTopBar from "@/components/HomeTopBar";
 import { QA_HOME_BY_ROLE, requirePageRole, type Session } from "@/lib/auth";
-import { REPORT_HOME } from "@/lib/features";
+import { lihatPress, REPORT_HOME } from "@/lib/features";
 import { supaReady } from "@/lib/db/supa";
 import { dashboard as barelDashboard } from "@/lib/barel/data";
 import { masalahHari, tidakStatus } from "@/lib/barel/logic";
@@ -39,9 +39,7 @@ async function infoBarel(sd: string): Promise<Info> {
   const plan = d.lines.kakei.r.execSd + d.lines.jiki.r.execSd;
   if (!plan) return null;
   const hm = new Map(d.harian.map((h) => [`${h.tanggal}|${h.line}`, h]));
-  const st = (["kakei", "jiki"] as const).flatMap((L) =>
-    d.lines[L].hari.filter((h) => h.status === "tidak").map((h) => tidakStatus(hm.get(`${h.tanggal}|${L}`), masalahHari(h.tanggal, L, d.masalah))),
-  );
+  const st = (["kakei", "jiki"] as const).flatMap((L) => d.lines[L].hari.filter((h) => h.status === "tidak").map((h) => tidakStatus(hm.get(`${h.tanggal}|${L}`), masalahHari(h.tanggal, L, d.masalah))));
   const pdca = st.filter((x) => x === "belum").length;
   const sebab = st.filter((x) => x === "sebab").length;
   const open = d.masalah.filter((m) => m.status === "open").length;
@@ -51,13 +49,22 @@ async function infoBarel(sd: string): Promise<Info> {
   if (sebab) alerts.push({ tone: "warn", sec: "Barrel", text: `${sebab} hari tidak target, sebab belum diisi`, href: "/barel" });
   if (pdca) alerts.push({ tone: "bad", sec: "Barrel", text: `${pdca} hari ada masalah, PDCA belum dibuat`, href: "/barel/pdca" });
   if (open) alerts.push({ tone: "warn", sec: "Barrel", text: `${open} PDCA masih Open`, href: "/barel/pdca" });
-  return { stats: [{ label: "Achv bulan ini", value: pct(act / plan), tone: achTone(act / plan) }, { label: "Actual", value: `${nShort(act)} pcs` }], alerts };
+  return {
+    stats: [
+      { label: "Achv bulan ini", value: pct(act / plan), tone: achTone(act / plan) },
+      { label: "Actual", value: `${nShort(act)} pcs` },
+    ],
+    alerts,
+  };
 }
 
 async function infoPress(sd: string): Promise<Info> {
   let d = await pressDashboard(sd.slice(0, 7), sd);
   // Sama seperti dashboard Press: s/d tanggal input terakhir.
-  const terakhir = d.rows.flatMap((r) => r.hari.filter((h) => h.actual != null && h.tanggal <= sd).map((h) => h.tanggal)).sort().at(-1);
+  const terakhir = d.rows
+    .flatMap((r) => r.hari.filter((h) => h.actual != null && h.tanggal <= sd).map((h) => h.tanggal))
+    .sort()
+    .at(-1);
   if (terakhir && terakhir < sd) d = await pressDashboard(sd.slice(0, 7), terakhir);
   const plan = d.rows.reduce((s, r) => s + r.planSd, 0);
   const act = d.rows.reduce((s, r) => s + r.actualSd, 0);
@@ -66,7 +73,13 @@ async function infoPress(sd: string): Promise<Info> {
   const loss = d.rows.filter((r) => r.status === "loss").length;
   const alerts: Alert[] = [];
   if (tanpa) alerts.push({ tone: "warn", sec: "Press", text: `${tanpa} hari loss belum ada penyebab`, href: "/press" });
-  return { stats: [{ label: "Achv bulan ini", value: pct(act / plan), tone: achTone(act / plan) }, { label: "MC loss", value: `${loss} MC`, tone: loss ? "warn" : undefined }], alerts };
+  return {
+    stats: [
+      { label: "Achv bulan ini", value: pct(act / plan), tone: achTone(act / plan) },
+      { label: "MC loss", value: `${loss} MC`, tone: loss ? "warn" : undefined },
+    ],
+    alerts,
+  };
 }
 
 async function infoQa(sd: string): Promise<Info> {
@@ -99,22 +112,23 @@ const geser = (b: string, n: number) => {
 };
 
 /** PPIC: berapa section yang plannya sudah ada untuk bulan ini dan bulan depan. */
-async function infoPpic(today: string): Promise<Info> {
+async function infoPpic(today: string, press = true): Promise<Info> {
   const ini = today.slice(0, 7);
   const depan = geser(ini, 1);
   const cek = async (b: string) => {
     const [p, s] = await Promise.all([daftarUpload(b), settingBulan(b)]);
-    return [p.length ? null : "Press", s.length ? null : "Barrel"].filter((x): x is string => !!x);
+    return [p.length || !press ? null : "Press", s.length ? null : "Barrel"].filter((x): x is string => !!x);
   };
   const [kIni, kDepan] = await Promise.all([cek(ini), cek(depan)]);
   const alerts: Alert[] = [];
   const h = "/ppic";
   if (kIni.length) alerts.push({ tone: "bad", sec: "PPIC", text: `Plan ${bln(ini)} belum ada: ${kIni.join(", ")}`, href: h });
   if (kDepan.length && Number(today.slice(8)) >= 20) alerts.push({ tone: "warn", sec: "PPIC", text: `Plan ${bln(depan)} belum ada: ${kDepan.join(", ")}`, href: h });
+  const n = press ? 2 : 1;
   return {
     stats: [
-      { label: `Plan ${bln(ini)}`, value: `${2 - kIni.length}/2`, tone: kIni.length ? "bad" : "good" },
-      { label: `Plan ${bln(depan)}`, value: `${2 - kDepan.length}/2`, tone: kDepan.length ? "warn" : "good" },
+      { label: `Plan ${bln(ini)}`, value: `${n - kIni.length}/${n}`, tone: kIni.length ? "bad" : "good" },
+      { label: `Plan ${bln(depan)}`, value: `${n - kDepan.length}/${n}`, tone: kDepan.length ? "warn" : "good" },
     ],
     alerts,
   };
@@ -139,17 +153,15 @@ export default async function SectionPage() {
   const sd = addDays(today, -1);
   const qaHref = QA_HOME_BY_ROLE[r] === "/ppic" ? "/hari-ini" : QA_HOME_BY_ROLE[r];
   const lead = r === "leader" || r === "admin";
+  const press_ = lihatPress(r);
 
-  const [barel, press, qa, ppic] = await Promise.all([
-    safe(() => infoBarel(sd)),
-    safe(() => infoPress(sd)),
-    r === "ppic" ? null : safe(() => infoQa(sd), 9000),
-    safe(() => infoPpic(today)),
-  ]);
+  const [barel, press, qa, ppic] = await Promise.all([safe(() => infoBarel(sd)), press_ ? safe(() => infoPress(sd)) : null, r === "ppic" ? null : safe(() => infoQa(sd), 9000), safe(() => infoPpic(today, press_))]);
 
   const SEC: Sec[] = [
     { k: "ppic", nama: "PPIC", ket: "Input plan produksi semua section", href: "/ppic", status: "uji", info: ppic, foto: "/sec-ppic.webp" },
-    { k: "press", nama: "Press", ket: "Plan PPIC per MC, hasil harian, loss & PDCA", href: "/press", status: "uji", info: press, foto: "/sec-press.webp" },
+    press_
+      ? { k: "press", nama: "Press", ket: "Plan PPIC per MC, hasil harian, loss & PDCA", href: "/press", status: "uji", info: press, foto: "/sec-press.webp" }
+      : { k: "press", nama: "Press", ket: "Plan PPIC per MC, hasil harian, loss & PDCA", status: "segera", foto: "/sec-press.webp" },
     { k: "molding", nama: "Molding", ket: "Plan per part, kapasitas CT × cavity", status: "segera", foto: "/sec-molding.webp" },
     { k: "qa", nama: "QA", ket: "Laporan operator, validasi, NG & produktivitas", href: qaHref, status: "aktif", roles: ["leader", "manager", "admin"], info: qa, foto: "/sec-qa.webp" },
     { k: "barel", nama: "Barrel", ket: "M/c harian Kakeishiki & Jiki, plan vs actual", href: "/barel", status: "uji", info: barel, foto: "/sec-barel.webp" },
@@ -171,7 +183,7 @@ export default async function SectionPage() {
 
   const quick = [
     ...(lead ? [{ t: "Input Barrel", h: "/barel/input", d: "M12 5v14M5 12h14" }] : []),
-    ...(lead ? [{ t: "Input Press", h: "/press/input", d: "M12 5v14M5 12h14" }] : []),
+    ...(lead && press_ ? [{ t: "Input Press", h: "/press/input", d: "M12 5v14M5 12h14" }] : []),
     ...(lead ? [{ t: "Validasi QA", h: "/?page=leader", d: "M5 12l4 4 10-10" }] : []),
     ...(r !== "ppic" ? [{ t: "Production Report", h: REPORT_HOME, d: "M4 20V10M10 20V4M16 20v-7M22 20H2" }] : []),
     ...(bolehEditPlan(r) ? [{ t: "Input Plan (PPIC)", h: "/ppic", d: "M4 5h16v15H4zM4 9h16M9 3v4M15 3v4" }] : []),
@@ -191,7 +203,9 @@ export default async function SectionPage() {
           <div className="pointer-events-none absolute inset-y-0 right-0 hidden w-[55%] bg-gradient-to-r from-white via-white/70 to-transparent md:block" />
           <div className="relative px-6 py-7 sm:px-8 sm:py-9 md:max-w-[62%]">
             <div className="flex items-center gap-2 text-xs font-medium text-slate-500">
-              <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={1.8}><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4" /></svg>
+              <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={1.8}>
+                <path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4" />
+              </svg>
               <span className="capitalize">{tgl}</span>
             </div>
             <h1 className="mt-3 text-3xl font-extrabold tracking-tight text-brand-600 sm:text-4xl">Selamat datang, {session.name.split(" ")[0]}</h1>
@@ -221,7 +235,9 @@ export default async function SectionPage() {
                 </div>
                 <div className="relative flex flex-1 flex-col items-center px-3 pb-4 pt-9 text-center">
                   <div className={`absolute -top-7 grid h-14 w-14 place-items-center rounded-full border-4 border-white shadow-md ${boleh ? "bg-brand-600" : "bg-slate-400"}`}>
-                    <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="white" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round"><path d={ICON[s.k]} /></svg>
+                    <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="white" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round">
+                      <path d={ICON[s.k]} />
+                    </svg>
                   </div>
                   <div className="text-lg font-bold text-slate-900">{s.nama}</div>
                   <p className="mt-0.5 line-clamp-2 min-h-[2.5rem] text-xs leading-snug text-slate-500">{s.ket}</p>
@@ -238,8 +254,18 @@ export default async function SectionPage() {
                     <div className="mt-3 w-full rounded-lg bg-slate-50 py-2 text-[11px] leading-[2.1rem] text-slate-400">{s.status === "segera" ? "Belum tersedia" : "Belum ada data"}</div>
                   )}
                   <div className="mt-auto w-full pt-3">
-                    <span className={`flex w-full items-center justify-center gap-1 rounded-lg py-2 text-sm font-semibold ${boleh ? "bg-brand-600 text-white shadow-sm transition group-hover:bg-brand-700" : "bg-slate-100 text-slate-400"}`}>
-                      {boleh ? <>Masuk <span aria-hidden>›</span></> : s.status === "segera" ? "Segera hadir" : "Tidak ada akses"}
+                    <span
+                      className={`flex w-full items-center justify-center gap-1 rounded-lg py-2 text-sm font-semibold ${boleh ? "bg-brand-600 text-white shadow-sm transition group-hover:bg-brand-700" : "bg-slate-100 text-slate-400"}`}
+                    >
+                      {boleh ? (
+                        <>
+                          Masuk <span aria-hidden>›</span>
+                        </>
+                      ) : s.status === "segera" ? (
+                        "Segera hadir"
+                      ) : (
+                        "Tidak ada akses"
+                      )}
                     </span>
                   </div>
                 </div>
@@ -259,11 +285,12 @@ export default async function SectionPage() {
 
         {/* Bawah: perlu perhatian, menu cepat (angka ringkasan sudah ada di kartu modul) */}
         <div className="mt-6 grid gap-4 lg:grid-cols-[1.6fr_1fr]">
-
           <section className="card p-5">
             <h3 className="flex items-center justify-between gap-2 font-bold text-slate-900">
               <span className="flex items-center gap-2">
-                <svg viewBox="0 0 24 24" className="h-5 w-5 text-brand-600" fill="none" stroke="currentColor" strokeWidth={2}><path d="M12 4l9 16H3zM12 10v4M12 17h.01" /></svg>
+                <svg viewBox="0 0 24 24" className="h-5 w-5 text-brand-600" fill="none" stroke="currentColor" strokeWidth={2}>
+                  <path d="M12 4l9 16H3zM12 10v4M12 17h.01" />
+                </svg>
                 Perlu Perhatian
               </span>
               {alerts.length > 0 && <span className="rounded-full bg-rose-50 px-2 py-0.5 text-xs font-bold text-rose-700">{alerts.length}</span>}
@@ -276,14 +303,18 @@ export default async function SectionPage() {
                       <span className={`h-2 w-2 shrink-0 rounded-full ${a.tone === "bad" ? "bg-rose-500" : "bg-amber-400"}`} />
                       <span className="w-12 shrink-0 text-xs font-semibold text-slate-500">{a.sec}</span>
                       <span className="flex-1 text-slate-700">{a.text}</span>
-                      <span className="text-slate-300" aria-hidden>›</span>
+                      <span className="text-slate-300" aria-hidden>
+                        ›
+                      </span>
                     </a>
                   </li>
                 ))}
               </ul>
             ) : (
               <div className="mt-3 flex items-center gap-2 rounded-lg bg-emerald-50 px-3 py-3 text-sm text-emerald-800">
-                <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2}><path d="M5 12l4 4 10-10" /></svg>
+                <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2}>
+                  <path d="M5 12l4 4 10-10" />
+                </svg>
                 Semua aman, tidak ada yang perlu ditindaklanjuti.
               </div>
             )}
@@ -291,13 +322,17 @@ export default async function SectionPage() {
 
           <section className="card p-5">
             <h3 className="flex items-center gap-2 font-bold text-slate-900">
-              <svg viewBox="0 0 24 24" className="h-5 w-5 text-brand-600" fill="none" stroke="currentColor" strokeWidth={2}><path d="M13 3L4 14h7l-1 7 9-11h-7z" /></svg>
+              <svg viewBox="0 0 24 24" className="h-5 w-5 text-brand-600" fill="none" stroke="currentColor" strokeWidth={2}>
+                <path d="M13 3L4 14h7l-1 7 9-11h-7z" />
+              </svg>
               Menu Cepat
             </h3>
             <div className="mt-3 grid grid-cols-3 gap-2">
               {quick.map((q) => (
                 <a key={q.h} href={q.h} className="flex flex-col items-center gap-1.5 rounded-xl bg-slate-50 px-1 py-3 text-center ring-1 ring-slate-200/70 transition hover:bg-brand-50 hover:ring-brand-100">
-                  <svg viewBox="0 0 24 24" className="h-5 w-5 text-brand-600" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d={q.d} /></svg>
+                  <svg viewBox="0 0 24 24" className="h-5 w-5 text-brand-600" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+                    <path d={q.d} />
+                  </svg>
                   <span className="text-[11px] font-semibold leading-tight text-slate-700">{q.t}</span>
                 </a>
               ))}

@@ -48,7 +48,9 @@ const BOTTOM: Record<string, { items: Bottom[]; plus: string }> = {
 
 export default function Sidebar({ groups, active, user, section = "qa", sectionLabel = "QA" }: { groups: NavGroup[]; active: string; user: { name: string; role: string }; section?: string; sectionLabel?: string }) {
   const hasModul = groups.some((g) => g.items.some((it) => it.key === "section"));
-  const base = BOTTOM[section] ?? BOTTOM.qa;
+  const base0 = BOTTOM[section] ?? BOTTOM.qa;
+  // Menu bawah PPIC hanya menampilkan plan section yang ada di menu samping (mis. Press belum dirilis).
+  const base = section === "ppic" ? { ...base0, items: base0.items.filter((it) => !it || !it.key.startsWith("ppic-") || groups.some((g) => g.items.some((x) => x.key === it.key))) } : base0;
   const bolehInput = section === "qa" || groups.some((g) => g.items.some((it) => it.key === `${section}-input`));
   const bottom = bolehInput ? base : { ...base, items: base.items.map((it) => it ?? { key: `${section}-plan`, href: `/${section}/plan`, label: "Plan", icon: "today" }) };
   /** Modul produksi (bukan QA) memakai sidebar versi baru; QA tetap seperti semula. */

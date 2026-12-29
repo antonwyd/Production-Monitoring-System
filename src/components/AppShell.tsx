@@ -1,6 +1,6 @@
 import type { Session } from "@/lib/auth";
 import Sidebar, { type NavGroup } from "./Sidebar";
-import { FEATURES, REPORT_HOME } from "@/lib/features";
+import { FEATURES, lihatPress, REPORT_HOME } from "@/lib/features";
 import { supaReady } from "@/lib/db/supa";
 import { fontModul } from "@/app/fonts";
 
@@ -54,7 +54,7 @@ function ppicNav(role: Session["role"]): NavGroup[] {
       title: "PPIC · Plan",
       items: [
         { key: "ppic", href: "/ppic", label: "Ringkasan Plan", icon: "dash" },
-        { key: "ppic-press", href: "/ppic/press", label: "Plan Press", icon: "today" },
+        ...(lihatPress(role) ? [{ key: "ppic-press", href: "/ppic/press", label: "Plan Press", icon: "today" }] : []),
         { key: "ppic-barel", href: "/ppic/barel", label: "Plan Barrel", icon: "today" },
       ],
     },
@@ -85,9 +85,7 @@ function navFor(role: Session["role"]): NavGroup[] {
   const canValidate = role === "leader" || role === "admin";
   const groups: NavGroup[] = [
     ...backGroup(role),
-    ...(FEATURES.planning && role !== "operator"
-      ? [{ title: "Perencanaan", items: [{ key: "perencanaan", href: "/perencanaan", label: "Rencana Hari Ini", icon: "clock" }] }]
-      : []),
+    ...(FEATURES.planning && role !== "operator" ? [{ title: "Perencanaan", items: [{ key: "perencanaan", href: "/perencanaan", label: "Rencana Hari Ini", icon: "clock" }] }] : []),
     {
       title: "QA",
       items: [
@@ -105,7 +103,8 @@ function navFor(role: Session["role"]): NavGroup[] {
         { key: "report:ng-type", href: "/reports/ng-type", label: "Kualitas (NG)", icon: "quality" },
         { key: "report:member", href: "/reports/member", label: "Produktivitas", icon: "user" },
         { key: "report:waktu", href: "/reports/waktu", label: "Waktu & Lost Time", icon: "clock" },
-        { key: "report:machine", href: "/reports/machine", label: "Mesin", icon: "machine" },      ],
+        { key: "report:machine", href: "/reports/machine", label: "Mesin", icon: "machine" },
+      ],
     },
   ];
   if (role === "admin") {
@@ -116,8 +115,7 @@ function navFor(role: Session["role"]): NavGroup[] {
         { key: "akses", href: "/master?t=users", label: "Akun & Hak Akses", icon: "lock" },
       ],
     });
-    if (process.env.SHEET_URL)
-      groups.push({ title: "Tools", items: [{ key: "sheet", href: process.env.SHEET_URL, label: "Google Sheet", icon: "sheet", external: true }] });
+    if (process.env.SHEET_URL) groups.push({ title: "Tools", items: [{ key: "sheet", href: process.env.SHEET_URL, label: "Google Sheet", icon: "sheet", external: true }] });
   }
   return groups;
 }
