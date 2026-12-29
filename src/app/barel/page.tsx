@@ -377,6 +377,11 @@ export default async function BarelPage({ searchParams }: { searchParams: Promis
                     hint: "Untuk rapat atau dikirim ke WhatsApp",
                     href: `/api/barel/laporan.pdf?bulan=${bulan}&sd=${sd}`,
                   },
+                  {
+                    label: "Data harian (CSV)",
+                    hint: "Per line per hari: plan, eksekusi, M/c, pcs, ach, status",
+                    href: `/api/barel/laporan.csv?bulan=${bulan}&sd=${sd}`,
+                  },
                 ]}
               />
               {canInput && (
