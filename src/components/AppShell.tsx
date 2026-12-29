@@ -1,6 +1,11 @@
 import type { Session } from "@/lib/auth";
 import Sidebar, { type NavGroup } from "./Sidebar";
-import { FEATURES, lihatMolding, lihatPress, REPORT_HOME } from "@/lib/features";
+import {
+  FEATURES,
+  lihatMolding,
+  lihatPress,
+  REPORT_HOME,
+} from "@/lib/features";
 import { supaReady } from "@/lib/db/supa";
 import { fontModul } from "@/app/fonts";
 
@@ -22,12 +27,30 @@ export function sectionOf(active: string): SectionKey {
   return "qa";
 }
 
-const SECTION_LABEL: Record<SectionKey, string> = { qa: "QA", barel: "Barrel", press: "Press", ppic: "PPIC", molding: "Molding" };
+const SECTION_LABEL: Record<SectionKey, string> = {
+  qa: "QA",
+  barel: "Barrel",
+  press: "Press",
+  ppic: "PPIC",
+  molding: "Molding",
+};
 
 /** Tombol kembali ke beranda Pilih Modul (hanya kalau modul section aktif). */
 function backGroup(role: Session["role"]): NavGroup[] {
   if (!supaReady() || role === "operator") return [];
-  return [{ title: "", items: [{ key: "section", href: "/section", label: "Semua Modul", icon: "grid" }] }];
+  return [
+    {
+      title: "",
+      items: [
+        {
+          key: "section",
+          href: "/section",
+          label: "Semua Modul",
+          icon: "grid",
+        },
+      ],
+    },
+  ];
 }
 
 /** Menu Barrel: hanya isi section Barrel. */
@@ -39,9 +62,28 @@ function barelNav(role: Session["role"]): NavGroup[] {
       title: "Barrel",
       items: [
         { key: "barel", href: "/barel", label: "Dashboard", icon: "dash" },
-        ...(lead ? [{ key: "barel-input", href: "/barel/input", label: "Input Harian", icon: "form" }] : []),
-        { key: "barel-pdca", href: "/barel/pdca", label: "PDCA", icon: "check" },
-        { key: "barel-plan", href: "/barel/plan", label: "Plan", icon: "today" },
+        ...(lead
+          ? [
+              {
+                key: "barel-input",
+                href: "/barel/input",
+                label: "Input Harian",
+                icon: "form",
+              },
+            ]
+          : []),
+        {
+          key: "barel-pdca",
+          href: "/barel/pdca",
+          label: "PDCA",
+          icon: "check",
+        },
+        {
+          key: "barel-plan",
+          href: "/barel/plan",
+          label: "Plan",
+          icon: "today",
+        },
       ],
     },
   ];
@@ -55,8 +97,24 @@ function ppicNav(role: Session["role"]): NavGroup[] {
       title: "PPIC · Plan",
       items: [
         { key: "ppic", href: "/ppic", label: "Ringkasan Plan", icon: "dash" },
-        { key: "ppic-induk", href: "/ppic/induk", label: "Plan Induk", icon: "data" },
-        { key: "ppic-kapasitas", href: "/ppic/kapasitas", label: "Kapasitas Harian", icon: "today" },
+        {
+          key: "ppic-induk",
+          href: "/ppic/induk",
+          label: "Plan Induk",
+          icon: "data",
+        },
+        {
+          key: "ppic-kapasitas",
+          href: "/ppic/kapasitas",
+          label: "Kapasitas Harian",
+          icon: "today",
+        },
+        {
+          key: "ppic-laporan",
+          href: "/ppic/laporan",
+          label: "Laporan Plan vs Actual",
+          icon: "report",
+        },
       ],
     },
   ];
@@ -71,12 +129,54 @@ function pressNav(role: Session["role"]): NavGroup[] {
       title: "Press",
       items: [
         { key: "press", href: "/press", label: "Dashboard", icon: "dash" },
-        ...(lead ? [{ key: "press-input", href: "/press/input", label: "Input Hasil", icon: "form" }] : []),
-        ...(lead ? [{ key: "press-kirim", href: "/press/kirim", label: "Kirim ke Barrel", icon: "box" }] : []),
-        { key: "press-stok", href: "/press/stok", label: "Stok Press", icon: "data" },
-        { key: "press-plan", href: "/press/plan", label: "Plan", icon: "today" },
-        { key: "press-pdca", href: "/press/pdca", label: "Masalah & PDCA", icon: "check" },
-        ...(lead ? [{ key: "press-master", href: "/press/master", label: "Master Mesin", icon: "data" }] : []),
+        ...(lead
+          ? [
+              {
+                key: "press-input",
+                href: "/press/input",
+                label: "Input Hasil",
+                icon: "form",
+              },
+            ]
+          : []),
+        ...(lead
+          ? [
+              {
+                key: "press-kirim",
+                href: "/press/kirim",
+                label: "Kirim ke Barrel",
+                icon: "box",
+              },
+            ]
+          : []),
+        {
+          key: "press-stok",
+          href: "/press/stok",
+          label: "Stok Press",
+          icon: "data",
+        },
+        {
+          key: "press-plan",
+          href: "/press/plan",
+          label: "Plan",
+          icon: "today",
+        },
+        {
+          key: "press-pdca",
+          href: "/press/pdca",
+          label: "Masalah & PDCA",
+          icon: "check",
+        },
+        ...(lead
+          ? [
+              {
+                key: "press-master",
+                href: "/press/master",
+                label: "Master Mesin",
+                icon: "data",
+              },
+            ]
+          : []),
       ],
     },
   ];
@@ -91,11 +191,44 @@ function moldingNav(role: Session["role"]): NavGroup[] {
       title: "Molding",
       items: [
         { key: "molding", href: "/molding", label: "Dashboard", icon: "dash" },
-        ...(lead ? [{ key: "molding-input", href: "/molding/input", label: "Input Hasil", icon: "form" }] : []),
-        { key: "molding-stok", href: "/molding/stok", label: "Stok & Kirim QA", icon: "box" },
-        { key: "molding-plan", href: "/molding/plan", label: "Plan", icon: "today" },
-        { key: "molding-pdca", href: "/molding/pdca", label: "Masalah & PDCA", icon: "check" },
-        ...(lead ? [{ key: "molding-master", href: "/molding/master", label: "Type per MC", icon: "data" }] : []),
+        ...(lead
+          ? [
+              {
+                key: "molding-input",
+                href: "/molding/input",
+                label: "Input Hasil",
+                icon: "form",
+              },
+            ]
+          : []),
+        {
+          key: "molding-stok",
+          href: "/molding/stok",
+          label: "Stok & Kirim QA",
+          icon: "box",
+        },
+        {
+          key: "molding-plan",
+          href: "/molding/plan",
+          label: "Plan",
+          icon: "today",
+        },
+        {
+          key: "molding-pdca",
+          href: "/molding/pdca",
+          label: "Masalah & PDCA",
+          icon: "check",
+        },
+        ...(lead
+          ? [
+              {
+                key: "molding-master",
+                href: "/molding/master",
+                label: "Type per MC",
+                icon: "data",
+              },
+            ]
+          : []),
       ],
     },
   ];
@@ -105,26 +238,106 @@ function navFor(role: Session["role"]): NavGroup[] {
   const canValidate = role === "leader" || role === "admin";
   const groups: NavGroup[] = [
     ...backGroup(role),
-    ...(FEATURES.planning && role !== "operator" ? [{ title: "Perencanaan", items: [{ key: "perencanaan", href: "/perencanaan", label: "Rencana Hari Ini", icon: "clock" }] }] : []),
+    ...(FEATURES.planning && role !== "operator"
+      ? [
+          {
+            title: "Perencanaan",
+            items: [
+              {
+                key: "perencanaan",
+                href: "/perencanaan",
+                label: "Rencana Hari Ini",
+                icon: "clock",
+              },
+            ],
+          },
+        ]
+      : []),
     {
       title: "QA",
       items: [
-        { key: "hari-ini", href: "/hari-ini", label: "Dashboard", icon: "dash" },
-        { key: "form", href: "/", label: "Input Produksi", icon: "form", external: true },
-        ...(canValidate ? [{ key: "validasi", href: "/?page=leader", label: "Validasi Leader", icon: "check", external: true }] : []),
-        { key: "production-report", href: REPORT_HOME, label: "Production Report", icon: "today" },
-        ...(supaReady() && role !== "operator" ? [{ key: "qa-plan", href: "/qa/plan", label: "Plan", icon: "today" }] : []),
-        ...(FEATURES.forecast ? [{ key: "forecast", href: "/forecast", label: "Forecast vs PO", icon: "trend" }] : []),
-        ...(FEATURES.overtime ? [{ key: "overtime", href: "/overtime", label: "Rencana Lembur", icon: "clock" }] : []),
+        {
+          key: "hari-ini",
+          href: "/hari-ini",
+          label: "Dashboard",
+          icon: "dash",
+        },
+        {
+          key: "form",
+          href: "/",
+          label: "Input Produksi",
+          icon: "form",
+          external: true,
+        },
+        ...(canValidate
+          ? [
+              {
+                key: "validasi",
+                href: "/?page=leader",
+                label: "Validasi Leader",
+                icon: "check",
+                external: true,
+              },
+            ]
+          : []),
+        {
+          key: "production-report",
+          href: REPORT_HOME,
+          label: "Production Report",
+          icon: "today",
+        },
+        ...(supaReady() && role !== "operator"
+          ? [{ key: "qa-plan", href: "/qa/plan", label: "Plan", icon: "today" }]
+          : []),
+        ...(FEATURES.forecast
+          ? [
+              {
+                key: "forecast",
+                href: "/forecast",
+                label: "Forecast vs PO",
+                icon: "trend",
+              },
+            ]
+          : []),
+        ...(FEATURES.overtime
+          ? [
+              {
+                key: "overtime",
+                href: "/overtime",
+                label: "Rencana Lembur",
+                icon: "clock",
+              },
+            ]
+          : []),
       ],
     },
     {
       title: "Analisa",
       items: [
-        { key: "report:ng-type", href: "/reports/ng-type", label: "Kualitas (NG)", icon: "quality" },
-        { key: "report:member", href: "/reports/member", label: "Produktivitas", icon: "user" },
-        { key: "report:waktu", href: "/reports/waktu", label: "Waktu & Lost Time", icon: "clock" },
-        { key: "report:machine", href: "/reports/machine", label: "Mesin", icon: "machine" },
+        {
+          key: "report:ng-type",
+          href: "/reports/ng-type",
+          label: "Kualitas (NG)",
+          icon: "quality",
+        },
+        {
+          key: "report:member",
+          href: "/reports/member",
+          label: "Produktivitas",
+          icon: "user",
+        },
+        {
+          key: "report:waktu",
+          href: "/reports/waktu",
+          label: "Waktu & Lost Time",
+          icon: "clock",
+        },
+        {
+          key: "report:machine",
+          href: "/reports/machine",
+          label: "Mesin",
+          icon: "machine",
+        },
       ],
     },
   ];
@@ -133,20 +346,57 @@ function navFor(role: Session["role"]): NavGroup[] {
       title: "Master Data",
       items: [
         { key: "master", href: "/master", label: "Master Data", icon: "data" },
-        { key: "akses", href: "/master?t=users", label: "Akun & Hak Akses", icon: "lock" },
+        {
+          key: "akses",
+          href: "/master?t=users",
+          label: "Akun & Hak Akses",
+          icon: "lock",
+        },
       ],
     });
-    if (process.env.SHEET_URL) groups.push({ title: "Tools", items: [{ key: "sheet", href: process.env.SHEET_URL, label: "Google Sheet", icon: "sheet", external: true }] });
+    if (process.env.SHEET_URL)
+      groups.push({
+        title: "Tools",
+        items: [
+          {
+            key: "sheet",
+            href: process.env.SHEET_URL,
+            label: "Google Sheet",
+            icon: "sheet",
+            external: true,
+          },
+        ],
+      });
   }
   return groups;
 }
 
-export default function AppShell({ session, active, children }: { session: Session; active: string; children: React.ReactNode }) {
+export default function AppShell({
+  session,
+  active,
+  children,
+}: {
+  session: Session;
+  active: string;
+  children: React.ReactNode;
+}) {
   const sec = sectionOf(active);
   return (
-    <div className={`min-h-screen pb-20 transition-[padding] duration-200 ease-out lg:pb-0 lg:pl-[var(--sb-w)] ${sec === "qa" ? "" : fontModul}`}>
+    <div
+      className={`min-h-screen pb-20 transition-[padding] duration-200 ease-out lg:pb-0 lg:pl-[var(--sb-w)] print:!p-0 ${sec === "qa" ? "" : fontModul}`}
+    >
       <Sidebar
-        groups={sec === "barel" ? barelNav(session.role) : sec === "press" ? pressNav(session.role) : sec === "ppic" ? ppicNav(session.role) : sec === "molding" ? moldingNav(session.role) : navFor(session.role)}
+        groups={
+          sec === "barel"
+            ? barelNav(session.role)
+            : sec === "press"
+              ? pressNav(session.role)
+              : sec === "ppic"
+                ? ppicNav(session.role)
+                : sec === "molding"
+                  ? moldingNav(session.role)
+                  : navFor(session.role)
+        }
         active={active}
         section={sec}
         sectionLabel={SECTION_LABEL[sec]}

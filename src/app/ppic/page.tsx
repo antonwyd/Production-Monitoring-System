@@ -14,6 +14,8 @@ import { SECTIONS } from "@/lib/monthly";
 import { dataInduk, type Turunan } from "@/lib/planIndukData";
 import { TOLERANSI, type SectionInduk } from "@/lib/planInduk";
 import { ICO, Kpi } from "@/components/press/PressDash";
+import PvaTabel from "@/components/ppic/PvaTabel";
+import { planVsActual } from "@/lib/ppic/aktual";
 
 export const metadata = { title: "PPIC: Ringkasan Plan" };
 export const dynamic = "force-dynamic";
@@ -148,14 +150,21 @@ export default async function PpicPage({
   const adaPress = lihatPress(session.role);
   const adaMolding = lihatMolding(session.role);
   const canEdit = bolehEditPlan(session.role);
-  const [ind, barel, barelDepan, qaDepan] = ready
+  const [ind, barel, barelDepan, qaDepan, pva] = ready
     ? await Promise.all([
         dataInduk(bulan).catch(() => null),
         kartuBarel(bulan),
         kartuBarel(depan),
         kartuQa(depan),
+        planVsActual(bulan).catch(() => null),
       ])
-    : [null, null, null, null];
+    : [null, null, null, null, null];
+  const pvaRows = (pva?.rows ?? []).filter(
+    (r) =>
+      (r.section !== "press" || adaPress) &&
+      (r.section !== "molding" || adaMolding),
+  );
+  const tertinggal = pvaRows.filter((r) => r.status === "tertinggal");
   const meta: Partial<Record<SectionInduk, Kartu | null>> = { barel };
   const adaInduk = !!ind?.sel.length;
   const baris: Baris[] = (ind?.turunan ?? []).map((t) => {
@@ -369,6 +378,35 @@ export default async function PpicPage({
                 </Link>
               </Kpi>
             </div>
+
+            <section className="card anim-in mb-5 overflow-hidden">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
+                <div>
+                  <h2 className="text-base font-semibold text-slate-900">
+                    Plan Induk vs Actual
+                  </h2>
+                  <p className="text-xs text-slate-500">
+                    Actual dari input tiap section s/d tanggal data terakhir.{" "}
+                    {tertinggal.length ? (
+                      <span className="font-semibold text-rose-700">{`${tertinggal.length} section tertinggal: ${tertinggal.map((r) => r.nama).join(", ")}.`}</span>
+                    ) : null}
+                  </p>
+                </div>
+                <Link
+                  href={`/ppic/laporan?bulan=${bulan}`}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white transition hover:bg-slate-700"
+                >
+                  Lihat laporan →
+                </Link>
+              </div>
+              {pva ? (
+                <PvaTabel rows={pvaRows} ringkas />
+              ) : (
+                <div className="px-5 py-8 text-center text-sm text-slate-500">
+                  Data actual tidak terbaca. Coba muat ulang.
+                </div>
+              )}
+            </section>
 
             <div className="mb-5 grid grid-cols-1 gap-4 xl:grid-cols-3">
               <GrafikSection

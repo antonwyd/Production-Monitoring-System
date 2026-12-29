@@ -1,9 +1,16 @@
 import { handle } from "@/lib/api";
 import { HttpError, requireApiRole } from "@/lib/auth";
-import { addDays, todayJakarta } from "@/lib/dates";
+import { todayJakarta } from "@/lib/dates";
 import { dataInduk } from "@/lib/planIndukData";
 import { dataKapasitas } from "@/lib/kapasitasData";
 import { lihatMolding, lihatPress } from "@/lib/features";
+import { planVsActual } from "@/lib/ppic/aktual";
+import {
+  laporanCsv,
+  laporanPdf,
+  laporanXlsx,
+  namaFile,
+} from "@/lib/ppic/laporan";
 import {
   indukPdf,
   indukXlsx,
@@ -34,14 +41,39 @@ export async function GET(
     const { file } = await ctx.params;
     if (!FILES.includes(file)) throw new HttpError(404, "File tidak dikenal.");
     const pdf = file.endsWith(".pdf");
+    const bq = new URL(req.url).searchParams.get("bulan");
+    const bulanQ =
+      bq && /^\d{4}-\d{2}$/.test(bq) ? bq : todayJakarta().slice(0, 7);
+    if (file.startsWith("laporan")) {
+      const { rows } = await planVsActual(bulanQ);
+      const vis = rows.filter(
+        (r) =>
+          (r.section !== "press" || lihatPress(session.role)) &&
+          (r.section !== "molding" || lihatMolding(session.role)),
+      );
+      if (file.endsWith(".csv"))
+        return new Response(laporanCsv(bulanQ, vis), {
+          headers: {
+            "Content-Type": "text/csv; charset=utf-8",
+            "Content-Disposition": `attachment; filename="${namaFile(bulanQ, "csv")}"`,
+          },
+        });
+      const b = pdf
+        ? laporanPdf(bulanQ, vis, session.name)
+        : await laporanXlsx(bulanQ, vis, session.name);
+      return new Response(new Uint8Array(b), {
+        headers: {
+          "Content-Type": pdf
+            ? "application/pdf"
+            : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "Content-Disposition": `${pdf ? "inline" : "attachment"}; filename="${namaFile(bulanQ, pdf ? "pdf" : "xlsx")}"`,
+        },
+      });
+    }
     let buf: Buffer;
     let name: string;
     if (file.startsWith("plan-induk")) {
-      const b = new URL(req.url).searchParams.get("bulan");
-      const bulan =
-        b && /^\d{4}-\d{2}$/.test(b)
-          ? b
-          : addDays(todayJakarta(), 0).slice(0, 7);
+      const bulan = bulanQ;
       const d = await dataInduk(bulan);
       if (!d.sel.length)
         throw new HttpError(404, `Plan induk ${bulan} belum diisi.`);
