@@ -3,6 +3,8 @@ import { HttpError } from "../auth";
 import { audit, del, sel, upd, ups } from "../db/supa";
 import { daysOfMonth, hariLine, type MasalahRingkas, kalender, LINES, masalahHari, menitPerMc, normalSetting, qtyOf, rekapHarianType, rekapType, ringkasLine, tidakStatus, type TidakStatus, type Harian, type HasilRow, type Kal, type Line, type PlanType, type Setting, type TypeRow } from "./logic";
 import type { LossHari } from "../press/data";
+import { todayJakarta } from "../dates";
+import { alasanValid, batasPlanAwal, planAwalTerkunci, tanggalTerkunci } from "../planLapis";
 
 const rangeOf = (bulan: string) => {
   const d = daysOfMonth(bulan);
@@ -81,7 +83,7 @@ export async function dataInput(tanggal: string) {
 export type InputLine = {
   line: Line;
   rows: { type_id: number; mc_reg: number; mc_ot: number }[];
-  harian: Omit<Harian, "tanggal" | "line" | "diubah_oleh">;
+  harian: Omit<Harian, "tanggal" | "line" | "diubah_oleh" | "exec_mc" | "alasan_plan">;
 };
 
 export async function simpanInput(tanggal: string, lines: InputLine[], oleh: string) {
@@ -156,8 +158,46 @@ export async function tambahType(type: string, d: string, oleh: string) {
 }
 
 export async function dataPlan(bulan: string) {
-  const [types, setting, plan, kal] = await Promise.all([daftarType(), settingBulan(bulan), planType(bulan), kalOverride(bulan)]);
-  return { types, setting, plan, kal: kalender(bulan, kal) };
+  const [types, setting, plan, kal, eks] = await Promise.all([
+    daftarType(),
+    settingBulan(bulan),
+    planType(bulan),
+    kalOverride(bulan),
+    sel<Eksekusi>(`barel_harian?${rangeOf(bulan)}&exec_mc=not.is.null&select=tanggal,line,exec_mc,alasan_plan`),
+  ]);
+  const today = todayJakarta();
+  return { types, setting, plan, kal: kalender(bulan, kal), eksekusi: eks, today, terkunci: planAwalTerkunci(bulan, today), batas: batasPlanAwal(bulan) };
+}
+
+export type Eksekusi = { tanggal: string; line: Line; exec_mc: number; alasan_plan: string | null };
+export type EksekusiInput = { tanggal: string; line: Line; exec_mc: number | null; alasan: string | null };
+
+/** Eksekusi Plan Barrel (M/c per hari per line), hanya PPIC/admin. exec_mc null = kembali ke Plan Awal. */
+export async function simpanEksekusi(bulan: string, items: EksekusiInput[], oleh: string, role: string) {
+  const today = todayJakarta();
+  for (const it of items) {
+    if (!it.tanggal.startsWith(bulan)) throw new HttpError(400, "Tanggal di luar bulan ini.");
+    if (role !== "admin" && tanggalTerkunci(it.tanggal, today)) throw new HttpError(422, `Tanggal ${Number(it.tanggal.slice(8))} sudah lewat / hari ini, tidak bisa diubah. Ubah mulai besok.`);
+    if (it.exec_mc != null && !alasanValid(it.alasan ?? "")) throw new HttpError(422, `Tanggal ${Number(it.tanggal.slice(8))}: pilih alasan perubahan.`);
+  }
+  const lama = await sel<Eksekusi>(`barel_harian?${rangeOf(bulan)}&select=tanggal,line,exec_mc,alasan_plan`);
+  const rows = items.map((it) => ({ tanggal: it.tanggal, line: it.line, exec_mc: it.exec_mc, alasan_plan: it.exec_mc == null ? null : it.alasan }));
+  if (rows.length) await ups("barel_harian", rows, "tanggal,line");
+  const ref = new Map(lama.map((x) => [`${x.tanggal}|${x.line}`, x]));
+  await audit(oleh, "barel_harian", bulan, "eksekusi plan", items.map((it) => ref.get(`${it.tanggal}|${it.line}`) ?? null), items);
+  return rows.length;
+}
+
+/** Plan Awal Barrel terkunci setelah tgl 25 bulan sebelumnya: angka plan tidak boleh berubah (admin boleh). */
+export async function cekKunciPlan(p: SimpanPlan, role: string) {
+  if (role === "admin" || !planAwalTerkunci(p.bulan, todayJakarta())) return;
+  const lama = await settingBulan(p.bulan);
+  if (!lama.length) return; // belum pernah diisi: boleh diisi sekali (terlambat)
+  const beda = p.setting.some((s) => {
+    const l = lama.find((x) => x.line === s.line);
+    return !l || Number(l.plan_pcs) !== s.plan_pcs || Number(l.plan_mc_hari) !== s.plan_mc_hari;
+  });
+  if (beda) throw new HttpError(422, `Plan Awal ${p.bulan} sudah terkunci (batas ${batasPlanAwal(p.bulan).split("-").reverse().join("/")}). Perubahan dilakukan lewat Eksekusi Plan per hari di bawah.`);
 }
 
 /** Hari tidak target satu line dalam satu bulan (konteks PDCA, format sama dengan loss Press). */

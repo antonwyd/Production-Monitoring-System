@@ -49,6 +49,7 @@ export default async function PressPage({ searchParams }: { searchParams: Promis
   const planSd = rows.reduce((a, r) => a + r.planSd, 0);
   const actSd = rows.reduce((a, r) => a + r.actualSd, 0);
   const planBulan = rows.reduce((a, r) => a + r.planBulan, 0);
+  const awalBulan = rows.reduce((a, r) => a + r.originalBulan, 0);
   const ach = planSd ? actSd / planSd : null;
   const jam = rows.reduce((a, r) => a + r.jamNormal + r.jamOt, 0);
   const jamPlan = rows.reduce((a, r) => a + r.hari.filter((h) => h.plan > 0 && h.tanggal <= sd).length * Number(r.mesin.jam_plan_hari ?? 8), 0);
@@ -76,7 +77,7 @@ export default async function PressPage({ searchParams }: { searchParams: Promis
           active="dash"
           canInput={canInput}
           title={`Produksi ${namaBulan(bulan)}`}
-          sub={<>Data s/d {nTgl(sd)}{!sdPilih && sd < batas ? " (input terakhir)" : ""} · diperbarui {jamSekarang()} WIB · Plan {exec ? (exec.revisi === 0 ? "Original" : `revisi ${exec.revisi}`) : <b className="text-amber-700">belum diisi PPIC</b>}</>}
+          sub={<>Data s/d {nTgl(sd)}{!sdPilih && sd < batas ? " (input terakhir)" : ""} · diperbarui {jamSekarang()} WIB · Plan {exec ? (exec.revisi === 0 ? "Awal" : `eksekusi rev ${exec.revisi}`) : <b className="text-amber-700">belum diisi PPIC</b>}</>}
           actions={
             <>
               <Stepper label={namaBulan(bulan)} prev={`/press?bulan=${geserBulan(bulan, -1)}`} next={bulanDepan <= today.slice(0, 7) ? `/press?bulan=${bulanDepan}` : null} />
@@ -101,15 +102,16 @@ export default async function PressPage({ searchParams }: { searchParams: Promis
           <div className="grid min-w-0 gap-6 [&>*]:min-w-0">
             {/* ---- KPI ---- */}
             <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-              <Kpi icon={ICO.box} title="Result" help="Total pcs semua MC s/d tanggal data, dibanding plan s/d tanggal yang sama." badge={{ t: pct(ach), tone: toneAch(ach) }}>
+              <Kpi icon={ICO.box} title="Result" help="Total pcs semua MC s/d tanggal data, dibanding Eksekusi Plan s/d tanggal yang sama. Plan Awal ditampilkan kalau berbeda." badge={{ t: pct(ach), tone: toneAch(ach) }}>
                 <KpiAngka value={actSd} unit="pcs" />
                 <Bar v={ach} />
                 <div className="mt-auto flex justify-between border-t border-slate-100 pt-2.5 text-[13px] text-slate-500">
                   <span>
                     Plan s/d <b className="font-semibold tabular-nums text-slate-700">{n0(planSd)}</b>
                   </span>
-                  <span title={`${n0(planBulan)} pcs`}>
+                  <span title={`Eksekusi ${n0(planBulan)} pcs · Plan Awal ${n0(awalBulan)} pcs`}>
                     Bulan <b className="font-semibold tabular-nums text-slate-700">{nK(planBulan)}</b>
+                    {awalBulan !== planBulan && <span className="ml-1 text-xs text-amber-700">(awal {nK(awalBulan)})</span>}
                   </span>
                 </div>
               </Kpi>

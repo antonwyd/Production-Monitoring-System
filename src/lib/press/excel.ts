@@ -306,7 +306,7 @@ function sheetRingkasan(wb: ExcelJS.Workbook, r: LaporanPress) {
   const lastCol = 15;
   [2, 9, 13, 20, 13, 13, 13, 10, 10, 9, 9, 13, 13, 12, 12, 2].forEach((w, i) => (ws.getColumn(i + 1).width = w));
   const kerja = r.days.filter((d) => r.rows.some((x) => x.hari[r.days.indexOf(d)].plan > 0));
-  kop(wb, ws, "Laporan Produksi Press", namaBulan(r.bulan), [["Data s/d", formatDateId(r.sd)], ["Hari kerja", `${kerja.filter((d) => d <= r.sd).length} dari ${kerja.length}`], ["Plan PPIC", r.revisi == null ? "Belum diisi" : r.revisi === 0 ? "Original" : `Revisi ${r.revisi}`]], lastCol, MODUL);
+  kop(wb, ws, "Laporan Produksi Press", namaBulan(r.bulan), [["Data s/d", formatDateId(r.sd)], ["Hari kerja", `${kerja.filter((d) => d <= r.sd).length} dari ${kerja.length}`], ["Plan PPIC", r.revisi == null ? "Belum diisi" : r.revisi === 0 ? "Plan Awal" : `Eksekusi rev ${r.revisi}`]], lastCol, MODUL);
 
   const planSd = r.rows.reduce((a, x) => a + x.planSd, 0);
   const act = r.rows.reduce((a, x) => a + x.actualSd, 0);

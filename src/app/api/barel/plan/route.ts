@@ -3,7 +3,7 @@ import { z } from "zod";
 import { handle, readJson } from "@/lib/api";
 import { HttpError, requireApiRole } from "@/lib/auth";
 import { isValidDate } from "@/lib/dates";
-import { simpanPlan } from "@/lib/barel/data";
+import { cekKunciPlan, simpanPlan } from "@/lib/barel/data";
 
 const n = z.number().finite().min(0);
 const Body = z.object({
@@ -21,6 +21,7 @@ export async function POST(req: Request) {
     const s = await requireApiRole(PLAN_EDIT);
     const b = Body.parse(await readJson(req));
     if (b.kalender.some((k) => !isValidDate(k.tanggal) || !k.tanggal.startsWith(b.bulan))) throw new HttpError(400, "Tanggal kalender tidak valid.");
+    await cekKunciPlan(b, s.role);
     await simpanPlan(b, s.name);
     return Response.json({ ok: true });
   });

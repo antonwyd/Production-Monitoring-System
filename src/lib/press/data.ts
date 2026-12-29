@@ -2,6 +2,8 @@ import "server-only";
 import { audit, del, ins, sel, upd, ups } from "../db/supa";
 import { daysOfMonth, ringkas, type Hasil, type Mesin, type PlanCell } from "./logic";
 import type { ParsedPlan } from "./planXlsx";
+import { todayJakarta } from "../dates";
+import { alasanValid, batasPlanAwal, planAwalTerkunci, tanggalTerkunci } from "../planLapis";
 import { basisTerawal, stokBulanan, stokSebelum, type HasilPcs, type Kirim, type StokAwal } from "./stok";
 
 const P = "press";
@@ -46,47 +48,100 @@ export async function dashboard(bulan: string, asOf: string) {
 
 export type PlanBaris = { mesin_id: number; type: string | null; harian: Record<string, number> };
 
-/** Simpan plan sebagai revisi baru (0 = Original Plan). Rencana lama tidak diubah. */
-async function simpanRevisi(bulan: string, rows: PlanBaris[], oleh: string, alasan: string, sumber: string) {
+export type HasilSimpan = { revisi: number; id: number; mode: "awal" | "eksekusi" };
+
+/**
+ * Simpan plan (3 lapis, lihat lib/planLapis):
+ * - sebelum batas tgl 25 bulan sebelumnya: mengganti Plan Awal (revisi 0), tanpa alasan;
+ * - sesudahnya: revisi baru = Eksekusi Plan, wajib kategori alasan, tanggal yang sudah lewat tidak boleh berubah
+ *   (admin boleh koreksi). Plan lama tetap tersimpan.
+ */
+async function simpanRevisi(bulan: string, rows: PlanBaris[], oleh: string, alasan: string, sumber: string, role = "ppic", today = todayJakarta()): Promise<HasilSimpan> {
   const lama = await daftarUpload(bulan);
-  const revisi = lama.length ? lama.at(-1)!.revisi + 1 : 0;
-  if (revisi > 0 && !alasan.trim()) throw new Error("Revisi plan wajib diisi alasannya.");
-  const [u] = await ins<Upload>("plan_upload", [{ proses: P, bulan, revisi, alasan: alasan.trim() || null, nama_file: sumber, diunggah_oleh: oleh }]);
-  const cells = rows.flatMap((r) =>
-    Object.entries(r.harian)
-      .filter(([tanggal, qty]) => tanggal.startsWith(bulan) && qty > 0)
-      .map(([tanggal, qty]) => ({ upload_id: u.id, mesin_id: r.mesin_id, type: r.type || null, tanggal, qty: Math.round(qty) })),
-  );
-  for (let i = 0; i < cells.length; i += 500) await ins("plan_harian", cells.slice(i, i + 500));
-  await audit(oleh, "plan_upload", String(u.id), revisi ? "revisi plan" : "plan original", null, { bulan, revisi, alasan, mc: rows.length, sumber });
-  return { revisi, id: u.id };
+  const cellsBaru = (uploadId: number) =>
+    rows.flatMap((r) =>
+      Object.entries(r.harian)
+        .filter(([tanggal, qty]) => tanggal.startsWith(bulan) && qty > 0)
+        .map(([tanggal, qty]) => ({ upload_id: uploadId, mesin_id: r.mesin_id, type: r.type || null, tanggal, qty: Math.round(qty) })),
+    );
+  const tulis = async (uploadId: number) => {
+    const c = cellsBaru(uploadId);
+    for (let i = 0; i < c.length; i += 500) await ins("plan_harian", c.slice(i, i + 500));
+  };
+
+  // Plan Awal masih terbuka: ganti di tempat (belum ada orang yang memakai angkanya).
+  if (!planAwalTerkunci(bulan, today) && lama.length <= 1) {
+    if (!lama.length) {
+      const [u] = await ins<Upload>("plan_upload", [{ proses: P, bulan, revisi: 0, alasan: null, nama_file: sumber, diunggah_oleh: oleh }]);
+      await tulis(u.id);
+      await audit(oleh, "plan_upload", String(u.id), "plan awal", null, { bulan, mc: rows.length, sumber });
+      return { revisi: 0, id: u.id, mode: "awal" };
+    }
+    const u = lama[0];
+    const sebelum = await planCells(u.id);
+    await del(`plan_harian?upload_id=eq.${u.id}`);
+    await tulis(u.id);
+    await upd(`plan_upload?id=eq.${u.id}`, { nama_file: sumber, diunggah_oleh: oleh, diunggah_pada: new Date().toISOString() });
+    await audit(oleh, "plan_upload", String(u.id), "ubah plan awal", { cells: sebelum.length }, { bulan, mc: rows.length, sumber });
+    return { revisi: 0, id: u.id, mode: "awal" };
+  }
+
+  // Sudah lewat batas dan belum ada plan sama sekali: yang pertama tetap jadi Plan Awal.
+  if (!lama.length) {
+    const [u] = await ins<Upload>("plan_upload", [{ proses: P, bulan, revisi: 0, alasan: null, nama_file: sumber, diunggah_oleh: oleh }]);
+    await tulis(u.id);
+    await audit(oleh, "plan_upload", String(u.id), "plan awal (terlambat)", null, { bulan, mc: rows.length, sumber });
+    return { revisi: 0, id: u.id, mode: "awal" };
+  }
+
+  // Eksekusi Plan.
+  if (!alasanValid(alasan)) throw new Error("Pilih kategori alasan perubahan (PO, Material, Mesin, Manpower, Support, Lainnya).");
+  const exec = lama.at(-1)!;
+  const kini = await planCells(exec.id);
+  const key = (m: number, t: string) => `${m}|${t}`;
+  const lamaQ = new Map(kini.map((c) => [key(c.mesin_id, c.tanggal), Math.round(Number(c.qty))]));
+  const baruQ = new Map(cellsBaru(0).map((c) => [key(c.mesin_id, c.tanggal), c.qty]));
+  const semuaKey = new Set([...lamaQ.keys(), ...baruQ.keys()]);
+  const beda = [...semuaKey].filter((k) => (lamaQ.get(k) ?? 0) !== (baruQ.get(k) ?? 0));
+  if (!beda.length) throw new Error("Tidak ada angka yang berubah dari Eksekusi Plan yang berlaku.");
+  if (role !== "admin") {
+    const lewat = [...new Set(beda.map((k) => k.split("|")[1]).filter((t) => tanggalTerkunci(t, today)))].sort();
+    if (lewat.length) throw new Error(`Tanggal yang sudah lewat / hari ini tidak bisa diubah: ${lewat.map((t) => Number(t.slice(8))).join(", ")}. Ubah mulai besok.`);
+  }
+  const revisi = exec.revisi + 1;
+  const [u] = await ins<Upload>("plan_upload", [{ proses: P, bulan, revisi, alasan: alasan.trim(), nama_file: sumber, diunggah_oleh: oleh }]);
+  await tulis(u.id);
+  await audit(oleh, "plan_upload", String(u.id), "eksekusi plan", null, { bulan, revisi, alasan, sel_berubah: beda.length, sumber });
+  return { revisi, id: u.id, mode: "eksekusi" };
 }
 
 /** Plan dari file Excel PPIC. */
-export async function simpanPlan(p: ParsedPlan, oleh: string, alasan: string, namaFile: string) {
+export async function simpanPlan(p: ParsedPlan, oleh: string, alasan: string, namaFile: string, role?: string) {
   const mesin = await daftarMesin();
   const byKode = new Map(mesin.map((m) => [m.kode, m]));
   const tidakAda = p.rows.filter((r) => !byKode.has(r.mc)).map((r) => r.mc);
   if (tidakAda.length) throw new Error(`MC belum ada di master: ${tidakAda.join(", ")}. Tambahkan dulu di Master MC.`);
-  return simpanRevisi(p.bulan, p.rows.map((r) => ({ mesin_id: byKode.get(r.mc)!.id, type: r.type, harian: r.harian })), oleh, alasan, namaFile);
+  return simpanRevisi(p.bulan, p.rows.map((r) => ({ mesin_id: byKode.get(r.mc)!.id, type: r.type, harian: r.harian })), oleh, alasan, namaFile, role);
 }
 
 /** Plan yang diketik langsung di sistem oleh PPIC. */
-export async function simpanPlanManual(bulan: string, rows: PlanBaris[], oleh: string, alasan: string) {
+export async function simpanPlanManual(bulan: string, rows: PlanBaris[], oleh: string, alasan: string, role?: string) {
   const ids = new Set((await daftarMesin()).map((m) => m.id));
   const salah = rows.filter((r) => !ids.has(r.mesin_id));
   if (salah.length) throw new Error("Ada MC yang tidak dikenal. Muat ulang halaman.");
   const total = rows.reduce((a, r) => a + Object.values(r.harian).reduce((x, y) => x + (y > 0 ? y : 0), 0), 0);
   if (total <= 0) throw new Error("Plan masih kosong.");
-  return simpanRevisi(bulan, rows, oleh, alasan, "Input manual");
+  return simpanRevisi(bulan, rows, oleh, alasan, "Input manual", role);
 }
 
 /** Data grid plan manual: MC aktif + plan yang berlaku (revisi terakhir) bulan itu. */
 export async function dataPlan(bulan: string) {
   const [proses, mesin, uploads] = await Promise.all([prosesPress(), daftarMesin(), daftarUpload(bulan)]);
   const exec = uploads.at(-1);
-  const cells = exec ? await planCells(exec.id) : [];
-  return { jam: Number(proses.jam_normal) || 8, mesin: mesin.filter((m) => m.aktif), uploads, cells };
+  const awal = uploads[0];
+  const [cells, awalCells] = await Promise.all([exec ? planCells(exec.id) : [], awal && awal !== exec ? planCells(awal.id) : null]);
+  const today = todayJakarta();
+  return { jam: Number(proses.jam_normal) || 8, mesin: mesin.filter((m) => m.aktif), uploads, cells, awalCells: awalCells ?? cells, today, terkunci: planAwalTerkunci(bulan, today), batas: batasPlanAwal(bulan) };
 }
 
 export type InputHasil = { mesin_id: number; type: string | null; pcs_ok: number; jam_jalan: number | null; jam_ot: number | null; operator: string | null; mc_status: "running" | "mati"; penyebab: string | null; kategori_4m: string | null; catatan: string | null };

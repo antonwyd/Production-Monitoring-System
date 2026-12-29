@@ -31,7 +31,7 @@ async function kartuPress(bulan: string): Promise<Kartu> {
     status: "ok",
     utama: `${n0(total)} pcs`,
     rincian: [
-      { l: "Versi berlaku", v: exec.revisi === 0 ? "Original Plan" : `Revisi ${exec.revisi}` },
+      { l: "Versi berlaku", v: exec.revisi === 0 ? "Plan Awal" : `Eksekusi rev ${exec.revisi}` },
       { l: "Mesin dengan plan", v: `${mc} dari ${d.mesin.length}` },
       { l: "Terakhir diubah", v: `${exec.diunggah_oleh} · ${formatDateTimeId(exec.diunggah_pada)}` },
     ],

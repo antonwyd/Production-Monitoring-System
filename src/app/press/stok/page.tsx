@@ -106,7 +106,7 @@ export default async function PressStokPage({ searchParams }: { searchParams: Pr
             </>
           }
         >
-          <Pill tone={revisi == null ? "amber" : "slate"}>{revisi == null ? "Plan belum diisi PPIC" : `Plan ${revisi === 0 ? "Original" : `revisi ${revisi}`}`}</Pill>
+          <Pill tone={revisi == null ? "amber" : "slate"}>{revisi == null ? "Plan belum diisi PPIC" : `Plan ${revisi === 0 ? "Awal" : `eksekusi rev ${revisi}`}`}</Pill>
           <span className="text-xs text-slate-500">Stok s/d {Number(asOf.slice(8))} {namaBulan(bulan)} · input hasil terakhir {Number(inputSd.slice(8))}/{Number(inputSd.slice(5, 7))} · diperbarui {new Date().toLocaleTimeString("id-ID", { timeZone: "Asia/Jakarta", hour: "2-digit", minute: "2-digit" })} WIB</span>
         </PressHeader>
 
