@@ -55,6 +55,8 @@ export type RinciPva = {
   mcTotal: number | null;
   /** Orang & jam orang dari data input (QA). null = tidak tercatat di sistem. */
   orang: { jumlah: number; jamNormal: number; jamOt: number } | null;
+  /** Jam lembur dari input harian section (Press/Molding: jam OT mesin; Barrel: M/c OT ÷ M/c per jam). null = belum diisi. */
+  jamOt?: number | null;
 };
 
 const QA: Partial<Record<SectionInduk, string[]>> = {
@@ -157,6 +159,9 @@ export async function planVsActual(
           mcJalan: d.rows.filter((r) => r.actualSd > 0).length,
           mcTotal: d.rows.length,
           orang: null,
+          jamOt: d.rows.some((r) => r.hari.some((h) => h.ot != null))
+            ? d.rows.reduce((a, r) => a + (r.jamOt ?? 0), 0)
+            : null,
         },
       ],
       planSd,
@@ -211,6 +216,7 @@ export async function planVsActual(
       mcJalan: null,
       mcTotal: null,
       orang: null,
+      jamOt: sd ? d.lines[k].r.jamOt : null,
     }));
     return {
       ...base,

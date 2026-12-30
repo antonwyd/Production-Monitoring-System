@@ -155,3 +155,72 @@ describe("Laporan Plan & Actual manpower", () => {
     );
   });
 });
+
+describe("Lembur otomatis", () => {
+  it("plan = plan pcs ÷ pcs/jam bulan lalu − jam normal; actual dari input harian", () => {
+    const pv = [
+      {
+        section: "press",
+        rinci: [
+          {
+            kunci: "press",
+            nama: "Press",
+            planBulan: null,
+            actual: 9000,
+            mcJalan: 18,
+            mcTotal: 20,
+            orang: null,
+            jamOt: 12,
+          },
+        ],
+      },
+    ] as unknown as PvaSection[];
+    const L = susunManpower({
+      sel,
+      pva: pv,
+      hariKerja: 20,
+      prodLalu: new Map([["press", 25]]),
+      input: [
+        {
+          baris: "press",
+          plan_mc: null,
+          plan_operator: 2,
+          plan_jam_normal: null,
+          plan_jam_ot: null,
+          act_mc: null,
+          act_operator: null,
+          act_jam_normal: null,
+          act_jam_ot: null,
+          act_pcs: null,
+          catatan: null,
+        },
+      ],
+    });
+    const p = L.rows.find((r) => r.k === "press")!;
+    // 10.000 ÷ 25 = 400 jam dibutuhkan − 320 jam normal = 80 jam lembur
+    expect(p.plan.jamOt).toEqual({ v: 80, asal: "rumus" });
+    expect(p.act.jamOt).toEqual({ v: 12, asal: "data" });
+    const L2 = susunManpower({
+      sel,
+      pva: pv,
+      hariKerja: 20,
+      prodLalu: new Map([["press", 100]]),
+      input: [
+        {
+          baris: "press",
+          plan_mc: null,
+          plan_operator: 2,
+          plan_jam_normal: null,
+          plan_jam_ot: 5,
+          act_mc: null,
+          act_operator: null,
+          act_jam_normal: null,
+          act_jam_ot: null,
+          act_pcs: null,
+          catatan: null,
+        },
+      ],
+    });
+    expect(L2.rows[0].plan.jamOt).toEqual({ v: 5, asal: "input" });
+  });
+});

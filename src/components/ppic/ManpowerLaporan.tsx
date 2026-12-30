@@ -68,9 +68,10 @@ export default function ManpowerLaporan({
         <div className="no-print mb-2 flex flex-wrap items-center justify-between gap-2">
           <p className="text-xs text-slate-500">
             Angka <span className="text-sky-800">biru</span> = isian PPIC,{" "}
-            <span className="italic">miring</span> = rumus (operator ×{" "}
-            {L.hariKerja} hari kerja × 8 jam), hitam = otomatis dari data
-            section.
+            <span className="italic">miring</span> = rumus (jam normal =
+            operator × {L.hariKerja} hari kerja × 8 jam; lembur plan = plan pcs
+            ÷ pcs/jam actual bulan lalu − jam normal), hitam = otomatis dari
+            data section.
           </p>
           <button
             type="button"
@@ -321,7 +322,10 @@ function FormIsian({
       <p className="mb-2 text-xs text-slate-600">
         Kosongkan kolom untuk memakai angka otomatis (abu-abu). Jam = total jam
         orang sebulan. Plan jam normal kosong = operator × {hariKerja} hari
-        kerja × 8 jam. Act pcs hanya untuk section yang belum punya modul input.
+        kerja × 8 jam. Plan lembur kosong = plan pcs ÷ pcs/jam actual bulan lalu
+        − jam normal. Act lembur kosong = dari input harian (QA: menit lembur,
+        Barrel: M/c lembur ÷ M/c per jam, Press/Molding: jam OT mesin). Act pcs
+        hanya untuk section yang belum punya modul input.
       </p>
       <div className="overflow-x-auto">
         <table className="text-xs">

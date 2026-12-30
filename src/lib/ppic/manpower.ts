@@ -219,6 +219,8 @@ export function susunManpower(x: {
   hariKerja: number;
   /** Section yang boleh dilihat role ini (Press/Molding disembunyikan untuk non-admin). */
   boleh?: (sec: SectionInduk) => boolean;
+  /** Pcs/jam actual bulan lalu per baris: dasar lembur plan otomatis (keputusan Anton 30 Des). */
+  prodLalu?: Map<string, number>;
 }) {
   const I = new Map(x.input.map((r) => [r.baris, r]));
   const R = new Map<string, RinciPva>();
@@ -237,11 +239,25 @@ export function susunManpower(x: {
       inp?.plan_jam_normal,
       N(pOp.v != null ? pOp.v * x.hariKerja * JAM_HARI : null, "rumus"),
     );
-    const pJo = N(inp?.plan_jam_ot, "input");
+    // Lembur plan = jam dibutuhkan (plan pcs ÷ pcs/jam bulan lalu) − jam normal plan, minimal 0.
+    const lalu = x.prodLalu?.get(b.k);
+    const pJo = pilih(
+      inp?.plan_jam_ot,
+      N(
+        lalu && planPcs && pJn.v != null
+          ? Math.max(0, planPcs / lalu - pJn.v)
+          : null,
+        "rumus",
+      ),
+    );
     const pTot = tambah(pJn, pJo);
     const aOp = pilih(inp?.act_operator, N(rc?.orang?.jumlah, "data"));
     const aJn = pilih(inp?.act_jam_normal, N(rc?.orang?.jamNormal, "data"));
-    const aJo = pilih(inp?.act_jam_ot, N(rc?.orang?.jamOt, "data"));
+    const aJo = pilih(
+      inp?.act_jam_ot,
+      N(rc?.orang?.jamOt, "data"),
+      N(rc?.jamOt, "data"),
+    );
     const aTot = tambah(aJn, aJo);
     const pProd = bagi(planPcs || null, pTot);
     const aProd = bagi(actPcs.v, aTot);
@@ -355,10 +371,11 @@ export function susunIsian(x: {
       nilai,
       otomatis: {
         plan_jam_normal: "rumus",
+        plan_jam_ot: "rumus",
         act_mc: t(rc?.mcJalan),
         act_operator: t(rc?.orang?.jumlah),
         act_jam_normal: t(rc?.orang?.jamNormal),
-        act_jam_ot: t(rc?.orang?.jamOt),
+        act_jam_ot: t(rc?.orang?.jamOt ?? rc?.jamOt),
         act_pcs: b.rinci ? t(rc?.actual) : "",
       } as Record<string, string>,
     };
