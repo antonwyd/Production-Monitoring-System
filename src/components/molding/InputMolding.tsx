@@ -309,7 +309,7 @@ export default function InputMolding({
                       onClick={() => set({ baris: [...f.baris, { type: f.baris.some((b) => b.type === ta?.type) ? (ta?.sebelumnya ?? "") : (ta?.type ?? ""), pcs: "", jam: "", ot: "", ada: false }] })}
                       className="text-sm font-medium text-brand-600 hover:underline"
                     >
-                      + Tambah type (hari ganti type)
+                      + Tambah type
                     </button>
                   )}
                   <span className="text-sm text-slate-600">

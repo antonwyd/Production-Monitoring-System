@@ -7,6 +7,7 @@ import { qtyStandar, type StdOiban } from "@/lib/oibanKunci";
 type Oiban = OibanBaris & { id: number; kirim_tanggal: string | null };
 export type OibanInfo = { qty: number; n: number; lot: number };
 type Pesan = { tone: "ok" | "hapus" | "err"; t: string };
+type F = { item: string; lot: string; dari: string; sampai: string; qty: string };
 
 /**
  * Lot & oiban hasil satu MC. Setiap oiban langsung masuk stok Press.
@@ -15,12 +16,28 @@ type Pesan = { tone: "ok" | "hapus" | "err"; t: string };
 export default function OibanPanel({ tanggal, mesinId, item, std, onTotal }: { tanggal: string; mesinId: number; item: string; std?: StdOiban; onTotal: (info: OibanInfo, awal: boolean) => void }) {
   const [list, setList] = useState<Oiban[] | null>(null);
   const [tempelMode, setTempelMode] = useState(false);
-  const [f, setF] = useState({ item, lot: "", dari: "", sampai: "", qty: n0(qtyStandar(std, item) ?? 12000) });
-  const stdQty = qtyStandar(std, f.item);
-  // Standar packing: qty per oiban ikut master begitu item dikenali (masih bisa diubah untuk oiban sisa).
-  useEffect(() => {
-    if (stdQty) setF((x) => ({ ...x, qty: n0(stdQty) }));
-  }, [stdQty]);
+  // Seperti form QA: beberapa baris (part · lot · oiban) sekali simpan. Qty per oiban dari standar packing.
+  const [bs, setBs] = useState<F[]>(() => [{ item, lot: "", dari: "", sampai: "", qty: n0(qtyStandar(std, item) ?? 12000) }]);
+  const ubahBaris = (i: number, p: Partial<F>) =>
+    setBs((x) =>
+      x.map((b, j) => {
+        if (j !== i) return b;
+        const nb = { ...b, ...p };
+        // Item berganti -> qty per oiban ikut standar item baru.
+        if (p.item !== undefined) {
+          const sq = qtyStandar(std, nb.item);
+          if (sq) nb.qty = n0(sq);
+        }
+        return nb;
+      }),
+    );
+  const tambahBaris = () =>
+    setBs((x) => {
+      const last = x.at(-1);
+      const it = last?.item || item;
+      const akhir = Number(last?.sampai || last?.dari || 0);
+      return [...x, { item: it, lot: last?.lot ?? "", dari: akhir ? String(akhir + 1) : "", sampai: "", qty: n0(qtyStandar(std, it) ?? (parseId(last?.qty ?? "") || 12000)) }];
+    });
   const [tempel, setTempel] = useState("");
   const [busy, setBusy] = useState(false);
   const [pesan, setPesan] = useState<Pesan | null>(null);
@@ -40,7 +57,11 @@ export default function OibanPanel({ tanggal, mesinId, item, std, onTotal }: { t
   const isiPintar = useCallback(
     (rows: Oiban[]) => {
       const last = rows.at(-1);
-      setF((x) => ({ item: x.item || last?.item || item, lot: last?.lot ?? x.lot, dari: last ? String(Math.max(...rows.filter((o) => o.lot === last.lot).map((o) => o.oiban)) + 1) : "", sampai: "", qty: n0(qtyStandar(std, x.item || last?.item || item) ?? last?.qty ?? (parseId(x.qty) || 12000)) }));
+      setBs((xs) => {
+        const x = xs[0];
+        const it = x.item || last?.item || item;
+        return [{ item: it, lot: last?.lot ?? x.lot, dari: last ? String(Math.max(...rows.filter((o) => o.lot === last.lot).map((o) => o.oiban)) + 1) : "", sampai: "", qty: n0(qtyStandar(std, it) ?? last?.qty ?? (parseId(x.qty) || 12000)) }];
+      });
     },
     [item, std],
   );
@@ -55,7 +76,7 @@ export default function OibanPanel({ tanggal, mesinId, item, std, onTotal }: { t
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [muat]);
-  useEffect(() => setF((x) => ({ ...x, item: x.item || item })), [item]);
+  useEffect(() => setBs((xs) => xs.map((x) => ({ ...x, item: x.item || item }))), [item]);
   useEffect(() => {
     if (!pesan || pesan.tone === "err") return;
     const t = setTimeout(() => setPesan(null), 5000);
@@ -75,13 +96,19 @@ export default function OibanPanel({ tanggal, mesinId, item, std, onTotal }: { t
         rows = p.rows;
         if (p.salah.length) return { rows, err: `${p.salah.length} baris dilewati (tidak lengkap).` };
       } else {
-        if (!f.dari.trim()) return { rows: [], err: null };
-        if (!f.item.trim()) return { rows: [], err: "Isi item." };
-        if (!f.lot.trim()) return { rows: [], err: "Isi nomor lot." };
-        const qty = parseId(f.qty) ?? 0;
-        if (qty <= 0) return { rows: [], err: "Isi qty per oiban." };
-        const teks = f.sampai.trim() ? `${f.dari.trim()}-${f.sampai.trim()}` : f.dari.trim();
-        rows = rentangOiban(teks).map((o) => ({ item: f.item.trim(), item_id: null, lot: f.lot.trim(), oiban: o, qty }));
+        for (const [i, f] of bs.entries()) {
+          if (!f.dari.trim()) continue;
+          const no = bs.length > 1 ? `Baris ${i + 1}: ` : "";
+          if (!f.item.trim()) return { rows: [], err: `${no}isi item.` };
+          if (!f.lot.trim()) return { rows: [], err: `${no}isi nomor lot.` };
+          const qty = parseId(f.qty) ?? 0;
+          if (qty <= 0) return { rows: [], err: `${no}isi qty per oiban.` };
+          const teks = f.sampai.trim() ? `${f.dari.trim()}-${f.sampai.trim()}` : f.dari.trim();
+          rows.push(...rentangOiban(teks).map((o) => ({ item: f.item.trim(), item_id: null, lot: f.lot.trim(), oiban: o, qty })));
+        }
+        const kunci = rows.map((r) => `${r.item}|${r.lot}|${r.oiban}`);
+        const kembar = rows.filter((r, i) => kunci.indexOf(`${r.item}|${r.lot}|${r.oiban}`) !== i);
+        if (kembar.length) return { rows: [], err: `Oiban ${teksRentang(kembar.map((d) => d.oiban))} diketik dua kali.` };
       }
       const dobel = rows.filter((r) => ada.has(`${r.item}|${r.lot}|${r.oiban}`));
       if (dobel.length) return { rows: [], err: `Oiban ${teksRentang(dobel.map((d) => d.oiban))} sudah ada di MC ini.` };
@@ -89,7 +116,7 @@ export default function OibanPanel({ tanggal, mesinId, item, std, onTotal }: { t
     } catch (e) {
       return { rows: [], err: (e as Error).message };
     }
-  }, [tempelMode, tempel, f, ada]);
+  }, [tempelMode, tempel, bs, ada]);
   const calonQty = calon.rows.reduce((a, r) => a + r.qty, 0);
 
   async function tambah() {
@@ -141,25 +168,43 @@ export default function OibanPanel({ tanggal, mesinId, item, std, onTotal }: { t
       {/* Tambah oiban */}
       <div className="rounded-2xl bg-slate-50 p-4 ring-1 ring-slate-200/70">
         {!tempelMode ? (
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-[1.1fr_1.3fr_0.8fr_0.8fr_1fr]">
-            <Isian label="Item">
-              <input className="input" placeholder="629-J D1" value={f.item} onChange={(e) => setF({ ...f, item: e.target.value })} />
-            </Isian>
-            <Isian label="Nomor lot">
-              <input className="input tabular-nums" inputMode="numeric" placeholder="312609043" value={f.lot} onChange={(e) => setF({ ...f, lot: e.target.value.trim() })} />
-            </Isian>
-            <Isian label="Oiban dari">
-              <input className="input text-center tabular-nums" inputMode="numeric" placeholder="325" value={f.dari} onChange={(e) => setF({ ...f, dari: e.target.value.replace(/[^\d]/g, "") })} onKeyDown={(e) => e.key === "Enter" && tambah()} />
-            </Isian>
-            <Isian label="sampai">
-              <input className="input text-center tabular-nums" inputMode="numeric" placeholder={f.dari || "333"} value={f.sampai} onChange={(e) => setF({ ...f, sampai: e.target.value.replace(/[^\d]/g, "") })} onKeyDown={(e) => e.key === "Enter" && tambah()} />
-            </Isian>
-            <Isian label="Qty / oiban">
-              <input className="input text-right tabular-nums" inputMode="numeric" value={f.qty} onChange={(e) => setF({ ...f, qty: fmtDigits(e.target.value) })} />
-              <span className={`mt-1 block text-[11px] ${stdQty ? (parseId(f.qty) === stdQty ? "text-emerald-700" : "text-amber-700") : "text-slate-400"}`}>
-                {stdQty ? (parseId(f.qty) === stdQty ? "Standar packing" : `Standar ${n0(stdQty)}`) : "Belum ada standar"}
-              </span>
-            </Isian>
+          <div className="grid gap-3">
+            {bs.map((f, i) => {
+              const sq = qtyStandar(std, f.item);
+              const nOb = f.dari ? (f.sampai && Number(f.sampai) >= Number(f.dari) ? Number(f.sampai) - Number(f.dari) + 1 : 1) : 0;
+              return (
+                <div key={i} className={`grid grid-cols-2 gap-3 md:grid-cols-[1.1fr_1.3fr_0.8fr_0.8fr_1fr_auto] ${i ? "border-t border-slate-200 pt-3" : ""}`}>
+                  <Isian label={bs.length > 1 ? `Part ${i + 1}` : "Item"}>
+                    <input className="input" placeholder="629-J D1" value={f.item} onChange={(e) => ubahBaris(i, { item: e.target.value })} />
+                  </Isian>
+                  <Isian label="Nomor lot">
+                    <input className="input tabular-nums" inputMode="numeric" placeholder="312609043" value={f.lot} onChange={(e) => ubahBaris(i, { lot: e.target.value.trim() })} />
+                  </Isian>
+                  <Isian label="Oiban dari">
+                    <input className="input text-center tabular-nums" inputMode="numeric" placeholder="325" value={f.dari} onChange={(e) => ubahBaris(i, { dari: e.target.value.replace(/[^\d]/g, "") })} />
+                  </Isian>
+                  <Isian label="sampai">
+                    <input className="input text-center tabular-nums" inputMode="numeric" placeholder={f.dari || "333"} value={f.sampai} onChange={(e) => ubahBaris(i, { sampai: e.target.value.replace(/[^\d]/g, "") })} />
+                  </Isian>
+                  <Isian label="Qty / oiban">
+                    <input className="input text-right tabular-nums" inputMode="numeric" value={f.qty} onChange={(e) => ubahBaris(i, { qty: fmtDigits(e.target.value) })} />
+                    <span className={`mt-1 block text-[11px] ${sq ? (parseId(f.qty) === sq ? "text-emerald-700" : "text-amber-700") : "text-slate-400"}`}>
+                      {nOb ? `${nOb} oiban = ${n0(nOb * (parseId(f.qty) ?? 0))} pcs` : sq ? (parseId(f.qty) === sq ? "Standar packing" : `Standar ${n0(sq)}`) : "Belum ada standar"}
+                    </span>
+                  </Isian>
+                  <div className="flex items-start pt-6">
+                    {bs.length > 1 && (
+                      <button type="button" aria-label={`Hapus part ${i + 1}`} onClick={() => setBs((x) => x.filter((_, k) => k !== i))} className="h-10 rounded-lg px-2 text-sm font-semibold text-rose-600 hover:bg-rose-50">
+                        ✕
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+            <button type="button" onClick={tambahBaris} className="justify-self-start rounded-lg px-2 py-1 text-sm font-semibold text-brand-600 hover:bg-brand-50">
+              + Tambah part / lot
+            </button>
           </div>
         ) : (
           <Isian label="Tempel baris dari sistem (ITEMID · ITEM NAME · QTY · UNIT · LOTNUMBER · OIBAN)">
@@ -170,7 +215,7 @@ export default function OibanPanel({ tanggal, mesinId, item, std, onTotal }: { t
         <div className="mt-3 flex flex-wrap items-center gap-3">
           <button type="button" disabled={busy || !calon.rows.length} onClick={tambah} className="inline-flex h-11 items-center gap-2 rounded-xl bg-slate-900 px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:bg-slate-300">
             <span className="text-lg leading-none">+</span>
-            {calon.rows.length ? `Tambah ${calon.rows.length} oiban · ${n0(calonQty)} pcs` : "Tambah oiban"}
+            {calon.rows.length ? `Simpan ${calon.rows.length} oiban · ${n0(calonQty)} pcs` : "Simpan oiban"}
           </button>
           <button type="button" onClick={() => (setTempelMode((t) => !t), setPesan(null))} className="inline-flex h-11 items-center gap-2 rounded-xl bg-white px-4 text-sm font-semibold text-slate-700 ring-1 ring-slate-200 transition hover:bg-slate-50">
             <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -197,7 +242,7 @@ export default function OibanPanel({ tanggal, mesinId, item, std, onTotal }: { t
         {list == null ? (
           <div className="h-16 animate-pulse rounded-xl bg-slate-100" />
         ) : !list.length ? (
-          <div className="rounded-xl border border-dashed border-slate-300 px-4 py-6 text-center text-sm text-slate-500">Belum ada oiban. Isi lot dan nomor oiban di atas, lalu klik Tambah.</div>
+          <div className="rounded-xl border border-dashed border-slate-300 px-4 py-6 text-center text-sm text-slate-500">Belum ada oiban. Isi part, lot dan nomor oiban di atas (bisa beberapa baris), lalu klik Simpan oiban.</div>
         ) : (
           <div className="overflow-hidden rounded-xl ring-1 ring-slate-200">
             <div className="hidden grid-cols-[minmax(0,1.1fr)_minmax(0,2fr)_auto] gap-4 bg-slate-50 px-4 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-500 sm:grid">
