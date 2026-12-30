@@ -254,6 +254,21 @@ export default function InputMolding({
                         className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-right text-sm tabular-nums"
                         placeholder="0"
                       />
+                      <div className="mt-1 flex gap-1">
+                        {["0", "1", "2", "3"].map((p) => (
+                          <button
+                            key={p}
+                            type="button"
+                            onClick={() => setBaris(i, { ot: p === "0" ? "" : p })}
+                            className={`rounded-md px-2 py-0.5 text-xs font-semibold ${(b.ot || "0") === p ? "bg-amber-500 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}
+                          >
+                            {p}
+                          </button>
+                        ))}
+                      </div>
+                      {[0, 6].includes(new Date(`${tanggal}T00:00:00`).getDay()) && (
+                        <p className="mt-1 text-[11px] font-medium text-amber-700">Hari libur: semua jam dihitung lembur.</p>
+                      )}
                     </Field>
                     {f.baris.length > 1 ? (
                       <button type="button" onClick={() => set({ baris: f.baris.filter((_, j) => j !== i) })} className="h-10 rounded-lg px-3 text-sm font-medium text-rose-600 hover:bg-rose-50">

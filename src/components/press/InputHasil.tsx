@@ -504,6 +504,9 @@ export default function InputHasil({ tanggal, mesin, plan, hasil, stok = [], ope
                     <JamInput value={r.ot} placeholder="0" onChange={(v) => set(sel, { ot: v })} pilihan={["0", "1", "2", "3", "4"]} tone="amber" />
                   </Field>
                 </div>
+                {[0, 6].includes(new Date(`${tanggal}T00:00:00`).getDay()) && (
+                  <p className="mt-2 text-xs font-medium text-amber-700">Hari libur: semua jam kerja hari ini dihitung lembur di laporan.</p>
+                )}
               </Langkah>
 
               {/* Penyebab (wajib bila mati / kurang dari plan) */}
