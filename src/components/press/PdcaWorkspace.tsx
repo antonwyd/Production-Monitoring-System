@@ -37,7 +37,7 @@ type Save = { s: "idle" } | { s: "saving" } | { s: "saved"; at: string } | { s: 
 export default function PdcaWorkspace(props: {
   masalah?: Masalah; tindakan?: Tindakan[]; catatan?: Catatan[]; mesin: McOpt[]; loss?: LossHari[]; awal?: Partial<Masalah>; hak: Hak; today: string; stepAwal?: StepKey;
   /** Section pemilik PDCA. Barrel memakai line (Kakeishiki/Jiki) sebagai pengganti MC. */
-  proses?: "press" | "barel";
+  proses?: "press" | "barel" | "molding";
 }) {
   const { mesin, loss = [], hak, today } = props;
   const proses = props.proses ?? "press";
@@ -432,6 +432,11 @@ export default function PdcaWorkspace(props: {
               </button>
             )}
             <span className="flex-1" />
+            {baru && (f.judul.trim().length < 3 || !f.tanggal_mulai) && (
+              <span className="text-xs font-medium text-amber-700">
+                {f.judul.trim().length < 3 ? "Judul masalah minimal 3 huruf (contoh: MC 3 bocor)" : "Isi tanggal mulai terjadi"}
+              </span>
+            )}
             {baru ? (
               <button type="button" className={btnPri} disabled={busy || f.judul.trim().length < 3 || !f.tanggal_mulai} onClick={buat}>
                 {busy ? "Menyimpan..." : "Simpan & lanjut ke 5 Why →"}

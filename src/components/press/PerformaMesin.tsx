@@ -31,7 +31,7 @@ export default function PerformaMesin({ rows, stok, days, sd }: { rows: RingkasM
 
   const chips: { k: Filter; t: string; dot?: string }[] = [
     { k: "semua", t: "Semua" },
-    { k: "capai", t: "Capai plan", dot: "bg-emerald-500" },
+    { k: "capai", t: "Capai kapasitas", dot: "bg-emerald-500" },
     { k: "dekat", t: "Mendekati (90–99%)", dot: "bg-amber-500" },
     { k: "bawah", t: "Di bawah 90%", dot: "bg-rose-500" },
   ];
@@ -42,7 +42,7 @@ export default function PerformaMesin({ rows, stok, days, sd }: { rows: RingkasM
         <div>
           <h2 className="text-[17px] font-semibold text-slate-900">Performa mesin</h2>
           <p className="mt-0.5 text-[13px] text-slate-500">
-            {rows.length} MC dengan plan s/d {Number(sd.slice(8))}/{Number(sd.slice(5, 7))} · {view === "mesin" ? "batang kecil = result tiap hari (hijau capai, merah kurang)" : "K = ribu pcs, arahkan kursor untuk angka penuh"}
+            {rows.length} MC, target = kapasitas, s/d {Number(sd.slice(8))}/{Number(sd.slice(5, 7))} · {view === "mesin" ? "batang kecil = result tiap hari (hijau capai, merah kurang)" : "K = ribu pcs, arahkan kursor untuk angka penuh"}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

@@ -9,6 +9,7 @@ import { addDays, todayJakarta } from "@/lib/dates";
 import { supaReady } from "@/lib/db/supa";
 import { dashboard, stokPress } from "@/lib/press/data";
 import { daysOfMonth } from "@/lib/press/logic";
+import { hariKerjaNormal, indukHarian } from "@/lib/kapasitas";
 
 export const metadata = { title: "Press: Dashboard · PPCIMS" };
 export const dynamic = "force-dynamic";
@@ -34,23 +35,25 @@ export default async function PressPage({ searchParams }: { searchParams: Promis
   const sdPilih = q.sd && /^\d{4}-\d{2}-\d{2}$/.test(q.sd) && q.sd.startsWith(bulan) ? q.sd : null;
   const batas = today < days[0] ? days[0] : today > days.at(-1)! ? days.at(-1)! : today;
   let sd = sdPilih ?? batas;
-  let [{ uploads, rows }, masalah, stok] = await Promise.all([dashboard(bulan, sd), daftarMasalah(), stokPress(bulan, sd)]);
+  let [{ rows, induk }, masalah, stok] = await Promise.all([dashboard(bulan, sd), daftarMasalah(), stokPress(bulan, sd)]);
   if (!sdPilih) {
     const terakhir = days.filter((d) => d <= sd && rows.some((r) => r.hari[days.indexOf(d)]?.actual != null)).at(-1);
     if (terakhir && terakhir < sd) {
       sd = terakhir;
-      [{ uploads, rows }, stok] = await Promise.all([dashboard(bulan, sd), stokPress(bulan, sd)]);
+      [{ rows, induk }, stok] = await Promise.all([dashboard(bulan, sd), stokPress(bulan, sd)]);
     }
   }
-  const exec = uploads.at(-1);
+  const adaTarget = rows.some((r) => r.planBulan > 0);
   const bulanDepan = geserBulan(bulan, 1);
 
   // ---- Angka utama ----
   const planSd = rows.reduce((a, r) => a + r.planSd, 0);
   const actSd = rows.reduce((a, r) => a + r.actualSd, 0);
-  const planBulan = rows.reduce((a, r) => a + r.planBulan, 0);
-  const awalBulan = rows.reduce((a, r) => a + r.originalBulan, 0);
+  const kapBulan = rows.reduce((a, r) => a + r.planBulan, 0);
+  const iH = indukHarian(induk, days, hariKerjaNormal);
+  const indukSd = days.reduce((a, d, i) => a + (d <= sd ? iH[i] : 0), 0);
   const ach = planSd ? actSd / planSd : null;
+  const achInduk = induk ? actSd / induk : null;
   const jam = rows.reduce((a, r) => a + r.jamNormal + r.jamOt, 0);
   const jamPlan = rows.reduce((a, r) => a + r.hari.filter((h) => h.plan > 0 && h.tanggal <= sd).length * Number(r.mesin.jam_plan_hari ?? 8), 0);
   const S = stok.rows.reduce((a, r) => ({ awal: a.awal + r.awal, kirim: a.kirim + r.kirim, akhir: a.akhir + r.akhir }), { awal: 0, kirim: 0, akhir: 0 });
@@ -66,6 +69,8 @@ export default async function PressPage({ searchParams }: { searchParams: Promis
     plan: rows.reduce((a, r) => a + r.hari[i].plan, 0),
     act: d <= sd && rows.some((r) => r.hari[i].actual != null) ? rows.reduce((a, r) => a + (r.hari[i].actual ?? 0), 0) : null,
   }));
+  // Kumulatif bulanan dibanding Plan Induk PPIC (dibagi rata ke hari kerja).
+  const harianInduk: Harian[] = harian.map((h, i) => ({ ...h, plan: iH[i] }));
   const hariIsi = harian.filter((x) => x.act != null);
   const hariCapai = hariIsi.filter((x) => x.act! >= x.plan).length;
 
@@ -77,11 +82,11 @@ export default async function PressPage({ searchParams }: { searchParams: Promis
           active="dash"
           canInput={canInput}
           title={`Produksi ${namaBulan(bulan)}`}
-          sub={<>Data s/d {nTgl(sd)}{!sdPilih && sd < batas ? " (input terakhir)" : ""} · diperbarui {jamSekarang()} WIB · Plan {exec ? (exec.revisi === 0 ? "Awal" : `eksekusi rev ${exec.revisi}`) : <b className="text-amber-700">belum diisi PPIC</b>}</>}
+          sub={<>Data s/d {nTgl(sd)}{!sdPilih && sd < batas ? " (input terakhir)" : ""} · diperbarui {jamSekarang()} WIB · Plan Induk {induk ? `${nK(induk)} pcs` : <b className="text-amber-700">belum diisi PPIC</b>}</>}
           actions={
             <>
               <Stepper label={namaBulan(bulan)} prev={`/press?bulan=${geserBulan(bulan, -1)}`} next={bulanDepan <= today.slice(0, 7) ? `/press?bulan=${bulanDepan}` : null} />
-              <DownloadMenu secondary links={[{ label: "Presentasi (PowerPoint)", hint: "Lihat pratinjau slide dulu, lalu unduh", href: `/press/presentasi?bulan=${bulan}&sd=${sd}` }, { label: "Laporan Excel", hint: `Ringkasan, harian + grafik, qty per MC, stok & kirim, hasil input, PDCA · s/d ${nTgl(sd)}`, href: `/api/press/laporan.xlsx?bulan=${bulan}&sd=${sd}` }]} />
+              <DownloadMenu secondary links={[{ label: "Production Report (PDF / Excel / CSV)", hint: "Pratinjau laporan lengkap, cetak, unduh", href: `/press/laporan?bulan=${bulan}&sd=${sd}` }, { label: "Presentasi (PowerPoint)", hint: "Lihat pratinjau slide dulu, lalu unduh", href: `/press/presentasi?bulan=${bulan}&sd=${sd}` }, { label: "Laporan Excel", hint: `Ringkasan, harian + grafik, qty per MC, stok & kirim, hasil input, PDCA · s/d ${nTgl(sd)}`, href: `/api/press/laporan.xlsx?bulan=${bulan}&sd=${sd}` }]} />
               {canInput && (
                 <a href="/press/input" className="btn-primary h-10 px-4 text-sm">
                   + Input hasil
@@ -91,27 +96,34 @@ export default async function PressPage({ searchParams }: { searchParams: Promis
           }
         />
 
-        {!exec ? (
+        {!adaTarget ? (
           <Panel>
             <div className="py-12 text-center">
-              <div className="text-lg font-semibold text-slate-800">Belum ada plan untuk {namaBulan(bulan)}</div>
-              <p className="mt-1 text-sm text-slate-500">PPIC mengisi plan di modul PPIC. Setelah itu dashboard ini terisi otomatis.</p>
+              <div className="text-lg font-semibold text-slate-800">Kapasitas MC belum diisi</div>
+              <p className="mt-1 text-sm text-slate-500">Target harian diambil dari kapasitas tiap MC. Upload master kapasitas Press di modul PPIC.</p>
             </div>
           </Panel>
         ) : (
           <div className="grid min-w-0 gap-6 [&>*]:min-w-0">
             {/* ---- KPI ---- */}
             <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-              <Kpi icon={ICO.box} title="Result" help="Total pcs semua MC s/d tanggal data, dibanding Eksekusi Plan s/d tanggal yang sama. Plan Awal ditampilkan kalau berbeda." badge={{ t: pct(ach), tone: toneAch(ach) }}>
+              <Kpi icon={ICO.box} title="Result vs Plan Induk" help="Total pcs semua MC s/d tanggal data dibanding Plan Induk PPIC bulan ini. Target harian per MC = kapasitas 100%." badge={{ t: pct(achInduk), tone: toneAch(induk ? actSd / Math.max(indukSd, 1) : null) }}>
                 <KpiAngka value={actSd} unit="pcs" />
-                <Bar v={ach} />
+                <Bar v={achInduk} />
                 <div className="mt-auto flex justify-between border-t border-slate-100 pt-2.5 text-[13px] text-slate-500">
-                  <span>
-                    Plan s/d <b className="font-semibold tabular-nums text-slate-700">{n0(planSd)}</b>
+                  <span title="Plan Induk dibagi rata ke hari kerja s/d tanggal data">
+                    Plan s/d <b className="font-semibold tabular-nums text-slate-700">{induk ? n0(indukSd) : "–"}</b>
                   </span>
-                  <span title={`Eksekusi ${n0(planBulan)} pcs · Plan Awal ${n0(awalBulan)} pcs`}>
-                    Bulan <b className="font-semibold tabular-nums text-slate-700">{nK(planBulan)}</b>
-                    {awalBulan !== planBulan && <span className="ml-1 text-xs text-amber-700">(awal {nK(awalBulan)})</span>}
+                  <span>
+                    Plan Induk <b className="font-semibold tabular-nums text-slate-700">{induk ? nK(induk) : "belum ada"}</b>
+                  </span>
+                </div>
+                <div className="flex justify-between text-[12px] text-slate-400">
+                  <span>
+                    vs kapasitas s/d <b className="tabular-nums text-slate-600">{pct(ach)}</b>
+                  </span>
+                  <span>
+                    Kapasitas bulan <b className="tabular-nums text-slate-600">{nK(kapBulan)}</b>
                   </span>
                 </div>
               </Kpi>
@@ -128,7 +140,7 @@ export default async function PressPage({ searchParams }: { searchParams: Promis
                   </div>
                 </div>
               </Kpi>
-              <Kpi icon={ICO.clock} title="Running time" tone="blue" help="Jam jalan semua MC (normal + OT) dibanding plan: hari ada plan × running time standar MC." badge={{ t: pct(jamPlan ? jam / jamPlan : null), tone: toneAch(jamPlan ? jam / jamPlan : null) }}>
+              <Kpi icon={ICO.clock} title="Running time" tone="blue" help="Jam jalan semua MC (normal + OT) dibanding jam kerja per hari di master kapasitas × hari kerja." badge={{ t: pct(jamPlan ? jam / jamPlan : null), tone: toneAch(jamPlan ? jam / jamPlan : null) }}>
                 <KpiAngka value={jam} unit="jam" />
                 <Bar v={jamPlan ? jam / jamPlan : null} />
                 <div className="mt-auto flex justify-between border-t border-slate-100 pt-2.5 text-[13px] text-slate-500">
@@ -143,7 +155,7 @@ export default async function PressPage({ searchParams }: { searchParams: Promis
               <Kpi icon={ICO.alert} title="Perhatian" tone="rose" help="MC mati di input terakhir, MC yang result-nya di bawah plan, dan masalah PDCA yang masih Open." badge={{ t: `${matiSekarang.length} MC mati`, tone: matiSekarang.length ? "bad" : "ok" }}>
                 <ul className="space-y-1 text-[13px] text-slate-600">
                   <li className="flex justify-between">
-                    <span>MC di bawah plan</span>
+                    <span>MC di bawah kapasitas</span>
                     <b className={kurangMc.length ? "text-rose-600" : "text-emerald-600"}>{kurangMc.length} MC</b>
                   </li>
                   <li className="flex justify-between">
@@ -164,12 +176,12 @@ export default async function PressPage({ searchParams }: { searchParams: Promis
             <section className="grid grid-cols-1 gap-6 2xl:grid-cols-2 [&>*]:min-w-0">
               <Panel
                 title="Result harian"
-                sub={`${hariCapai} dari ${hariIsi.length} hari capai plan`}
+                sub={`${hariCapai} dari ${hariIsi.length} hari capai kapasitas`}
                 right={
                   <div className="flex flex-wrap gap-3 text-xs text-slate-500">
-                    <Leg c="#10b981" t="Capai plan" />
-                    <Leg c="#f43f5e" t="Di bawah plan" />
-                    <Leg c="#0f172a" t="Plan" line />
+                    <Leg c="#10b981" t="Capai kapasitas" />
+                    <Leg c="#f43f5e" t="Di bawah kapasitas" />
+                    <Leg c="#0f172a" t="Kapasitas" line />
                   </div>
                 }
               >
@@ -177,15 +189,15 @@ export default async function PressPage({ searchParams }: { searchParams: Promis
               </Panel>
               <Panel
                 title="Kumulatif bulan ini"
-                sub={`Result ${n0(actSd)} vs plan ${n0(planSd)} s/d ${nTgl(sd)}`}
+                sub={induk ? `Result ${n0(actSd)} vs Plan Induk ${n0(indukSd)} s/d ${nTgl(sd)}` : "Plan Induk belum diisi PPIC"}
                 right={
                   <div className="flex flex-wrap gap-3 text-xs text-slate-500">
-                    <Leg c={actSd >= planSd ? "#10b981" : "#e11d48"} t="Result" line />
-                    <Leg c="#334155" t="Plan" line dash />
+                    <Leg c={actSd >= indukSd ? "#10b981" : "#e11d48"} t="Result" line />
+                    <Leg c="#334155" t="Plan Induk" line dash />
                   </div>
                 }
               >
-                <GrafikKumulatif data={harian} />
+                <GrafikKumulatif data={harianInduk} />
               </Panel>
             </section>
 

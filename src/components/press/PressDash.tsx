@@ -245,6 +245,8 @@ function Spark({ r }: { r: RingkasMc }) {
 /** Satu baris per MC: hasil vs plan, tren harian, running time, kirim ke Barrel, stok. */
 export function TabelMc({ rows, stok, sd }: { rows: RingkasMc[]; stok: StokMc[]; sd: string }) {
   const S = new Map(stok.map((s) => [s.mesin.id, s]));
+  /** Molding memakai stok per type, jadi kolom Kirim/Stok per MC disembunyikan bila stok kosong. */
+  const adaStok = stok.length > 0;
   const th = "px-3 py-3 text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500";
   return (
     <div className="overflow-x-auto">
@@ -257,8 +259,8 @@ export function TabelMc({ rows, stok, sd }: { rows: RingkasMc[]; stok: StokMc[];
             <th className={`${th} w-[150px]`}>Pencapaian</th>
             <th className={th}>Harian 1–31</th>
             <th className={`${th} text-right`}>Jam jalan</th>
-            <th className={`${th} text-right text-violet-700`}>Kirim</th>
-            <th className={`${th} text-right`}>Stok</th>
+            {adaStok && <th className={`${th} text-right text-violet-700`}>Kirim</th>}
+            {adaStok && <th className={`${th} text-right`}>Stok</th>}
             <th className={`${th} pr-5 text-right`}>Aksi</th>
           </tr>
         </thead>
@@ -305,8 +307,8 @@ export function TabelMc({ rows, stok, sd }: { rows: RingkasMc[]; stok: StokMc[];
                   <span className="text-slate-400"> / {n0(jamPlan)} j</span>
                 </td>
 
-                <td className="px-3 text-right font-semibold text-violet-700">{s?.kirim ? n0(s.kirim) : <span className="font-normal text-slate-300">–</span>}</td>
-                <td title={s ? `${n0(s.akhir)} pcs` : undefined} className={`px-3 text-right font-semibold ${s && s.akhir < 0 ? "text-rose-600" : "text-slate-900"}`}>{s ? n0(s.akhir) : "-"}</td>
+                {adaStok && <td className="px-3 text-right font-semibold text-violet-700">{s?.kirim ? n0(s.kirim) : <span className="font-normal text-slate-300">–</span>}</td>}
+                {adaStok && <td title={s ? `${n0(s.akhir)} pcs` : undefined} className={`px-3 text-right font-semibold ${s && s.akhir < 0 ? "text-rose-600" : "text-slate-900"}`}>{s ? n0(s.akhir) : "-"}</td>}
                 <td className="py-3 pl-3 pr-5 text-right">
                   <McGrafik kode={r.mesin.kode} type={r.type || r.mesin.type_utama || "-"} operator={r.operator} planSd={r.planSd} actualSd={r.actualSd} planBulan={r.planBulan} data={r.hari.map((h) => ({ d: h.tanggal, plan: h.plan, act: h.tanggal <= sd ? h.actual : null, mati: h.mati, ket: h.penyebab }))} />
                 </td>

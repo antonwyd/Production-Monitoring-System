@@ -67,6 +67,8 @@ export type SectionReport = {
   parts: PartLine[];
   quality: { qty: number; ng: number; rate: number | null; top: { name: string; qty: number; share: number }[] };
   progress?: Progress;
+  /** Orang yang lapor + jam orang (menit orang Normal/OT dari Input), untuk laporan manpower PPIC. Tidak dipakai laporan QA. */
+  orang?: { jumlah: number; jamNormal: number; jamOt: number };
 };
 
 export type PartLine = { part: string; category: string; qty: number; qtyOt: number; share: number; ng: number; rate: number | null; topNg: string };
@@ -204,6 +206,11 @@ export function buildSection(
     }
   }
   if (def.unit === "member") acc.units = members;
+  const orang = {
+    jumlah: members.size,
+    jamNormal: mine.reduce((a, r) => a + (Number(r[6]) || 0), 0) / 60,
+    jamOt: mine.reduce((a, r) => a + (Number(r[8]) || 0), 0) / 60,
+  };
 
   // Per part & kualitas (NG1..NG10 di kolom 12..21, nama jenis NG dari grup NG kategori)
   const ngLabel = (cat: string, i: number) => ngNames[cat]?.[i] || `NG${i + 1}`;
@@ -296,6 +303,7 @@ export function buildSection(
 
   return {
     def,
+    orang,
     columns,
     daily,
     total: { plan: planProd ?? 0, cols: totCols, total: production, balance: production - (planProd ?? 0) },

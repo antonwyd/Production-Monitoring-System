@@ -23,10 +23,21 @@ export async function POST(req: Request) {
     const s = await requireApiRole(PLAN_EDIT);
     const b = Body.parse(await readJson(req));
     if (!isValidMonth(b.month)) throw new HttpError(400, "Bulan tidak valid.");
-    if (!SECTIONS.some((x) => x.key === b.section)) throw new HttpError(400, "Section tidak dikenal.");
+    if (!SECTIONS.some((x) => x.key === b.section))
+      throw new HttpError(400, "Section tidak dikenal.");
     if (!b.production) throw new HttpError(422, "Isi plan produksi.");
-    if (!b.workDays.length) throw new HttpError(422, "Pilih minimal satu hari kerja.");
-    await simpanAwalQa({ ...b, production: Math.round(b.production), units: Math.round(b.units), workDays: [...new Set(b.workDays)].sort((x, y) => x - y) }, s.name, s.role);
+    if (!b.workDays.length)
+      throw new HttpError(422, "Pilih minimal satu hari kerja.");
+    await simpanAwalQa(
+      {
+        ...b,
+        production: Math.round(b.production),
+        units: Math.round(b.units),
+        workDays: [...new Set(b.workDays)].sort((x, y) => x - y),
+      },
+      s.name,
+      s.role,
+    );
     return Response.json({ ok: true });
   });
 }

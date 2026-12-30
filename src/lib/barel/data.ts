@@ -51,9 +51,18 @@ export async function dataInput(tanggal: string) {
     planType(bulan),
   ]);
   const k = kalender(bulan, kal);
-  // Type yang "biasa dipakai" per line: ada plan bulan ini atau pernah diinput 31 hari terakhir. Sisanya dilipat.
+  // Type yang "sering diproduksi" per line (urut paling sering): dari 10 hari input terakhir line itu,
+  // type yang muncul >= 2 hari (bila riwayat < 3 hari: semua yang pernah muncul). Tanpa riwayat: type yang ada plan bulan ini.
   const dipakai = Object.fromEntries(
-    LINES.map((line) => [line, [...new Set([...plan.filter((p) => p.line === line && Number(p.plan_pcs) > 0).map((p) => p.type_id), ...riwayat.filter((h) => h.line === line).map((h) => h.type_id)])]]),
+    LINES.map((line) => {
+      const rw = riwayat.filter((h) => h.line === line && Number(h.mc_reg) + Number(h.mc_ot) > 0);
+      if (!rw.length) return [line, [...new Set(plan.filter((p) => p.line === line && Number(p.plan_pcs) > 0).map((p) => p.type_id))]];
+      const hari = [...new Set(rw.map((h) => h.tanggal))].slice(0, 10);
+      const frek = new Map<number, number>();
+      for (const h of rw) if (hari.includes(h.tanggal)) frek.set(h.type_id, (frek.get(h.type_id) ?? 0) + 1);
+      const min = hari.length < 3 ? 1 : 2;
+      return [line, [...frek].filter(([, n]) => n >= min).sort((a, b) => b[1] - a[1]).map(([id]) => id)];
+    }),
   ) as Record<Line, number[]>;
   // Input terakhir sebelum tanggal ini per line, untuk tombol "Salin dari ...".
   const sebelum = Object.fromEntries(

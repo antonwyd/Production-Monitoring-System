@@ -1150,7 +1150,7 @@ export async function apiRows(from: string, to: string) {
   // B..AN: B tanggal input, C..W isi, AA STKI, AH/AI/AJ tanggal/member/kategori, AM/AN menit MC.
   // B..J: B tanggal input, C member, D jenis, E menit, F keterangan, H/I tanggal/member otomatis, J "OT".
   const grid = inputGrid();
-  const [[prodG, ltG], m] = await Promise.all([grid.data, readMaster()]);
+  const [[prodG, ltG], m, periode] = await Promise.all([grid.data, readMaster(), bacaStandarPeriode()]);
   const n = (v: unknown) => Number(v) || 0;
   const opt = (v: unknown) => (v === "" || v === null || v === undefined ? "" : Number(v) || 0);
   const prod: (string | number)[][] = [];
@@ -1160,8 +1160,12 @@ export async function apiRows(from: string, to: string) {
     const ng = Array.from({ length: 10 }, (_, i) => n(r[12 + i]));
     const cat = s(r[34]) || s(r[2]);
     // 23/24 = menit MC normal/OT ("" untuk baris lama atau part non-mesin), 25 = Standar MC PF (pcs/jam), 26 = catatan NG Lain-lain
-    const mcStd = m.stdMc[`${cat}|${s(r[3])}|${s(r[4])}`] || 0;
-    prod.push([d, s(r[33]) || s(r[1]), cat, s(r[3]), s(r[4]), n(r[5]), n(r[6]), n(r[7]), n(r[8]), s(r[9]), s(r[10]), s(r[11]), ...ng, n(r[25]), opt(r[37]), opt(r[38]), mcStd, s(r[47])]);
+    // Standar per periode (tab "Standar Periode"): versi terakhir yang berlaku pada bulan laporan. Tanpa versi -> Master Data.
+    const key = `${cat}|${s(r[3])}|${s(r[4])}`;
+    const sp = standarPada(periode, `${cat}|${s(r[3])}|${s(r[4]) || "-"}`, d);
+    const mcStd = sp ? sp[1] : m.stdMc[key] || 0;
+    const stki = sp && sp[0] > 0 ? sp[0] : n(r[25]);
+    prod.push([d, s(r[33]) || s(r[1]), cat, s(r[3]), s(r[4]), n(r[5]), n(r[6]), n(r[7]), n(r[8]), s(r[9]), s(r[10]), s(r[11]), ...ng, stki, opt(r[37]), opt(r[38]), mcStd, s(r[47])]);
   }
   const lost: (string | number)[][] = [];
   for (const r of ltG) {
@@ -1245,6 +1249,54 @@ export async function hapusLangganan(rows: number[]) {
 /** NIK member dari Master Data (untuk mencocokkan langganan). */
 export async function nikMember(nama: string): Promise<string> {
   return (await readMaster()).nik[nama] ?? "";
+}
+
+/* ---------- Standar per periode: tab "Standar Periode" (Berlaku mulai | Kategori | Part | Type | STKI | Std MC) ---------- */
+
+export const SHEET_STANDAR = "Standar Periode";
+/** key "Kategori|Part|Type" -> versi urut naik [berlaku YYYY-MM, STKI, Std MC]. */
+export type StandarPeriode = Map<string, [string, number, number][]>;
+
+async function bacaStandarPeriode(): Promise<StandarPeriode> {
+  const map: StandarPeriode = new Map();
+  let g: Grid = [];
+  try {
+    [g] = await cachedGet(`${q(SHEET_STANDAR)}!A2:F`, "UNFORMATTED_VALUE", 300_000, true);
+  } catch {
+    return map;
+  }
+  for (const row of g ?? []) {
+    const b = bulanDari(row[0]);
+    const key = `${s(row[1])}|${s(row[2])}|${s(row[3]) || "-"}`;
+    if (!b || !s(row[1]) || !s(row[2])) continue;
+    const list = map.get(key) ?? [];
+    list.push([b, Number(row[4]) || 0, Number(row[5]) || 0]);
+    map.set(key, list);
+  }
+  for (const l of map.values()) l.sort((a, b) => a[0].localeCompare(b[0]));
+  return map;
+}
+
+/** "2026-10", "2026-10-01", Date serial Sheets atau "Okt 2026" -> "YYYY-MM". */
+function bulanDari(v: unknown): string {
+  if (typeof v === "number" && v > 20000) {
+    const d = new Date(Date.UTC(1899, 11, 30) + v * 86400000);
+    return d.toISOString().slice(0, 7);
+  }
+  const m = s(v).match(/^(\d{4})-(\d{1,2})/);
+  return m ? `${m[1]}-${m[2].padStart(2, "0")}` : "";
+}
+
+/** Standar [STKI, Std MC] yang berlaku untuk key pada tanggal d (versi terakhir dengan berlaku <= bulan d). */
+export function standarPada(p: StandarPeriode, key: string, d: string): [number, number] | null {
+  const l = p.get(key);
+  if (!l) return null;
+  const bln = d.slice(0, 7);
+  let hit: [string, number, number] | null = null;
+  for (const v of l) if (v[0] <= bln) hit = v;
+  // Tanggal sebelum versi pertama: pakai versi pertama (standar berlaku sejak awal QA live).
+  hit ??= l[0];
+  return [hit[1], hit[2]];
 }
 
 /* ---------- Kehadiran: member QA yang tidak masuk (ditandai leader), tab "Kehadiran" ---------- */

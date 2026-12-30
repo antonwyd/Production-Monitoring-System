@@ -4,6 +4,9 @@ import { daysOfMonth, ringkas, type Hasil, type Mesin, type PlanCell } from "./l
 import type { ParsedPlan } from "./planXlsx";
 import { todayJakarta } from "../dates";
 import { alasanValid, batasPlanAwal, planAwalTerkunci, tanggalTerkunci } from "../planLapis";
+import { selKapasitas } from "../kapasitas";
+import { bacaInduk } from "../planIndukData";
+import { totalInduk } from "../planInduk";
 import { basisTerawal, stokBulanan, stokSebelum, type HasilPcs, type Kirim, type StokAwal } from "./stok";
 
 const P = "press";
@@ -37,13 +40,27 @@ export async function hasilBulan(bulan: string): Promise<Hasil[]> {
   );
 }
 
+/** Target harian Press = kapasitas 100% tiap MC (std pcs/jam x jam kerja per hari), hari kerja Senin-Jumat + hari yang ada hasil. */
+export function targetKapasitas(bulan: string, mesin: Mesin[], hasil: { mesin_id: number; tanggal: string; type?: string | null }[], jamNormal = 8): PlanCell[] {
+  const ada = new Set(hasil.map((h) => `${h.mesin_id}|${h.tanggal}`));
+  return selKapasitas(
+    bulan,
+    mesin.map((m) => ({ id: m.id, aktif: m.aktif, type: m.type_utama, kapHari: m.std_pcs_jam ? Number(m.std_pcs_jam) * Number(m.jam_plan_hari ?? jamNormal) : null })),
+    (id, d) => ada.has(`${id}|${d}`),
+  );
+}
+
+/** Plan Induk PPIC section Press untuk bulan itu (0 = belum diisi). */
+export async function indukPress(bulan: string) {
+  return totalInduk(await bacaInduk(bulan), "press");
+}
+
 export async function dashboard(bulan: string, asOf: string) {
-  const [proses, mesin, uploads, hasil] = await Promise.all([prosesPress(), daftarMesin(), daftarUpload(bulan), hasilBulan(bulan)]);
-  const original = uploads[0];
-  const exec = uploads.at(-1);
-  const [o, e] = await Promise.all([original ? planCells(original.id) : [], exec && exec !== original ? planCells(exec.id) : null]);
-  const rows = ringkas(bulan, asOf, Number(proses.jam_normal) || 8, mesin, e ?? o, o, hasil);
-  return { proses, uploads, rows, hasil };
+  const [proses, mesin, uploads, hasil, induk] = await Promise.all([prosesPress(), daftarMesin(), daftarUpload(bulan), hasilBulan(bulan), indukPress(bulan)]);
+  const jam = Number(proses.jam_normal) || 8;
+  const target = targetKapasitas(bulan, mesin, hasil, jam);
+  const rows = ringkas(bulan, asOf, jam, mesin, target, target, hasil);
+  return { proses, uploads, rows, hasil, induk };
 }
 
 export type PlanBaris = { mesin_id: number; type: string | null; harian: Record<string, number> };
@@ -200,7 +217,8 @@ export async function dataInput(tanggal: string) {
     sel<Hasil>(`hasil_harian?proses=eq.${P}&tanggal=eq.${tanggal}&select=mesin_id,tanggal,type,pcs_ok,material_kg,jam_jalan,jam_ot,operator,mc_status,penyebab,kategori_4m,catatan,diinput_oleh,diinput_pada,diubah_oleh,diubah_pada`),
   ]);
   const exec = uploads.at(-1);
-  const [plan, st] = await Promise.all([exec ? sel<PlanCell>(`plan_harian?upload_id=eq.${exec.id}&tanggal=eq.${tanggal}&select=mesin_id,tanggal,qty,type`) : Promise.resolve([] as PlanCell[]), stokPress(bulan, tanggal)]);
+  const [proses, st] = await Promise.all([prosesPress(), stokPress(bulan, tanggal)]);
+  const plan = targetKapasitas(bulan, mesin, hasil, Number(proses.jam_normal) || 8).filter((c) => c.tanggal === tanggal);
   /** Stok tiap MC sebelum hari ini + kirim ke Barrel hari ini. */
   const stok = st.rows.map((r) => ({ mesin_id: r.mesin.id, sebelum: stokSebelum(r, tanggal), kirim: r.hari.find((h) => h.tanggal === tanggal)?.kirim ?? 0 }));
   return { mesin: mesin.filter((m) => m.aktif), plan, hasil, revisi: exec?.revisi ?? null, stok };
@@ -235,9 +253,8 @@ async function semua<T>(path: string): Promise<T[]> {
 }
 
 async function planExec(bulan: string): Promise<{ plan: PlanCell[]; revisi: number | null }> {
-  const uploads = await daftarUpload(bulan);
-  const exec = uploads.at(-1);
-  return { plan: exec ? await planCells(exec.id) : [], revisi: exec?.revisi ?? null };
+  const [mesin, hasil, proses] = await Promise.all([daftarMesin(), hasilBulan(bulan), prosesPress()]);
+  return { plan: targetKapasitas(bulan, mesin, hasil, Number(proses.jam_normal) || 8), revisi: null };
 }
 
 /** Tabel stok per MC (First Stock, Plan, Result, Out to Barrel, Last Stock, Running Time). */
