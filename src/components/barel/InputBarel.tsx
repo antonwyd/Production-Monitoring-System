@@ -96,9 +96,11 @@ export default function InputBarel({
   const [cells, setCells] = useState(init.cells);
   const [cat, setCat] = useState(init.cat);
   const [saved, setSaved] = useState(JSON.stringify(init));
-  const [fType, setFType] = useState("");
-  const [fKond, setFKond] = useState<keyof Cell>("reg");
-  const [fMc, setFMc] = useState("");
+  // Form seperti QA: beberapa baris type (M/c normal + lembur) sekali tambah ke log.
+  type FRow = { type: string; reg: string; ot: string };
+  const kosongRow = (): FRow => ({ type: "", reg: "", ot: "" });
+  const [fRows, setFRows] = useState<FRow[]>([kosongRow()]);
+  const setFRow = (i: number, p: Partial<FRow>) => setFRows((x) => x.map((r, j) => (j === i ? { ...r, ...p } : r)));
   const [filter, setFilter] = useState<"semua" | Line>("semua");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
@@ -212,21 +214,26 @@ export default function InputBarel({
   // Form "Tambah ke log": mengisi sel M/c yang sama dengan tabel lama (reguler / lembur per type).
   const opsi = types.filter((t) => pakai.has(t.id) || adaIsi(t));
   const lain = types.filter((t) => !opsi.includes(t));
-  const fT = types.find((t) => String(t.id) === fType);
-  const fQty = fT ? (qtyOf(fT, line) ?? 0) : 0;
-  const fAda = fT ? cells[line][fT.id][fKond] : "";
-  const fPcs = num(fMc) * fQty;
+  const fIsi = fRows.filter((r) => r.type && (r.reg.trim() !== "" || r.ot.trim() !== ""));
+  const fDobel = fRows.filter((r, i) => r.type && fRows.findIndex((x) => x.type === r.type) !== i).length > 0;
+  const fTot = fIsi.reduce((a, r) => {
+    const t = types.find((x) => String(x.id) === r.type);
+    return a + (num(r.reg) + num(r.ot)) * (t ? (qtyOf(t, line) ?? 0) : 0);
+  }, 0);
   function tambah(e: React.FormEvent) {
     e.preventDefault();
-    if (!fT) return setMsg({ ok: false, t: "Pilih part / type dulu." });
-    setCell(fT.id, fKond, fMc);
-    setFMc("");
+    if (!fIsi.length) return setMsg({ ok: false, t: "Pilih type dan isi jumlah M/c dulu." });
+    if (fDobel) return setMsg({ ok: false, t: "Ada type yang dipilih dua kali." });
+    for (const r of fIsi) {
+      const id = Number(r.type);
+      if (r.reg.trim() !== "") setCell(id, "reg", r.reg);
+      if (r.ot.trim() !== "") setCell(id, "ot", r.ot);
+    }
+    setFRows([kosongRow()]);
   }
-  function edit(L: Line, t: TypeRow, k: keyof Cell) {
+  function edit(L: Line, t: TypeRow, _k: keyof Cell) {
     setLine(L);
-    setFType(String(t.id));
-    setFKond(k);
-    setFMc(cells[L][t.id][k]);
+    setFRows([{ type: String(t.id), reg: cells[L][t.id].reg, ot: cells[L][t.id].ot }]);
     document.getElementById("form-barel")?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
   const hapus = (L: Line, id: number, k: keyof Cell) => setCells((c) => ({ ...c, [L]: { ...c[L], [id]: { ...c[L][id], [k]: "" } } }));
@@ -343,7 +350,7 @@ export default function InputBarel({
           <section id="form-barel" className="scroll-mt-4 rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70">
             <div className="border-b border-slate-100 pb-3">
               <div className="text-base font-bold text-slate-900">Tambah catatan produksi</div>
-              <div className="text-xs text-slate-500">Isi jumlah M/c per part. Pcs dihitung otomatis dari QTY per M/c di Master.</div>
+              <div className="text-xs text-slate-500">Isi jumlah M/c normal dan lembur per type, bisa beberapa type sekaligus. Pcs dihitung otomatis dari QTY per M/c di Master.</div>
             </div>
             <form onSubmit={tambah} className="mt-4 grid gap-4">
               <div>
@@ -361,79 +368,63 @@ export default function InputBarel({
                   ))}
                 </div>
               </div>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div>
-                  <label htmlFor="f-type" className={lbl}>
-                    Part / Type
-                  </label>
-                  <select id="f-type" className={txt} value={fType} onChange={(e) => setFType(e.target.value)}>
-                    <option value="">Pilih type…</option>
-                    <optgroup label="Biasa dipakai">
-                      {opsi.map((t) => (
-                        <option key={t.id} value={t.id}>
-                          {t.type} {t.d}
-                        </option>
-                      ))}
-                    </optgroup>
-                    {lain.length > 0 && (
-                      <optgroup label="Type lain">
-                        {lain.map((t) => (
-                          <option key={t.id} value={t.id}>
-                            {t.type} {t.d}
-                          </option>
-                        ))}
-                      </optgroup>
-                    )}
-                  </select>
-                </div>
-                <div>
-                  <span className={lbl}>Kondisi kerja</span>
-                  <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1">
-                    {(["reg", "ot"] as const).map((k) => (
-                      <button
-                        key={k}
-                        type="button"
-                        onClick={() => setFKond(k)}
-                        className={`rounded-lg py-2 text-sm font-semibold transition ${fKond === k ? (k === "ot" ? "bg-amber-500 text-white shadow-sm" : "bg-white text-slate-900 shadow-sm") : "text-slate-500 hover:text-slate-800"}`}
-                      >
-                        {k === "reg" ? "Normal" : "OT (lembur)"}
-                      </button>
-                    ))}
-                  </div>
-                </div>
+              <div className="grid gap-3">
+                {fRows.map((r, i) => {
+                  const t = types.find((x) => String(x.id) === r.type);
+                  const q = t ? (qtyOf(t, line) ?? 0) : 0;
+                  const pcs = (num(r.reg) + num(r.ot)) * q;
+                  const ada = t ? [cells[line][t.id].reg && `${cells[line][t.id].reg} normal`, cells[line][t.id].ot && `${cells[line][t.id].ot} lembur`].filter(Boolean).join(" · ") : "";
+                  return (
+                    <div key={i} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.2fr)_2rem] items-start gap-2 rounded-xl bg-slate-50 p-3 ring-1 ring-slate-200">
+                      <div className="col-span-3">
+                        <select aria-label={`Type baris ${i + 1}`} className={txt} value={r.type} onChange={(e) => setFRow(i, { type: e.target.value })}>
+                          <option value="">Pilih type…</option>
+                          <optgroup label="Biasa dipakai">
+                            {opsi.map((t) => (
+                              <option key={t.id} value={t.id}>
+                                {t.type} {t.d}
+                              </option>
+                            ))}
+                          </optgroup>
+                          {lain.length > 0 && (
+                            <optgroup label="Type lain">
+                              {lain.map((t) => (
+                                <option key={t.id} value={t.id}>
+                                  {t.type} {t.d}
+                                </option>
+                              ))}
+                            </optgroup>
+                          )}
+                        </select>
+                        {ada && <div className="mt-1 text-[11px] text-sky-700">Di log: {ada} M/c (akan diganti)</div>}
+                      </div>
+                      <div className="flex h-11 items-center justify-end">
+                        {fRows.length > 1 && (
+                          <button type="button" aria-label={`Hapus baris ${i + 1}`} onClick={() => setFRows((x) => x.filter((_, k) => k !== i))} className="rounded-lg px-2 text-sm font-semibold text-rose-600 hover:bg-rose-50">
+                            ✕
+                          </button>
+                        )}
+                      </div>
+                      <label className="block">
+                        <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500">Normal</span>
+                        <input aria-label={`M/c normal baris ${i + 1}`} inputMode="numeric" className={`${txt} text-right tabular-nums`} placeholder="0" value={r.reg} onChange={(e) => setFRow(i, { reg: clean(e.target.value) })} />
+                      </label>
+                      <label className="block">
+                        <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-amber-700">Lembur</span>
+                        <input aria-label={`M/c lembur baris ${i + 1}`} inputMode="numeric" className={`${txt} text-right tabular-nums`} placeholder="0" value={r.ot} onChange={(e) => setFRow(i, { ot: clean(e.target.value) })} />
+                      </label>
+                      <div className="col-span-2 text-right">
+                        <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500">Pcs</span>
+                        <div className="flex h-11 items-center justify-end rounded-xl bg-slate-50 px-3 text-sm font-bold tabular-nums text-slate-900 ring-1 ring-inset ring-slate-200">{pcs ? n0(pcs) : <span className="text-slate-300">otomatis</span>}</div>
+                        <div className={`mt-1 text-[11px] tabular-nums ${t && !q ? "font-semibold text-rose-600" : "text-slate-400"}`}>{t ? (q ? `${n0(q)} pcs / M/c` : "QTY belum di Master") : ""}</div>
+                      </div>
+                    </div>
+                  );
+                })}
+                <button type="button" onClick={() => setFRows((x) => [...x, kosongRow()])} className="justify-self-start rounded-lg px-2 py-1 text-sm font-semibold text-brand-700 hover:bg-brand-50">
+                  + Tambah type
+                </button>
               </div>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div>
-                  <span className={lbl}>Jumlah mesin (M/c)</span>
-                  <Spin
-                    aria="Jumlah M/c"
-                    value={fMc}
-                    onChange={(v) => setFMc(clean(v))}
-                    onStep={(d) =>
-                      setFMc((s) => {
-                        const v = Math.max(0, num(s) + d);
-                        return v ? String(v) : "";
-                      })
-                    }
-                    label="0"
-                    amber={fKond === "ot"}
-                  />
-                </div>
-                <div>
-                  <span className={lbl}>Output (pcs)</span>
-                  <div className="flex h-11 items-center justify-end rounded-xl bg-slate-50 px-3.5 text-base font-bold tabular-nums text-slate-900 ring-1 ring-inset ring-slate-200">
-                    {fPcs ? n0(fPcs) : <span className="text-slate-300">otomatis</span>}
-                  </div>
-                  <div className={`mt-1 text-xs tabular-nums ${fT && !fQty ? "font-semibold text-rose-600" : "text-slate-400"}`}>
-                    {fT ? (fQty ? `${n0(fQty)} pcs / M/c` : "QTY belum diisi di Master") : "M/c × QTY per M/c"}
-                  </div>
-                </div>
-              </div>
-              {fT && fAda && (
-                <div className="rounded-xl bg-sky-50 px-3 py-2 text-xs text-sky-900 ring-1 ring-inset ring-sky-100">
-                  Sudah ada {fAda} M/c {fKond === "ot" ? "lembur" : "normal"} untuk type ini. Simpan ke log akan menggantinya.
-                </div>
-              )}
               <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 pt-4">
                 {bisaSalin && prev && (
                   <button type="button" onClick={salin} className="mr-auto text-xs font-semibold text-brand-700 hover:underline">
@@ -443,16 +434,12 @@ export default function InputBarel({
                 <button
                   type="button"
                   className="btn-secondary h-10"
-                  onClick={() => {
-                    setFType("");
-                    setFMc("");
-                    setFKond("reg");
-                  }}
+                  onClick={() => setFRows([kosongRow()])}
                 >
                   Reset
                 </button>
-                <button type="submit" className="btn-primary h-10" disabled={!fT || fMc.trim() === ""}>
-                  {fAda ? "Perbarui log" : "Tambah ke log"}
+                <button type="submit" className="btn-primary h-10" disabled={!fIsi.length || fDobel}>
+                  {fIsi.length ? `Tambah ${fIsi.length} type ke log · ${n0(fTot)} pcs` : "Tambah ke log"}
                 </button>
               </div>
             </form>
@@ -648,51 +635,6 @@ export default function InputBarel({
   );
 }
 
-/** Input angka M/c dengan tombol − / + (besar, enak di HP). */
-function Spin({
-  value,
-  onChange,
-  onStep,
-  onKeyDown,
-  aria,
-  label,
-  amber,
-}: {
-  value: string;
-  onChange: (v: string) => void;
-  onStep: (d: number) => void;
-  onKeyDown?: (e: React.KeyboardEvent<HTMLInputElement>) => void;
-  aria: string;
-  label: string;
-  amber?: boolean;
-}) {
-  const isi = value.trim() !== "" && value !== "0";
-  const btn = `grid h-full w-9 shrink-0 place-items-center text-lg font-semibold transition active:scale-90 ${amber ? "text-amber-700 hover:bg-amber-100" : "text-slate-500 hover:bg-slate-100"}`;
-  return (
-    <div
-      className={`flex h-11 items-stretch overflow-hidden rounded-xl border bg-white shadow-sm transition focus-within:ring-4 ${amber ? "border-amber-200 focus-within:border-amber-400 focus-within:ring-amber-100" : "border-slate-200 focus-within:border-brand-500 focus-within:ring-brand-100"} ${isi ? (amber ? "bg-amber-50" : "border-emerald-300") : ""}`}
-    >
-      <button type="button" tabIndex={-1} aria-label={`Kurangi ${aria}`} className={btn} onClick={() => onStep(-1)}>
-        −
-      </button>
-      <input
-        data-mc
-        enterKeyHint="next"
-        onKeyDown={onKeyDown}
-        inputMode="decimal"
-        aria-label={aria}
-        placeholder={label}
-        className={`min-w-0 flex-1 bg-transparent text-center text-base font-bold tabular-nums outline-none placeholder:text-[11px] placeholder:font-medium placeholder:text-slate-300 sm:placeholder:text-transparent ${amber ? "text-amber-800" : "text-slate-900"}`}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        onFocus={(e) => e.currentTarget.select()}
-      />
-      <button type="button" tabIndex={-1} aria-label={`Tambah ${aria}`} className={btn} onClick={() => onStep(1)}>
-        +
-      </button>
-    </div>
-  );
-}
 
 /** Ringkasan kedua line untuk bar simpan. */
 function Ringkas({ H, compact }: { H: Record<Line, { mcReg: number; execMc: number; pcs: number; ach: number | null; diisi: boolean; tidak: boolean }>; compact?: boolean }) {
