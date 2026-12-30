@@ -216,8 +216,12 @@ export default function InputBarel({
   const lain = types.filter((t) => !tampil.includes(t));
   // Yang sudah diisi tampil paling atas, lalu sisanya; bisa disaring & dicari.
   const q = cari.trim().toLowerCase();
+  const urutan = (t: TypeRow) => {
+    const i = dipakai[line].indexOf(t.id);
+    return i < 0 ? 999 : i;
+  };
   const baris = [...tampil]
-    .sort((a, b) => Number(adaIsi(b)) - Number(adaIsi(a)))
+    .sort((a, b) => Number(adaIsi(b)) - Number(adaIsi(a)) || urutan(a) - urutan(b))
     .filter((t) => (saring === "semua" ? true : saring === "terisi" ? adaIsi(t) : !adaIsi(t)))
     .filter((t) => !q || `${t.type} ${t.d}`.toLowerCase().includes(q));
   const nTerisi = tampil.filter(adaIsi).length;
