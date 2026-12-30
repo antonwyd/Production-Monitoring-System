@@ -94,6 +94,28 @@ body {
 @utility anim-pop {
   animation: ring-pop .22s cubic-bezier(.2,.7,.2,1) both;
 }
+/* Grafik: batang tumbuh dari bawah, garis tergambar, area & label muncul pelan. */
+@keyframes rise-y { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@keyframes draw-line { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes fade-late { from { opacity: 0; } to { opacity: var(--o, 1); } }
+@keyframes ping-soft { 0% { transform: scale(1); opacity: .5; } 80%, 100% { transform: scale(2.6); opacity: 0; } }
+@utility anim-rise {
+  transform-box: fill-box;
+  transform-origin: bottom;
+  animation: rise-y .6s cubic-bezier(.2,.7,.2,1) both;
+}
+@utility anim-draw {
+  stroke-dasharray: 1;
+  animation: draw-line 1.2s cubic-bezier(.4,0,.2,1) both;
+}
+@utility anim-late {
+  animation: fade-late .5s ease both;
+}
+@utility anim-ping {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ping-soft 2.2s cubic-bezier(0,0,.2,1) 1.4s infinite;
+}
 @utility spin-slow {
   animation: spin-slow 1.6s linear infinite;
 }
@@ -169,3 +191,5 @@ html:not([data-lang="ja"]) .lang-light .lang-id, html[data-lang="ja"] .lang-ligh
 }
 /* v7.11 (Anton 28 Des 2026): login member (/masuk) mengikuti warna form laporan */
 .tema-form { --color-brand-50: #FCEEF3; --color-brand-100: #F9DCE6; --color-brand-600: #D6336C; --color-brand-700: #B02A5B; --color-brand-900: #5A1630; }
+/* Animasi ditahan sampai terlihat (komponen Muncul). */
+.tunda .anim-rise, .tunda .anim-draw, .tunda .anim-late, .tunda .anim-in, .tunda .anim-bar { animation-play-state: paused; }
