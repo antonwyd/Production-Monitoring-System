@@ -159,8 +159,27 @@ export async function planVsActual(
           mcJalan: d.rows.filter((r) => r.actualSd > 0).length,
           mcTotal: d.rows.length,
           orang: null,
-          jamOt: d.rows.some((r) => r.hari.some((h) => h.ot != null))
-            ? d.rows.reduce((a, r) => a + (r.jamOt ?? 0), 0)
+          // Jam OT per MC dari Input Harian; Sabtu/Minggu (bukan hari kerja normal) semua jam = lembur.
+          jamOt: d.rows.some((r) =>
+            r.hari.some(
+              (h) =>
+                h.ot != null || (!hariKerjaNormal(h.tanggal) && h.jam != null),
+            ),
+          )
+            ? d.rows.reduce(
+                (a, r) =>
+                  a +
+                  r.hari.reduce(
+                    (b, h) =>
+                      b +
+                      (h.tanggal <= (sd ?? "") ? Number(h.ot ?? 0) : 0) +
+                      (h.tanggal <= (sd ?? "") && !hariKerjaNormal(h.tanggal)
+                        ? Number(h.jam ?? 0)
+                        : 0),
+                    0,
+                  ),
+                0,
+              )
             : null,
         },
       ],
@@ -216,7 +235,16 @@ export async function planVsActual(
       mcJalan: null,
       mcTotal: null,
       orang: null,
-      jamOt: sd ? d.lines[k].r.jamOt : null,
+      // M/c lembur ÷ M/c per jam; hari libur kalender Barrel (Sab/Min) M/c reguler juga dihitung lembur.
+      jamOt: sd
+        ? d.lines[k].r.jamOt +
+          (d.lines[k].r.mcReg > 0
+            ? (d.lines[k].r.jamActual / d.lines[k].r.mcReg) *
+              d.lines[k].hari
+                .filter((h) => h.tanggal <= sd && !h.kerja)
+                .reduce((a, h) => a + h.mcReg, 0)
+            : 0)
+        : null,
     }));
     return {
       ...base,
@@ -261,8 +289,7 @@ export async function planVsActual(
         actual: x.progress?.result ?? null,
         mcJalan:
           x.def.unit === "machine"
-            ? (x.lines.find((l) => l.label === "Machine")?.result ??
-              null)
+            ? (x.lines.find((l) => l.label === "Machine")?.result ?? null)
             : null,
         mcTotal: null,
         orang: x.orang ?? null,
