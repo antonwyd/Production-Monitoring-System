@@ -446,6 +446,7 @@ const gaya = {
   margin: { left: 10, right: 10, top: 26, bottom: 12 },
 };
 
+/** Plan Induk 1 lembar A4 landscape: kop, ringkasan per section, tabel per part, pengesahan. */
 export function indukPdf(
   bulan: string,
   sel: SelInduk[],
@@ -453,78 +454,161 @@ export function indukPdf(
   turunan: Turunan[],
 ): Buffer {
   const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
-  const sub = `Plan Induk PPIC · ${namaBulan(bulan)} · PIC ${info?.pic ?? "-"} · Up date ${info?.update_tgl ? formatDateId(info.update_tgl) : "-"}`;
-  pdfKop(doc, "Plan Production PT. Takai Seiki Indonesia", sub);
-  autoTable(doc, {
-    ...gaya,
-    startY: 26,
-    head: [["Section", "Plan Induk", "Di sistem", "Selisih", "Keterangan"]],
-    body: turunan
-      .filter((t) => t.induk || t.turunan)
-      .map((t) => {
-        const s = t.turunan == null ? null : t.turunan - t.induk;
-        const ket =
-          t.turunan == null
-            ? "Belum ada modul"
-            : t.mode === "kapasitas"
-              ? s! >= 0
-                ? "Kapasitas cukup"
-                : "Kapasitas kurang"
-              : Math.abs(s!) <= 5
-                ? "Sesuai"
-                : "Beda";
-        return [
-          t.nama,
-          int(t.induk),
-          t.turunan == null ? "-" : int(t.turunan),
-          s == null
-            ? "-"
-            : (s > 0 ? "+" : "") + Math.round(s).toLocaleString("id-ID"),
-          `${ket} · ${t.label}`,
-        ];
-      }),
-    columnStyles: {
-      1: { halign: "right" },
-      2: { halign: "right" },
-      3: { halign: "right" },
-    },
-  });
+  const W = doc.internal.pageSize.getWidth();
+  const H = doc.internal.pageSize.getHeight();
+  const M = 8;
+  const NAVY: RGB = [15, 23, 41];
   const { kolom, baris } = barisInduk(sel);
-  doc.addPage();
-  pdfKop(doc, "Plan Induk per part", sub);
+
+  // ---- Kop ----
+  doc.setFillColor(...NAVY).rect(0, 0, W, 21, "F");
+  doc.setFillColor(...MAROON).rect(0, 21, W, 1.1, "F");
+  doc.setFillColor(255, 255, 255).roundedRect(M, 4, 9 * LOGO_RATIO + 4, 13, 1.5, 1.5, "F");
+  doc.addImage(LOGO_PNG_BASE64, "PNG", M + 2, 6, 9 * LOGO_RATIO, 9);
+  const xT = M + 9 * LOGO_RATIO + 9;
+  doc.setFont("helvetica", "bold").setFontSize(15).setTextColor(255, 255, 255);
+  doc.text("PLAN PRODUCTION", xT, 10.5);
+  doc.setFont("helvetica", "normal").setFontSize(8.5).setTextColor(203, 213, 225);
+  doc.text("PT. Takai Seiki Indonesia  ·  Plan Induk PPIC  ·  FR/PPC/02", xT, 16);
+  const meta: [string, string][] = [
+    ["Periode", namaBulan(bulan)],
+    ["Up date", info?.update_tgl ? formatDateId(info.update_tgl) : info?.diubah_pada ? formatDateId(info.diubah_pada.slice(0, 10)) : "-"],
+    ["PIC", info?.pic || info?.diubah_oleh || "-"],
+    ["No.", `PPC/PI/${bulan.replace("-", "")}`],
+  ];
+  let xm = W - M;
+  for (const [l, v] of [...meta].reverse()) {
+    doc.setFont("helvetica", "bold").setFontSize(9);
+    const wv = Math.max(doc.getTextWidth(v), 14);
+    doc.setTextColor(255, 255, 255).text(v, xm, 15.5, { align: "right" });
+    doc.setFont("helvetica", "normal").setFontSize(6.5).setTextColor(148, 163, 184);
+    doc.text(l.toUpperCase(), xm, 9.5, { align: "right" });
+    xm -= wv + 7;
+  }
+
+  // ---- Ringkasan per section ----
+  const total: Record<string, number> = {};
+  for (const b of baris)
+    if (b.total) for (const k of kolom) total[k.k] = (total[k.k] ?? 0) + (b.qty[k.k] ?? 0);
+  const yK = 26;
+  const nK = Math.max(1, kolom.length);
+  const gap = 1.8;
+  const wK = (W - 2 * M - gap * (nK - 1)) / nK;
+  kolom.forEach((k, i) => {
+    const x = M + i * (wK + gap);
+    const t = turunan.find((x) => x.section === k.k);
+    doc.setFillColor(248, 250, 252).setDrawColor(226, 232, 240).setLineWidth(0.2);
+    doc.roundedRect(x, yK, wK, 13, 1.5, 1.5, "FD");
+    doc.setFillColor(...MAROON).rect(x, yK + 2.5, 0.8, 8, "F");
+    doc.setFont("helvetica", "bold").setFontSize(6.3).setTextColor(...MUTED);
+    doc.text(k.nama.toUpperCase(), x + 2.6, yK + 4.3);
+    doc.setFontSize(10.5).setTextColor(...INK);
+    doc.text(int(total[k.k]), x + 2.6, yK + 9.6);
+    let ket = "";
+    if (t && t.turunan != null && t.induk > 0) {
+      const sl = t.turunan - t.induk;
+      ket =
+        t.mode === "kapasitas"
+          ? sl >= 0 ? "kapasitas cukup" : "kapasitas kurang"
+          : Math.abs(sl) <= 5 ? "sesuai sistem" : "beda di sistem";
+    }
+    if (ket) {
+      doc.setFont("helvetica", "normal").setFontSize(5.4);
+      doc.setTextColor(...(ket.includes("kurang") || ket.includes("beda") ? MAROON : ([4, 120, 87] as RGB)));
+      doc.text(ket, x + 2.6, yK + 12);
+    }
+  });
+
+  // ---- Tabel per part: ukuran huruf menyesuaikan supaya muat 1 lembar ----
+  const body: string[][] = [];
+  const jenis: ("grup" | "part" | "grand")[] = [];
+  for (const b of baris) {
+    body.push(b.total ? [b.namaK.toUpperCase(), "", ...kolom.map((k) => int(b.qty[k.k]))] : [b.part, b.d, ...kolom.map((k) => int(b.qty[k.k]))]);
+    jenis.push(b.total ? "grup" : "part");
+  }
+  body.push(["TOTAL PRODUCTION", "", ...kolom.map((k) => int(total[k.k]))]);
+  jenis.push("grand");
+  const yT = yK + 16;
+  const bawah = 27; // catatan + pengesahan + footer
+  const tinggi = H - yT - bawah;
+  const rowH = Math.min(5.2, tinggi / (body.length + 1));
+  const fs = Math.max(5, Math.min(8, rowH * 1.75));
+  const padV = Math.max(0.25, (rowH - fs * 0.3528 * 1.15) / 2);
+  const wPart = 34;
+  const wD = 9;
+  const wN = (W - 2 * M - wPart - wD) / nK;
   autoTable(doc, {
-    ...gaya,
-    startY: 26,
-    styles: { ...gaya.styles, fontSize: 6.5, cellPadding: 1 },
-    head: [["Kelompok", "Part", "D", ...kolom.map((k) => k.nama)]],
-    body: baris.map((b) => [
-      b.total ? b.namaK : "",
-      b.total ? "TOTAL" : b.part,
-      b.d,
-      ...kolom.map((k) => int(b.qty[k.k])),
-    ]),
-    columnStyles: Object.fromEntries(
-      kolom.map((_, i) => [i + 3, { halign: "right" as const }]),
-    ),
+    startY: yT,
+    margin: { left: M, right: M, top: M, bottom: 6 },
+    theme: "plain",
+    pageBreak: "avoid",
+    rowPageBreak: "avoid",
+    head: [["Part / Type", "D", ...kolom.map((k) => k.nama)]],
+    body,
+    styles: {
+      font: "helvetica",
+      fontSize: fs,
+      cellPadding: { top: padV, bottom: padV, left: 1.6, right: 1.6 },
+      textColor: INK,
+      lineColor: [226, 232, 240],
+      lineWidth: { bottom: 0.1 },
+      minCellHeight: rowH,
+      valign: "middle",
+    },
+    headStyles: {
+      fillColor: NAVY,
+      textColor: [255, 255, 255],
+      fontStyle: "bold",
+      fontSize: fs + 0.4,
+      halign: "right",
+      lineWidth: 0,
+    },
+    columnStyles: {
+      0: { cellWidth: wPart, halign: "left" },
+      1: { cellWidth: wD, halign: "center", textColor: MUTED },
+      ...Object.fromEntries(kolom.map((_, i) => [i + 2, { cellWidth: wN, halign: "right" as const }])),
+    },
     didParseCell: (h) => {
-      if (h.section === "body" && baris[h.row.index]?.total) {
+      if (h.section === "head" && h.column.index < 2) h.cell.styles.halign = h.column.index ? "center" : "left";
+      if (h.section !== "body") return;
+      const j = jenis[h.row.index];
+      if (j === "grup") {
         h.cell.styles.fontStyle = "bold";
-        h.cell.styles.fillColor = [251, 241, 241];
+        h.cell.styles.fillColor = [251, 238, 238];
+        h.cell.styles.textColor = h.column.index === 0 ? MAROON : INK;
+      } else if (j === "grand") {
+        h.cell.styles.fontStyle = "bold";
+        h.cell.styles.fillColor = MAROON;
+        h.cell.styles.textColor = [255, 255, 255];
+      } else {
+        if (h.row.index % 2 === 0) h.cell.styles.fillColor = [250, 251, 252];
+        if (h.column.index === 0) h.cell.styles.cellPadding = { top: padV, bottom: padV, left: 4, right: 1.6 };
+        if (h.column.index > 1 && h.cell.raw === "-") h.cell.styles.textColor = [203, 213, 225];
       }
     },
   });
-  if (info?.catatan) {
-    const y = lastY(doc) + 6;
-    doc
-      .setFont("helvetica", "bold")
-      .setFontSize(9)
-      .setTextColor(...INK)
-      .text("Notes", 10, y);
-    doc
-      .setFont("helvetica", "normal")
-      .setFontSize(8)
-      .text(doc.splitTextToSize(info.catatan, 270), 10, y + 5);
-  }
+
+  // ---- Catatan + pengesahan ----
+  const hTtd = 16;
+  const yB = Math.min(Math.max(lastY(doc) + 3, H - bawah + 2), H - 9 - hTtd);
+  const wTtd = 30;
+  const xTtd = W - M - 3 * wTtd - 4;
+  doc.setFont("helvetica", "bold").setFontSize(7).setTextColor(...INK).text("Catatan", M, yB + 3);
+  doc.setFont("helvetica", "normal").setFontSize(6.8).setTextColor(...MUTED);
+  const cat = [
+    info?.catatan || "-",
+    "Plan Induk adalah patokan plan bulanan semua section. Angka dalam pcs.",
+  ];
+  doc.text(doc.splitTextToSize(cat.join("\n"), xTtd - M - 6), M, yB + 7);
+  ["Dibuat (PPIC)", "Diperiksa", "Disetujui"].forEach((l, i) => {
+    const x = xTtd + i * (wTtd + 2);
+    doc.setDrawColor(203, 213, 225).setLineWidth(0.2).rect(x, yB, wTtd, hTtd);
+    doc.setFillColor(241, 245, 249).rect(x, yB, wTtd, 4.5, "F");
+    doc.setFont("helvetica", "bold").setFontSize(6.3).setTextColor(...INK).text(l, x + wTtd / 2, yB + 3.2, { align: "center" });
+    if (i === 0 && (info?.pic || info?.diubah_oleh)) {
+      doc.setFont("helvetica", "normal").setFontSize(6.3).text(String(info?.pic || info?.diubah_oleh), x + wTtd / 2, yB + hTtd - 1.8, { align: "center" });
+    }
+  });
   pdfFooter(doc);
   return Buffer.from(doc.output("arraybuffer"));
 }
