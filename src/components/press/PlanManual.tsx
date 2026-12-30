@@ -3,13 +3,14 @@ import { useMemo, useRef, useState, type ClipboardEvent, type KeyboardEvent } fr
 import { capacityHari, daysOfMonth, type Mesin, type PlanCell } from "@/lib/press/logic";
 import { bacaTempelanBulan, pecahTabel, angkaSel } from "@/lib/press/tempel";
 import { fmtDigits, n0, nK, parseId } from "./ui";
+import { ALASAN_EKSEKUSI, batasPlanAwal, gabungAlasan, labelTanggal } from "@/lib/planLapis";
 
 type Baris = { mesin: Mesin; type: string; q: Record<string, string> };
 const HARI = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"];
 const dow = (d: string) => new Date(`${d}T00:00:00Z`).getUTCDay();
 const num = (s: string | undefined) => parseId(s ?? "") ?? 0;
 
-/** Grid plan PPIC: baris = MC, kolom = tanggal. Simpan = revisi baru (0 = Original Plan). */
+/** Grid plan PPIC: baris = MC, kolom = tanggal. Simpan = revisi baru (0 = Plan Awal). */
 export default function PlanManual({
   bulan,
   jam,
@@ -19,6 +20,10 @@ export default function PlanManual({
   readOnly = false,
   api = "/api/press/plan",
   types = [],
+  awalCells,
+  today = "",
+  terkunci = false,
+  isAdmin = false,
 }: {
   bulan: string;
   jam: number;
@@ -28,6 +33,12 @@ export default function PlanManual({
   readOnly?: boolean;
   api?: string;
   types?: string[];
+  /** Plan Awal (revisi 0); sama dengan cells kalau belum ada eksekusi. */
+  awalCells?: PlanCell[];
+  today?: string;
+  /** Plan Awal sudah lewat batas tgl 25 bulan sebelumnya. */
+  terkunci?: boolean;
+  isAdmin?: boolean;
 }) {
   const days = useMemo(() => daysOfMonth(bulan), [bulan]);
   const init = useMemo<Baris[]>(
@@ -44,17 +55,25 @@ export default function PlanManual({
   const [buka, setBuka] = useState<number | null>(null);
   const [cepat, setCepat] = useState("");
   const [alasan, setAlasan] = useState("");
+  const [kat, setKat] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
   const [tempelBuka, setTempelBuka] = useState(false);
   const [tempelTeks, setTempelTeks] = useState("");
   const [info, setInfo] = useState<string | null>(null);
   const grid = useRef<HTMLTableElement>(null);
-  const revisiBaru = revisiBerlaku == null ? 0 : revisiBerlaku + 1;
+  // Mode: Plan Awal (masih terbuka / belum ada) atau Eksekusi Plan (revisi baru, wajib alasan, tanggal lewat dikunci).
+  const eksekusi = revisiBerlaku != null && (terkunci || revisiBerlaku > 0);
+  const revisiBaru = eksekusi ? revisiBerlaku! + 1 : 0;
+  const kunci = (d: string) => eksekusi && !isAdmin && !!today && d <= today;
+  const awalMap = useMemo(() => new Map((awalCells ?? cells).map((c) => [`${c.mesin_id}|${c.tanggal}`, Math.round(Number(c.qty))])), [awalCells, cells]);
+  const awalQ = (m: number, d: string) => awalMap.get(`${m}|${d}`) ?? 0;
+  const adaEksekusi = revisiBerlaku != null && revisiBerlaku > 0;
+  const besok = days.find((d) => !kunci(d));
   const sig = (rs: Baris[]) => JSON.stringify(rs.map((r) => [r.type, days.map((d) => num(r.q[d]))]));
   const berubah = sig(rows) !== sig(init);
 
-  const setCell = (i: number, d: string, v: string) => setRows((rs) => rs.map((r, j) => (j === i ? { ...r, q: { ...r.q, [d]: fmtDigits(v) } } : r)));
+  const setCell = (i: number, d: string, v: string) => !kunci(d) && setRows((rs) => rs.map((r, j) => (j === i ? { ...r, q: { ...r.q, [d]: fmtDigits(v) } } : r)));
   const setType = (i: number, v: string) => setRows((rs) => rs.map((r, j) => (j === i ? { ...r, type: v } : r)));
   function isiCepat(i: number, mode: "kerja" | "sabtu" | "semua" | "kosong") {
     const v = mode === "kosong" ? "" : fmtDigits(cepat);
@@ -64,6 +83,7 @@ export default function PlanManual({
         if (j !== i) return r;
         const q = { ...r.q };
         for (const d of days) {
+          if (kunci(d)) continue;
           const w = dow(d);
           if (mode === "semua" || mode === "kosong" || (mode === "kerja" && w >= 1 && w <= 5) || (mode === "sabtu" && w >= 1 && w <= 6)) q[d] = v;
         }
@@ -112,7 +132,7 @@ export default function PlanManual({
         const q = { ...r.q };
         b.forEach((v, k) => {
           const d = days[c0 + k];
-          if (!d) return;
+          if (!d || kunci(d)) return;
           const a = angkaSel(v);
           q[d] = a ? a.toLocaleString("id-ID") : "";
         });
@@ -134,8 +154,10 @@ export default function PlanManual({
       rs.map((x) => {
         const b = per.get(x.mesin.kode);
         if (!b) return x;
-        const q: Record<string, string> = {};
-        days.forEach((d, k) => (q[d] = b.qty[k] ? b.qty[k].toLocaleString("id-ID") : ""));
+        const q: Record<string, string> = { ...x.q };
+        days.forEach((d, k) => {
+          if (!kunci(d)) q[d] = b.qty[k] ? b.qty[k].toLocaleString("id-ID") : "";
+        });
         return { ...x, type: b.type ?? x.type, q };
       }),
     );
@@ -146,6 +168,9 @@ export default function PlanManual({
 
   const totalHari = days.map((d) => rows.reduce((a, r) => a + num(r.q[d]), 0));
   const totalAll = totalHari.reduce((a, b) => a + b, 0);
+  const totalAwal = [...awalMap.values()].reduce((a, b) => a + b, 0);
+  const selAwal = rows.reduce((a, r) => a + days.filter((d) => num(r.q[d]) !== awalQ(r.mesin.id, d)).length, 0);
+  const selBerubah = rows.reduce((a, r, i) => a + days.filter((d) => num(r.q[d]) !== num(init[i]?.q[d])).length, 0);
   const capIssue = rows.reduce((a, r) => {
     const cap = capacityHari(r.mesin.std_pcs_jam, jam);
     return a + (cap == null ? 0 : days.filter((d) => num(r.q[d]) > cap).length);
@@ -154,7 +179,7 @@ export default function PlanManual({
   async function simpan() {
     setMsg(null);
     if (totalAll <= 0) return setMsg({ ok: false, t: "Plan masih kosong." });
-    if (revisiBaru > 0 && !alasan.trim()) return setMsg({ ok: false, t: "Isi alasan revisi dulu." });
+    if (eksekusi && !kat) return setMsg({ ok: false, t: "Pilih alasan perubahan dulu." });
     setBusy(true);
     try {
       const res = await fetch(api, {
@@ -162,13 +187,13 @@ export default function PlanManual({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           bulan,
-          alasan,
+          alasan: eksekusi ? gabungAlasan(kat, alasan) : "",
           rows: rows.map((r) => ({ mesin_id: r.mesin.id, type: r.type.trim() || null, harian: Object.fromEntries(days.map((d) => [d, num(r.q[d])]).filter(([, v]) => (v as number) > 0)) })),
         }),
       });
       const j = await res.json();
       if (!res.ok) throw new Error(j.error ?? "Gagal menyimpan.");
-      setMsg({ ok: true, t: `Tersimpan sebagai ${j.revisi === 0 ? "Original Plan" : `revisi ${j.revisi}`}.` });
+      setMsg({ ok: true, t: `Tersimpan sebagai ${j.revisi === 0 ? "Plan Awal" : `Eksekusi revisi ${j.revisi}`}.` });
       setTimeout(() => location.reload(), 900);
     } catch (e) {
       setMsg({ ok: false, t: e instanceof Error ? e.message : "Gagal menyimpan." });
@@ -177,8 +202,56 @@ export default function PlanManual({
     }
   }
 
+  const ringkas = [
+    { t: "Plan Awal", v: totalAwal, s: revisiBerlaku == null ? "belum diisi" : terkunci ? `terkunci sejak ${labelTanggal(batasPlanAwal(bulan))}` : `terbuka s/d ${labelTanggal(batasPlanAwal(bulan))}`, c: "text-slate-900" },
+    {
+      t: "Eksekusi Plan",
+      v: totalAll,
+      s: adaEksekusi || selAwal ? `${totalAll - totalAwal >= 0 ? "+" : ""}${n0(totalAll - totalAwal)} pcs vs Plan Awal` : "sama dengan Plan Awal",
+      c: totalAll < totalAwal ? "text-amber-700" : totalAll > totalAwal ? "text-sky-700" : "text-slate-900",
+    },
+    { t: "Sel berubah", v: selAwal, s: selAwal ? "dari Plan Awal, ditandai kuning" : "tidak ada perubahan", c: selAwal ? "text-amber-700" : "text-slate-900", unit: "sel" },
+  ];
+
   return (
     <div>
+      <div className="mb-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div className={`rounded-2xl p-4 shadow-sm ring-1 ${eksekusi ? "bg-amber-50 ring-amber-200" : "bg-sky-50 ring-sky-200"}`}>
+          <div className={`text-[11px] font-bold uppercase tracking-wider ${eksekusi ? "text-amber-700" : "text-sky-700"}`}>{readOnly ? "Plan yang berlaku" : "Sedang mengisi"}</div>
+          <div className="mt-1 text-lg font-bold text-slate-900">{eksekusi ? `Eksekusi Plan${revisiBaru ? ` · revisi ${readOnly ? revisiBerlaku : revisiBaru}` : ""}` : "Plan Awal"}</div>
+          <div className="mt-0.5 text-xs leading-snug text-slate-600">
+            {eksekusi
+              ? isAdmin && !readOnly
+                ? "Admin: semua tanggal bisa dikoreksi. Wajib pilih alasan."
+                : besok
+                  ? `Bisa diubah mulai ${labelTanggal(besok)}. Tanggal sebelumnya terkunci.`
+                  : "Semua tanggal bulan ini sudah lewat."
+              : `Boleh diganti sampai ${labelTanggal(batasPlanAwal(bulan))}, setelah itu terkunci.`}
+          </div>
+        </div>
+        {ringkas.map((k) => (
+          <div key={k.t} className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">{k.t}</div>
+            <div className={`mt-1 text-2xl font-bold tabular-nums ${k.c}`}>
+              {n0(k.v)} <span className="text-sm font-semibold text-slate-400">{k.unit ?? "pcs"}</span>
+            </div>
+            <div className="mt-0.5 text-xs text-slate-500">{k.s}</div>
+          </div>
+        ))}
+      </div>
+      <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 px-1 text-xs text-slate-500">
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-3 w-3 rounded bg-amber-100 ring-1 ring-amber-300" /> beda dari Plan Awal (arahkan kursor untuk melihat angka awal)
+        </span>
+        {eksekusi && !isAdmin && (
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-3 w-3 rounded bg-slate-200 ring-1 ring-slate-300" /> terkunci (sudah lewat)
+          </span>
+        )}
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-3 w-3 rounded bg-purple-100 ring-1 ring-purple-300" /> melebihi kapasitas
+        </span>
+      </div>
       {!readOnly && (
         <div className="mb-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70">
           <div className="flex flex-wrap items-center gap-3">
@@ -221,8 +294,15 @@ export default function PlanManual({
                 {days.map((d) => {
                   const w = dow(d);
                   return (
-                    <th key={d} className={`min-w-[76px] border-b border-slate-200 px-1 py-1.5 text-center font-normal ${w === 0 ? "bg-rose-50/70 text-rose-500" : w === 6 ? "bg-slate-100 text-slate-500" : ""}`}>
-                      <div className="text-[10px] uppercase tracking-wide">{HARI[w]}</div>
+                    <th key={d} className={`min-w-[76px] border-b border-slate-200 px-1 py-1.5 text-center font-normal ${kunci(d) ? "bg-slate-100/80 text-slate-400" : w === 0 ? "bg-rose-50/70 text-rose-500" : w === 6 ? "bg-slate-100 text-slate-500" : ""}`}>
+                      <div className="text-[10px] uppercase tracking-wide">
+                        {kunci(d) && (
+                          <svg viewBox="0 0 24 24" className="-mt-0.5 mr-0.5 inline h-2.5 w-2.5" fill="none" stroke="currentColor" strokeWidth={2.5}>
+                            <path d="M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3" />
+                          </svg>
+                        )}
+                        {HARI[w]}
+                      </div>
                       <div className="text-sm font-semibold text-slate-700">{Number(d.slice(8))}</div>
                     </th>
                   );
@@ -304,11 +384,20 @@ export default function PlanManual({
                       const v = num(r.q[d]);
                       const lewat = cap != null && v > cap;
                       const w = dow(d);
-                      const bg = w === 0 ? "bg-rose-50/40" : w === 6 ? "bg-slate-50" : "";
+                      const a = awalQ(r.mesin.id, d);
+                      const beda = v !== a;
+                      const tip = beda ? `Plan Awal: ${n0(a)} → Eksekusi: ${n0(v)}` : lewat ? `Melebihi kapasitas ${n0(cap)}` : undefined;
+                      const k = kunci(d);
+                      const bg = k ? "bg-slate-100/70" : w === 0 ? "bg-rose-50/40" : w === 6 ? "bg-slate-50" : "";
                       return (
                         <td key={d} className={`border-b border-slate-100 p-0.5 ${bg}`}>
-                          {readOnly ? (
-                            <div className={`px-1.5 py-1 text-right tabular-nums ${lewat ? "rounded bg-purple-100 text-purple-900" : v ? "text-slate-700" : "text-slate-200"}`}>{v ? n0(v) : "·"}</div>
+                          {readOnly || k ? (
+                            <div
+                              title={tip}
+                              className={`px-1.5 py-1 text-right tabular-nums ${beda ? "rounded bg-amber-100 font-semibold text-amber-900 ring-1 ring-amber-300" : lewat ? "rounded bg-purple-100 text-purple-900" : v ? (k ? "text-slate-500" : "text-slate-700") : "text-slate-200"}`}
+                            >
+                              {v ? n0(v) : "·"}
+                            </div>
                           ) : (
                             <input
                               inputMode="numeric"
@@ -319,8 +408,8 @@ export default function PlanManual({
                               onFocus={(e) => e.currentTarget.select()}
                               data-r={i}
                               data-c={c}
-                              className={`w-[72px] rounded-md border px-1.5 py-1 text-right tabular-nums outline-none transition focus:border-brand-600 focus:bg-white focus:ring-2 focus:ring-brand-100 ${lewat ? "border-purple-300 bg-purple-50 text-purple-900" : v ? "border-transparent bg-transparent text-slate-800 hover:border-slate-200" : "border-transparent bg-transparent hover:border-slate-200"}`}
-                              title={lewat ? `Melebihi kapasitas ${n0(cap)}` : undefined}
+                              className={`w-[72px] rounded-md border px-1.5 py-1 text-right tabular-nums outline-none transition focus:border-brand-600 focus:bg-white focus:ring-2 focus:ring-brand-100 ${beda ? "border-amber-300 bg-amber-50 font-semibold text-amber-900" : lewat ? "border-purple-300 bg-purple-50 text-purple-900" : v ? "border-transparent bg-transparent text-slate-800 hover:border-slate-200" : "border-transparent bg-transparent hover:border-slate-200"}`}
+                              title={tip}
                               aria-label={`${r.mesin.kode} tanggal ${Number(d.slice(8))}`}
                             />
                           )}
@@ -357,17 +446,31 @@ export default function PlanManual({
               <div className="font-semibold tabular-nums">{n0(totalAll)} pcs</div>
               <div className="text-xs text-slate-400">{capIssue ? <span className="text-purple-300">{capIssue} sel melebihi kapasitas</span> : "Semua di bawah kapasitas"}</div>
             </div>
-            {revisiBaru > 0 && (
-              <input
-                className="min-w-[240px] flex-1 rounded-xl border border-slate-700 bg-slate-800 px-3 py-2 text-white placeholder:text-slate-500 outline-none focus:border-slate-400"
-                placeholder="Alasan revisi (wajib), mis. order customer naik"
-                value={alasan}
-                onChange={(e) => setAlasan(e.target.value)}
-              />
+            {eksekusi && berubah && (
+              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+                <span className="text-xs text-slate-400">{selBerubah} sel diubah · alasan:</span>
+                {ALASAN_EKSEKUSI.map((a) => (
+                  <button
+                    key={a.k}
+                    type="button"
+                    title={a.ket}
+                    onClick={() => setKat(kat === a.k ? "" : a.k)}
+                    className={`rounded-full px-3 py-1 text-xs font-semibold ring-1 transition ${kat === a.k ? "bg-white text-slate-900 ring-white" : "text-slate-300 ring-slate-600 hover:ring-slate-400"}`}
+                  >
+                    {a.k}
+                  </button>
+                ))}
+                <input
+                  className="min-w-[200px] flex-1 rounded-xl border border-slate-700 bg-slate-800 px-3 py-1.5 text-white placeholder:text-slate-500 outline-none focus:border-slate-400"
+                  placeholder="Catatan, mis. PO 627-J turun 20%"
+                  value={alasan}
+                  onChange={(e) => setAlasan(e.target.value)}
+                />
+              </div>
             )}
             {msg && <span className={msg.ok ? "text-emerald-300" : "text-rose-300"}>{msg.t}</span>}
             <button disabled={busy || !berubah} onClick={simpan} className="ml-auto rounded-xl bg-brand-600 px-5 py-2 font-semibold hover:bg-brand-700 disabled:opacity-40">
-              {busy ? "Menyimpan..." : !berubah ? (revisiBerlaku == null ? "Isi plan dulu" : "Belum ada perubahan") : revisiBaru === 0 ? "Simpan Original Plan" : `Simpan revisi ${revisiBaru}`}
+              {busy ? "Menyimpan..." : !berubah ? (revisiBerlaku == null ? "Isi plan dulu" : "Belum ada perubahan") : eksekusi ? `Simpan Eksekusi (revisi ${revisiBaru})` : "Simpan Plan Awal"}
             </button>
           </div>
         </div>

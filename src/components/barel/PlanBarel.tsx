@@ -30,6 +30,7 @@ export default function PlanBarel({
   kal,
   dariBulan,
   readOnly = false,
+  kunciAwal = false,
 }: {
   bulan: string;
   types: TypeRow[];
@@ -38,6 +39,8 @@ export default function PlanBarel({
   kal: Hari[];
   dariBulan: string | null;
   readOnly?: boolean;
+  /** Plan Awal sudah lewat batas tgl 25: plan pcs & M/c per hari tidak bisa diubah (perubahan lewat Eksekusi). */
+  kunciAwal?: boolean;
 }) {
   const init = useMemo(() => {
     const s = {} as Record<Line, S>;
@@ -145,8 +148,15 @@ export default function PlanBarel({
               <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3">
                 {F.map((f) => (
                   <label key={f.k} className="grid grid-cols-1 gap-1">
-                    <span className={lbl}>{f.l}</span>
-                    <input inputMode="decimal" className={inp} value={s[L][f.k]} onChange={(e) => setS((x) => ({ ...x, [L]: { ...x[L], [f.k]: f.dig ? fmtDigits(e.target.value) : dec(e.target.value) } }))} />
+                    <span className={lbl}>
+                      {f.l}
+                      {kunciAwal && (f.k === "plan_pcs" || f.k === "plan_mc_hari") && <span className="ml-1 font-semibold text-amber-700">· terkunci</span>}
+                    </span>
+                    <input
+                      inputMode="decimal"
+                      disabled={kunciAwal && (f.k === "plan_pcs" || f.k === "plan_mc_hari")}
+                      title={kunciAwal && (f.k === "plan_pcs" || f.k === "plan_mc_hari") ? "Plan Awal terkunci. Ubah per hari lewat Eksekusi Plan." : undefined}
+                      className={`${inp} disabled:border-slate-200 disabled:bg-slate-50 disabled:text-slate-500`} value={s[L][f.k]} onChange={(e) => setS((x) => ({ ...x, [L]: { ...x[L], [f.k]: f.dig ? fmtDigits(e.target.value) : dec(e.target.value) } }))} />
                   </label>
                 ))}
               </div>

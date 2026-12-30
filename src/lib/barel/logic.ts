@@ -11,13 +11,6 @@ export const LINES = ["kakei", "jiki"] as const;
 export type Line = (typeof LINES)[number];
 export const LINE_LABEL: Record<Line, string> = { kakei: "Kakeishiki", jiki: "Jiki" };
 
-export const ALASAN_PLAN = [
-  { k: "PO turun", ket: "Order customer berkurang" },
-  { k: "PPIC", ket: "Instruksi PPIC / management" },
-  { k: "Support", ket: "M/c dipakai section lain" },
-  { k: "Problem", ket: "Masalah mesin / internal" },
-  { k: "Lainnya", ket: "Jelaskan di catatan" },
-] as const;
 export const KATEGORI_4M = ["Man", "Machine", "Method", "Material", "Lainnya"] as const;
 
 export type TypeRow = { id: number; urut: number; type: string; d: string; qty_kakei: number | null; qty_jiki: number | null; aktif: boolean };

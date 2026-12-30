@@ -1,11 +1,11 @@
 import PageHeader from "@/components/ui/PageHeader";
-type TabKey = "ringkasan" | "press" | "barel";
+type TabKey = "ringkasan" | "press" | "barel" | "qa";
 
 const TABS: { k: TabKey | "qa"; href: string | null; label: string }[] = [
   { k: "ringkasan", href: "/ppic", label: "Ringkasan" },
   { k: "press", href: "/ppic/press", label: "Plan Press" },
   { k: "barel", href: "/ppic/barel", label: "Plan Barrel" },
-  { k: "qa", href: null, label: "Plan QA · segera" },
+  { k: "qa", href: "/ppic/qa", label: "Plan QA" },
 ];
 
 /** Header modul PPIC: judul + tab antar plan section (HP saja). */

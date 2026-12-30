@@ -45,7 +45,7 @@ export function deckPress(r: LaporanPress): Deck {
   ];
 
   const slides: Slide[] = [
-    { kind: "cover", eyebrow: "Laporan produksi · Modul Press", title: "Produksi Press", period: periode, info: [["Data s/d", tglPanjang(r.sd)], ["Result", `${fmtShort(act)} pcs`], ["Achievement", fmtPct(ach)], ["Plan PPIC", r.revisi == null ? "Belum diisi" : r.revisi === 0 ? "Original" : `Revisi ${r.revisi}`]] },
+    { kind: "cover", eyebrow: "Laporan produksi · Modul Press", title: "Produksi Press", period: periode, info: [["Data s/d", tglPanjang(r.sd)], ["Result", `${fmtShort(act)} pcs`], ["Achievement", fmtPct(ach)], ["Plan PPIC", r.revisi == null ? "Belum diisi" : r.revisi === 0 ? "Plan Awal" : `Eksekusi rev ${r.revisi}`]] },
     {
       kind: "kpi",
       title: "Ringkasan bulan ini",
