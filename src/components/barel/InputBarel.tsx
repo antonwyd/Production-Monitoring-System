@@ -98,6 +98,8 @@ export default function InputBarel({
   const [saved, setSaved] = useState(JSON.stringify(init));
   // Matriks per line: semua type yang biasa dipakai langsung tampil, isi M/c normal & lembur dengan tombol − / +.
   const [extra, setExtra] = useState<Record<Line, number[]>>({ kakei: [], jiki: [] });
+  // Type yang disilang (tidak diproduksi hari ini) disembunyikan dari tabel; bisa ditambah lagi.
+  const [sembunyi, setSembunyi] = useState<Record<Line, number[]>>({ kakei: [], jiki: [] });
   const [saring, setSaring] = useState<"semua" | "terisi" | "kosong">("semua");
   const [cari, setCari] = useState("");
   const [busy, setBusy] = useState(false);
@@ -210,7 +212,7 @@ export default function InputBarel({
   const W = { kakei: waktu("kakei"), jiki: waktu("jiki") };
 
   // Baris matriks: type yang biasa dipakai di line ini + yang sudah terisi + yang ditambah manual.
-  const tampil = types.filter((t) => pakai.has(t.id) || adaIsi(t) || extra[line].includes(t.id));
+  const tampil = types.filter((t) => adaIsi(t) || extra[line].includes(t.id) || (pakai.has(t.id) && !sembunyi[line].includes(t.id)));
   const lain = types.filter((t) => !tampil.includes(t));
   // Yang sudah diisi tampil paling atas, lalu sisanya; bisa disaring & dicari.
   const q = cari.trim().toLowerCase();
@@ -219,7 +221,15 @@ export default function InputBarel({
     .filter((t) => (saring === "semua" ? true : saring === "terisi" ? adaIsi(t) : !adaIsi(t)))
     .filter((t) => !q || `${t.type} ${t.d}`.toLowerCase().includes(q));
   const nTerisi = tampil.filter(adaIsi).length;
-  const hapusBaris = (id: number) => setCells((c) => ({ ...c, [line]: { ...c[line], [id]: { reg: "", ot: "" } } }));
+  const hapusBaris = (id: number) => {
+    setCells((c) => ({ ...c, [line]: { ...c[line], [id]: { reg: "", ot: "" } } }));
+    setSembunyi((x) => ({ ...x, [line]: [...x[line].filter((i) => i !== id), id] }));
+    setExtra((x) => ({ ...x, [line]: x[line].filter((i) => i !== id) }));
+  };
+  const tambahType = (id: number) => {
+    setExtra((x) => ({ ...x, [line]: [...x[line].filter((i) => i !== id), id] }));
+    setSembunyi((x) => ({ ...x, [line]: x[line].filter((i) => i !== id) }));
+  };
   const step = (id: number, k: keyof Cell, d: number) => setCell(id, k, String(Math.max(0, Math.min(999, num(cells[line][id][k]) + d))).replace(/^0$/, ""));
   const reset = () => setCells((c) => ({ ...c, [line]: Object.fromEntries(Object.keys(c[line]).map((k) => [k, { reg: "", ot: "" }])) }));
   const lostTotal = H.kakei.diisi || H.jiki.diisi ? W.kakei.lost + W.jiki.lost : null;
@@ -363,7 +373,7 @@ export default function InputBarel({
               <select
                 aria-label="Tambah type"
                 value=""
-                onChange={(e) => e.target.value && setExtra((x) => ({ ...x, [line]: [...x[line], Number(e.target.value)] }))}
+                onChange={(e) => e.target.value && tambahType(Number(e.target.value))}
                 className="h-9 rounded-lg border border-slate-200 bg-white px-2 text-sm font-semibold text-brand-700"
               >
                 <option value="">+ Tambah type</option>
@@ -380,10 +390,10 @@ export default function InputBarel({
           </div>
         </div>
 
-        <div className="overflow-x-auto">
+        <div className="max-h-[min(60vh,560px)] overflow-auto overscroll-contain">
           <table className="w-full min-w-[860px] text-sm">
-            <thead>
-              <tr className="border-b border-slate-200 bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500">
+            <thead className="sticky top-0 z-10 shadow-[0_1px_0_#e2e8f0]">
+              <tr className="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500">
                 <th className="px-4 py-2 text-left font-semibold">Part / type</th>
                 <th className="px-3 py-2 text-right font-semibold">Qty / M/c</th>
                 <th className="px-3 py-2 text-center font-semibold">M/c normal</th>
@@ -425,11 +435,15 @@ export default function InputBarel({
                     <td className="px-3 py-2 text-right font-mono font-semibold tabular-nums text-slate-900">{mc ? n0(mc) : "–"}</td>
                     <td className={`px-3 py-2 text-right font-mono font-semibold tabular-nums ${mc ? "text-brand-700" : "text-slate-300"}`}>{n0(mc * qy)}</td>
                     <td className="px-4 py-2 text-right">
-                      {mc > 0 && (
-                        <button type="button" onClick={() => hapusBaris(t.id)} className="text-xs font-semibold text-slate-500 hover:text-rose-700">
-                          Hapus
-                        </button>
-                      )}
+                      <button
+                        type="button"
+                        onClick={() => hapusBaris(t.id)}
+                        title="Tidak diproduksi hari ini: hapus dari tabel"
+                        aria-label={`Hapus ${t.type} ${t.d} dari tabel`}
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-md text-lg text-slate-400 ring-1 ring-slate-200 hover:bg-rose-50 hover:text-rose-700 hover:ring-rose-200"
+                      >
+                        ×
+                      </button>
                     </td>
                   </tr>
                 );
@@ -446,7 +460,7 @@ export default function InputBarel({
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-slate-50/70 px-4 py-3">
-          <span className="text-xs text-slate-500">Yang sudah diisi tampil paling atas. Angka bisa diketik langsung atau pakai − / +.</span>
+          <span className="text-xs text-slate-500">Yang sudah diisi di atas. × = type tidak diproduksi hari ini (bisa ditambah lagi lewat + Tambah type).</span>
           <div className="flex flex-wrap items-center gap-4">
             <span className="text-sm text-slate-500">
               {LINE_LABEL[line]}: <b className="font-mono tabular-nums text-slate-900">{n0(h.mcReg + h.mcOt)} M/c · {n0(h.pcs)} pcs</b>
