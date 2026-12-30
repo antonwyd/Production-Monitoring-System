@@ -67,7 +67,9 @@ export default function InputBarel({
   menit,
   stepper,
   badges,
+  awalLine,
 }: {
+  awalLine?: Line;
   menit: Record<Line, { mpm: number | null; hari: number; loss: number }>;
   stepper: React.ReactNode;
   badges: React.ReactNode;
@@ -92,7 +94,7 @@ export default function InputBarel({
     }
     return { cells, cat };
   }, [types, hasil, harian]);
-  const [line, setLine] = useState<Line>("kakei");
+  const [line, setLine] = useState<Line>(awalLine ?? "kakei");
   const [cells, setCells] = useState(init.cells);
   const [cat, setCat] = useState(init.cat);
   const [saved, setSaved] = useState(JSON.stringify(init));
@@ -144,12 +146,15 @@ export default function InputBarel({
       return { ...c, [line]: L };
     });
   }
-  async function simpan() {
+  async function simpan(): Promise<boolean> {
     setMsg(null);
     for (const L of LINES) {
       const x = cat[L];
       const kosong = types.filter((t) => num(cells[L][t.id].reg) + num(cells[L][t.id].ot) > 0 && !(qtyOf(t, L) ?? 0));
-      if (kosong.length) return setMsg({ ok: false, t: `${LINE_LABEL[L]}: QTY per M/c belum diisi di Master untuk ${kosong.map((t) => `${t.type} ${t.d}`).join(", ")}.` });
+      if (kosong.length) {
+        setMsg({ ok: false, t: `${LINE_LABEL[L]}: QTY per M/c belum diisi di Master untuk ${kosong.map((t) => `${t.type} ${t.d}`).join(", ")}.` });
+        return false;
+      }
     }
     setBusy(true);
     try {
@@ -188,10 +193,12 @@ export default function InputBarel({
       const ms = LINES.filter((L) => H[L].tidak && cat[L].sebab === "Masalah").map((L) => LINE_LABEL[L]);
       setMsg({
         ok: true,
-        t: `Tersimpan.${pd.length ? ` ${pd.join(" & ")} tidak target: pilih sebabnya.` : ""}${ms.length ? ` ${ms.join(" & ")} ada masalah: buat PDCA di menu PDCA.` : ""}`,
+        t: `Tersimpan.${pd.length ? ` ${pd.join(" & ")} tidak target: pilih sebabnya di bawah.` : ""}${ms.length ? ` ${ms.join(" & ")} ada masalah: tekan "Simpan & buat PDCA".` : ""}`,
       });
+      return true;
     } catch (e) {
       setMsg({ ok: false, t: (e as Error).message });
+      return false;
     } finally {
       setBusy(false);
     }
@@ -239,7 +246,7 @@ export default function InputBarel({
   const lostTotal = H.kakei.diisi || H.jiki.diisi ? W.kakei.lost + W.jiki.lost : null;
 
   const SaveBtn = ({ cls }: { cls: string }) => (
-    <button type="button" disabled={busy || !berubah} onClick={simpan} className={`btn-primary disabled:opacity-50 ${cls}`}>
+    <button type="button" disabled={busy || !berubah} onClick={() => void simpan()} className={`btn-primary disabled:opacity-50 ${cls}`}>
       {busy ? <span className="spinner" /> : null}
       {busy ? "Menyimpan…" : berubah ? "Simpan laporan" : "✓ Tersimpan"}
     </button>
@@ -255,7 +262,7 @@ export default function InputBarel({
         actions={
           <>
             {stepper}
-            <a href="/barel#rincian" className="btn-secondary h-10">
+            <a href={`/barel?bulan=${tanggal.slice(0, 7)}&rk=${line}#rincian`} className="btn-secondary h-10">
               Riwayat
             </a>
             <SaveBtn cls="hidden h-10 lg:inline-flex" />
@@ -475,7 +482,7 @@ export default function InputBarel({
       </section>
 
       {h.tidak ? (
-        <section className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-rose-200">
+        <section id="sebab" className="scroll-mt-4 rounded-2xl bg-white p-5 shadow-sm ring-1 ring-rose-200">
           <div className="flex items-center justify-between gap-2">
             <div className={lbl}>Sebab tidak target · {LINE_LABEL[line]}</div>
             <span className="shrink-0 whitespace-nowrap rounded-full bg-rose-100 px-2 py-0.5 text-xs font-bold text-rose-800">kurang {n0(kurangMc)} M/c</span>
@@ -506,9 +513,16 @@ export default function InputBarel({
             <div className="anim-in mt-3">
               <label className={lbl}>Masalah singkat *</label>
               <input className={txt} placeholder="Contoh: Barrel MC 3 bocor, stop 3 jam" value={c.masalah} onChange={(e) => setC({ masalah: e.target.value })} />
-              <a href={`/barel/pdca/baru?line=${line}&tanggal=${tanggal}`} className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-rose-700 hover:underline">
-                Simpan dulu, lalu buat PDCA (4M, 5 Why) →
-              </a>
+              <button
+                type="button"
+                disabled={busy || !c.masalah.trim()}
+                onClick={async () => {
+                  if (!berubah || (await simpan())) location.href = `/barel/pdca/baru?line=${line}&tanggal=${tanggal}`;
+                }}
+                className="mt-3 inline-flex h-10 items-center gap-1 rounded-lg bg-rose-600 px-4 text-sm font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
+              >
+                {busy ? "Menyimpan…" : berubah ? "Simpan & buat PDCA (4M, 5 Why) →" : "Buat PDCA (4M, 5 Why) →"}
+              </button>
             </div>
           )}
         </section>

@@ -81,7 +81,7 @@ export default async function BarelPdcaPage({ searchParams }: { searchParams: Pr
     loss: Math.max(0, Math.round(h.execPcs - h.act)),
     down: h.mnLoss / 60,
     frek: 1,
-    href: s === "belum" ? `/barel/pdca/baru?line=${L}&tanggal=${h.tanggal}` : `/barel/input?tanggal=${h.tanggal}`,
+    href: s === "belum" ? `/barel/pdca/baru?line=${L}&tanggal=${h.tanggal}` : `/barel/input?tanggal=${h.tanggal}&line=${L}#sebab`,
     aksi: s === "belum" ? "Buat PDCA" : "Isi sebab",
   }));
 

@@ -105,7 +105,7 @@ function Status({
   if (s === "sebab")
     return canInput ? (
       <a
-        href={`/barel/input?tanggal=${h.tanggal}`}
+        href={`/barel/input?tanggal=${h.tanggal}&line=${L}#sebab`}
         className={`${chip} bg-white text-orange-700 ring-1 ring-orange-300 hover:bg-orange-50`}
       >
         ✕ Isi sebab →

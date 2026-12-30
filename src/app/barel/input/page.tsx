@@ -10,9 +10,11 @@ import { dataInput } from "@/lib/barel/data";
 export const metadata = { title: "Barrel: Input Harian" };
 export const dynamic = "force-dynamic";
 
-export default async function BarelInputPage({ searchParams }: { searchParams: Promise<{ tanggal?: string }> }) {
+export default async function BarelInputPage({ searchParams }: { searchParams: Promise<{ tanggal?: string; line?: string }> }) {
   const session = await requirePageRole(["leader", "admin"]);
-  const q = (await searchParams).tanggal;
+  const sp = await searchParams;
+  const q = sp.tanggal;
+  const awalLine = sp.line === "jiki" ? "jiki" : sp.line === "kakei" ? "kakei" : undefined;
   const today = todayJakarta();
   const tanggal = q && isValidDate(q) && q <= today ? q : today;
   const d = supaReady() ? await dataInput(tanggal) : null;
@@ -23,6 +25,7 @@ export default async function BarelInputPage({ searchParams }: { searchParams: P
         {d ? (
           <InputBarel
             key={tanggal}
+            awalLine={awalLine}
             stepper={<Stepper label={namaTanggal(tanggal)} prev={`/barel/input?tanggal=${addDays(tanggal, -1)}`} next={tanggal < today ? `/barel/input?tanggal=${addDays(tanggal, 1)}` : null} />}
             badges={
               <>
