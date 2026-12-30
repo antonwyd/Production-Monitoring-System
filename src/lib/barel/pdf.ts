@@ -38,11 +38,34 @@ const achColor = (v: number | null): RGB => (v == null ? MUTED : v >= 1 ? GOOD :
 
 function kop(doc: jsPDF, r: LaporanBarel, judul: string) {
   doc.addImage(LOGO_PNG_BASE64, "PNG", M, 6, 10 * LOGO_RATIO, 10);
-  doc.setFont("helvetica", "bold").setFontSize(15).setTextColor(...INK);
-  doc.text(judul, M + 10 * LOGO_RATIO + 5, 11.5);
-  doc.setFontSize(10).setTextColor(...MAROON);
-  doc.text(`Modul Barrel · ${namaBulan(r.bulan)} · data s/d ${formatDateId(r.sd)}`, M + 10 * LOGO_RATIO + 5, 17);
-  doc.setDrawColor(...MAROON).setLineWidth(0.7).line(M, 21, W - M, 21);
+  const tx = M + 10 * LOGO_RATIO + 5;
+  doc.setFont("helvetica", "bold").setFontSize(14).setTextColor(...INK);
+  doc.text(judul, tx, 11.5);
+  doc.setFont("helvetica", "normal").setFontSize(9).setTextColor(...MUTED);
+  doc.text(`Production Report · Barrel · ${namaBulan(r.bulan)}`, tx, 16.8);
+  // kanan: nomor laporan + periode
+  doc.setFont("helvetica", "bold").setFontSize(8.5).setTextColor(...INK);
+  doc.text(`No. BRL/PR/${r.bulan.replace("-", "")}`, W - M, 11.5, { align: "right" });
+  doc.setFont("helvetica", "normal").setFontSize(8.5).setTextColor(...MUTED);
+  doc.text(`Periode 1 – ${formatDateId(r.sd)}`, W - M, 16.8, { align: "right" });
+  doc.setDrawColor(...MAROON).setLineWidth(0.6).line(M, 20.5, W - M, 20.5);
+}
+
+/** Gaya tabel seragam di semua halaman (font 8,5 pt, baris lega, garis tipis). */
+const TBL = {
+  theme: "grid" as const,
+  styles: { font: "helvetica", fontSize: 8.3, cellPadding: { top: 1.7, bottom: 1.7, left: 1.6, right: 1.6 }, textColor: INK, lineColor: LINEC, lineWidth: 0.15, halign: "right" as const, valign: "middle" as const, overflow: "linebreak" as const },
+  headStyles: { fillColor: MAROON, textColor: [255, 255, 255] as RGB, fontStyle: "bold" as const, halign: "center" as const, fontSize: 7.8, cellPadding: { top: 2, bottom: 2, left: 1.2, right: 1.2 } },
+  footStyles: { fillColor: [248, 236, 236] as RGB, textColor: INK, fontStyle: "bold" as const },
+  alternateRowStyles: { fillColor: [250, 251, 252] as RGB },
+};
+
+/** Skala sumbu yang bulat (0, 50, 100, 150 ...). */
+function nice(v: number, n = 4) {
+  const raw = Math.max(v, 1) / n;
+  const p = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 2.5, 5, 10].map((k) => k * p).find((k) => k >= raw) ?? 10 * p;
+  return { max: step * n, step };
 }
 
 function footer(doc: jsPDF) {
@@ -77,47 +100,83 @@ const lastY = (doc: jsPDF) => (doc as unknown as { lastAutoTable: { finalY: numb
 /** Grafik per hari (batang M/c normal hijau/merah + OT oranye, garis plan) dan kumulatif pcs. */
 function grafik(doc: jsPDF, r: LaporanBarel, L: Line, x: number, y: number, w: number, h: number) {
   const hari = r.lines[L].hari;
-  doc.setDrawColor(...LINEC).setLineWidth(0.25).roundedRect(x, y, w, h, 2, 2, "S");
-  doc.setFont("helvetica", "bold").setFontSize(9).setTextColor(...INK);
-  doc.text(`Grafik ${LINE_LABEL[L]}`, x + 4, y + 6);
-  // panel 1: M/c per hari
-  const px = x + 14;
-  const pw = w - 18;
-  const p1y = y + 10;
-  const p1h = (h - 26) * 0.5;
-  const maxMc = Math.max(1, ...hari.map((d) => Math.max(d.execMc, d.mcReg + d.mcOt))) * 1.15;
+  const GREEN: RGB = [16, 185, 129];
+  const ORANGE: RGB = [245, 158, 11];
+  doc.setFillColor(255, 255, 255).setDrawColor(...LINEC).setLineWidth(0.25).roundedRect(x, y, w, h, 2, 2, "FD");
+  doc.setFont("helvetica", "bold").setFontSize(10).setTextColor(...INK);
+  doc.text(`Grafik ${LINE_LABEL[L]}`, x + 5, y + 7);
+  // legenda di baris sendiri, rata kiri
+  doc.setFont("helvetica", "normal").setFontSize(7).setTextColor(...MUTED);
+  let lx = x + 5;
+  const ly = y + 12.5;
+  const kotak = (c: RGB, t: string) => {
+    doc.setFillColor(...c).rect(lx, ly - 2.2, 2.6, 2.6, "F");
+    doc.text(t, lx + 3.6, ly);
+    lx += 3.6 + doc.getTextWidth(t) + 5;
+  };
+  const garis = (c: RGB, t: string, dash: boolean) => {
+    if (dash) doc.setLineDashPattern([1.2, 1], 0);
+    doc.setDrawColor(...c).setLineWidth(0.6).line(lx, ly - 0.9, lx + 5, ly - 0.9);
+    doc.setLineDashPattern([], 0);
+    doc.text(t, lx + 6.2, ly);
+    lx += 6.2 + doc.getTextWidth(t) + 5;
+  };
+  kotak(GREEN, "Target");
+  kotak(BAD, "Tidak target");
+  kotak(ORANGE, "Lembur (OT)");
+  garis(PLAN, "Plan M/c", false);
+  garis(MUTED, "Plan kumulatif", true);
+
+  const px = x + 17;
+  const pw = w - 22;
   const bw = pw / hari.length;
-  doc.setFont("helvetica", "normal").setFontSize(6).setTextColor(...MUTED);
-  doc.text("M/c per hari", x + 4, p1y + 2);
-  for (const k of [0, 0.5, 1]) {
-    const yy = p1y + p1h - p1h * k;
-    doc.setDrawColor(241, 245, 249).setLineWidth(0.15).line(px, yy, px + pw, yy);
-    doc.text(String(Math.round(maxMc * k)), px - 1.5, yy + 1, { align: "right" });
-  }
-  hari.forEach((d, i) => {
-    const bx = px + i * bw + bw * 0.18;
-    const bwi = bw * 0.64;
-    if (!d.kerja) {
-      doc.setFillColor(248, 250, 252).rect(px + i * bw, p1y, bw, p1h, "F");
+  const xLabel = (yy: number) => {
+    doc.setFont("helvetica", "normal").setFontSize(6.3).setTextColor(...MUTED);
+    hari.forEach((d, i) => {
+      if (i % 2 === 0) doc.text(String(Number(d.tanggal.slice(8))), px + i * bw + bw / 2, yy, { align: "center" });
+    });
+  };
+  const sumbu = (py: number, ph: number, max: number, step: number, fmt: (v: number) => string) => {
+    doc.setFont("helvetica", "normal").setFontSize(6.5).setTextColor(...MUTED);
+    for (let v = 0; v <= max + 1e-9; v += step) {
+      const yy = py + ph - (v / max) * ph;
+      doc.setDrawColor(235, 239, 244).setLineWidth(0.15).line(px, yy, px + pw, yy);
+      doc.text(fmt(v), px - 2, yy + 1, { align: "right" });
     }
+  };
+  const avail = h - 18 - 5 - 9 - 5 - 3;
+  // panel 1: M/c per hari
+  const p1y = y + 22;
+  const p1h = avail * 0.5;
+  doc.setFont("helvetica", "bold").setFontSize(7.5).setTextColor(...INK);
+  doc.text("M/c per hari", x + 5, p1y - 2.5);
+  const s1 = nice(Math.max(1, ...hari.map((d) => Math.max(d.execMc, d.mcReg + d.mcOt))) * 1.05);
+  hari.forEach((d, i) => {
+    if (!d.kerja) doc.setFillColor(246, 248, 250).rect(px + i * bw, p1y, bw, p1h, "F");
+  });
+  sumbu(p1y, p1h, s1.max, s1.step, (v) => String(Math.round(v)));
+  hari.forEach((d, i) => {
+    const bx = px + i * bw + bw * 0.16;
+    const bwi = bw * 0.68;
     if (d.tanggal <= r.sd && d.mcReg + d.mcOt > 0) {
-      const hn = (d.mcReg / maxMc) * p1h;
-      const ho = (d.mcOt / maxMc) * p1h;
-      doc.setFillColor(...(d.status === "tidak" ? BAD : d.status === "target" ? ([16, 185, 129] as RGB) : MUTED)).rect(bx, p1y + p1h - hn, bwi, hn, "F");
-      if (ho) doc.setFillColor(245, 158, 11).rect(bx, p1y + p1h - hn - ho, bwi, ho, "F");
+      const hn = (d.mcReg / s1.max) * p1h;
+      const ho = (d.mcOt / s1.max) * p1h;
+      doc.setFillColor(...(d.status === "tidak" ? BAD : d.status === "target" ? GREEN : MUTED)).rect(bx, p1y + p1h - hn, bwi, hn, "F");
+      if (ho) doc.setFillColor(...ORANGE).rect(bx, p1y + p1h - hn - ho, bwi, ho, "F");
     }
     if (d.kerja && d.execMc) {
-      const yy = p1y + p1h - (d.execMc / maxMc) * p1h;
-      doc.setDrawColor(...PLAN).setLineWidth(0.5).line(px + i * bw + 0.3, yy, px + (i + 1) * bw - 0.3, yy);
-    }
-    if (i % 2 === 0) {
-      doc.setFontSize(5.5).setTextColor(...MUTED);
-      doc.text(String(Number(d.tanggal.slice(8))), px + i * bw + bw / 2, p1y + p1h + 3, { align: "center" });
+      const yy = p1y + p1h - (d.execMc / s1.max) * p1h;
+      doc.setDrawColor(...PLAN).setLineWidth(0.6).line(px + i * bw + 0.2, yy, px + (i + 1) * bw - 0.2, yy);
     }
   });
+  doc.setDrawColor(203, 213, 225).setLineWidth(0.25).line(px, p1y + p1h, px + pw, p1y + p1h);
+  xLabel(p1y + p1h + 3.6);
+
   // panel 2: kumulatif pcs
-  const p2y = p1y + p1h + 8;
-  const p2h = h - (p2y - y) - 6;
+  const p2y = p1y + p1h + 5 + 9;
+  const p2h = avail * 0.5;
+  doc.setFont("helvetica", "bold").setFontSize(7.5).setTextColor(...INK);
+  doc.text("Kumulatif pcs (actual vs plan)", x + 5, p2y - 2.5);
   let cp = 0;
   let ca = 0;
   const pts = hari.map((d) => {
@@ -125,46 +184,47 @@ function grafik(doc: jsPDF, r: LaporanBarel, L: Line, x: number, y: number, w: n
     if (d.tanggal <= r.sd) ca += d.act;
     return { cp, ca: d.tanggal <= r.sd ? ca : null };
   });
-  const maxC = Math.max(1, cp, ca) * 1.08;
-  doc.setFontSize(6).setTextColor(...MUTED);
-  doc.text("Kumulatif pcs", x + 4, p2y + 2);
-  for (const k of [0, 0.5, 1]) {
-    const yy = p2y + p2h - p2h * k;
-    doc.setDrawColor(241, 245, 249).setLineWidth(0.15).line(px, yy, px + pw, yy);
-    doc.text(short(maxC * k), px - 1.5, yy + 1, { align: "right" });
-  }
+  const s2 = nice(Math.max(1, cp, ca) * 1.05);
+  sumbu(p2y, p2h, s2.max, s2.step, (v) => (v ? short(v) : "0"));
   const X = (i: number) => px + i * bw + bw / 2;
-  const Y = (v: number) => p2y + p2h - (v / maxC) * p2h;
-  doc.setDrawColor(...MUTED).setLineWidth(0.4);
+  const Y = (v: number) => p2y + p2h - (v / s2.max) * p2h;
+  doc.setDrawColor(...MUTED).setLineWidth(0.5);
   doc.setLineDashPattern([1.2, 1], 0);
   for (let i = 1; i < pts.length; i++) doc.line(X(i - 1), Y(pts[i - 1].cp), X(i), Y(pts[i].cp));
   doc.setLineDashPattern([], 0);
   const act = pts.filter((p) => p.ca != null);
   const ahead = act.length ? act.at(-1)!.ca! >= pts[act.length - 1].cp : true;
-  doc.setDrawColor(...(ahead ? GOOD : BAD)).setLineWidth(0.7);
+  const AC = ahead ? GOOD : BAD;
+  doc.setDrawColor(...AC).setLineWidth(0.8);
   for (let i = 1; i < act.length; i++) doc.line(X(i - 1), Y(act[i - 1].ca!), X(i), Y(act[i].ca!));
+  doc.setDrawColor(203, 213, 225).setLineWidth(0.25).line(px, p2y + p2h, px + pw, p2y + p2h);
+  xLabel(p2y + p2h + 3.6);
+  // label akhir: actual & plan pada tanggal data, plan akhir bulan
+  doc.setFont("helvetica", "bold").setFontSize(7);
   if (act.length) {
     const i = act.length - 1;
-    doc.setFillColor(...(ahead ? GOOD : BAD)).circle(X(i), Y(act[i].ca!), 0.9, "F");
-    doc.setFont("helvetica", "bold").setFontSize(6.5).setTextColor(...(ahead ? GOOD : BAD));
-    doc.text(short(act[i].ca!), X(i), Y(act[i].ca!) - 2, { align: "center" });
+    const ya = Y(act[i].ca!);
+    const yp = Y(pts[i].cp);
+    doc.setFillColor(...AC).circle(X(i), ya, 1, "F");
+    // label di kanan titik, dijauhkan minimal 4 mm supaya tidak bertumpuk
+    let la = ya + 1;
+    let lp = yp + 1;
+    if (Math.abs(la - lp) < 4) {
+      const mid = (la + lp) / 2;
+      la = ya <= yp ? mid - 2 : mid + 2;
+      lp = ya <= yp ? mid + 2 : mid - 2;
+    }
+    const kanan = X(i) + 2.5 + 22 <= px + pw;
+    const tx = kanan ? X(i) + 2.5 : X(i) - 2.5;
+    const al = kanan ? "left" : "right";
+    const label = (t: string, yy: number, c: RGB) => {
+      const tw = doc.getTextWidth(t);
+      doc.setFillColor(255, 255, 255).rect(kanan ? tx - 0.8 : tx - tw - 0.8, yy - 2.7, tw + 1.6, 3.6, "F");
+      doc.setTextColor(...c).text(t, tx, yy, { align: al });
+    };
+    label(`Plan ${short(pts[i].cp)}`, lp, MUTED);
+    label(`Actual ${short(act[i].ca!)}`, la, AC);
   }
-  // legenda
-  doc.setFont("helvetica", "normal").setFontSize(6).setTextColor(...MUTED);
-  const lx = x + w - 92;
-  const ly = y + 6;
-  const leg = (cx: number, c: RGB, t: string) => {
-    doc.setFillColor(...c).rect(cx, ly - 1.8, 2.2, 2.2, "F");
-    doc.text(t, cx + 3, ly);
-  };
-  leg(lx, [16, 185, 129], "Target");
-  leg(lx + 15, BAD, "Tidak");
-  leg(lx + 28, [245, 158, 11], "OT");
-  doc.setDrawColor(...PLAN).setLineWidth(0.5).line(lx + 38, ly - 0.7, lx + 42, ly - 0.7);
-  doc.text("Plan M/c", lx + 43.5, ly);
-  doc.setDrawColor(...MUTED).setLineDashPattern([1.2, 1], 0).line(lx + 58, ly - 0.7, lx + 62, ly - 0.7);
-  doc.setLineDashPattern([], 0);
-  doc.text("Plan kumulatif", lx + 63.5, ly);
 }
 
 function sebab(r: LaporanBarel, L: Line, h: HariLine) {
@@ -176,7 +236,7 @@ function sebab(r: LaporanBarel, L: Line, h: HariLine) {
   return `Masalah${i.x?.masalah ? `: ${i.x.masalah}` : ""} · ${i.s === "belum" ? "PDCA belum dibuat" : `PDCA #${m.id} ${i.s === "open" ? "Open" : "Close"}`}`;
 }
 
-export function laporanBarelPdf(r: LaporanBarel, pdca: MasalahLengkap[]): Buffer {
+export function laporanBarelPdf(r: LaporanBarel, pdca: MasalahLengkap[], oleh = ""): Buffer {
   const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4", compress: true });
   doc.setProperties({ title: `Laporan Barrel ${namaBulan(r.bulan)}`, author: "PT. Takai Seiki Indonesia", creator: "Production Monitoring System" });
 
@@ -208,10 +268,8 @@ export function laporanBarelPdf(r: LaporanBarel, pdca: MasalahLengkap[]): Buffer
       const mpj = r.lines[L].setting?.mc_per_jam;
       return [LINE_LABEL[L], int(x.planBulan), int(x.execSd), int(x.actReg), int(x.actOt), int(x.act), pct(x.execSd ? x.act / x.execSd : null), int(x.mcExecSd), int(x.mcReg), pct(x.mcExecSd ? x.mcReg / x.mcExecSd : null), dec1(jamDariMc(x.mcReg, mpj)), dec1(jamDariMc(x.mcOt, mpj)), String(x.hariTarget), String(x.hariTidak)];
     }),
-    theme: "grid",
-    styles: { font: "helvetica", fontSize: 8, cellPadding: 1.4, textColor: INK, lineColor: LINEC, lineWidth: 0.15, halign: "right" },
-    headStyles: { fillColor: MAROON, textColor: [255, 255, 255], fontStyle: "bold", halign: "center" },
-    columnStyles: { 0: { halign: "left", fontStyle: "bold" } },
+    ...TBL,
+    columnStyles: { 0: { halign: "left", fontStyle: "bold", cellWidth: 24 } },
     didParseCell: (c) => {
       if (c.section === "body" && (c.column.index === 6 || c.column.index === 9)) {
         const L = LINES[c.row.index];
@@ -222,9 +280,9 @@ export function laporanBarelPdf(r: LaporanBarel, pdca: MasalahLengkap[]): Buffer
       }
     },
   });
-  const gy = lastY(doc) + 4;
-  const gw = (W - 2 * M - 5) / 2;
-  LINES.forEach((L, i) => grafik(doc, r, L, M + i * (gw + 5), gy, gw, H - gy - 10));
+  const gy = lastY(doc) + 5;
+  const gw = (W - 2 * M - 6) / 2;
+  LINES.forEach((L, i) => grafik(doc, r, L, M + i * (gw + 6), gy, gw, H - gy - 11));
 
   // ---------- Halaman per line: per hari ----------
   for (const L of LINES) {
@@ -236,7 +294,7 @@ export function laporanBarelPdf(r: LaporanBarel, pdca: MasalahLengkap[]): Buffer
     autoTable(doc, {
       startY: 25,
       margin: { left: M, right: M, top: 25, bottom: 12 },
-      head: [["Tgl", "Hari", "Plan M/c", "Plan pcs", "M/c normal", "M/c OT", "Pcs normal", "Pcs OT", "Pcs total", "Ach. pcs", "Jam normal", "Jam OT", "Prep+5S", "Lost time", "Status", "Sebab / keterangan"]],
+      head: [["Tgl", "Hari", "Plan M/c", "Plan pcs", "M/c normal", "M/c OT", "Pcs normal", "Pcs OT", "Pcs total", "Ach. pcs", "Jam normal", "Jam OT", "Prep & 5S", "Lost time", "Status", "Sebab / keterangan"]],
       body: rows.map((h) => [tg(h.tanggal), HARI[dow(h.tanggal)], int(h.execMc), int(h.execPcs), int(h.mcReg), h.mcOt ? int(h.mcOt) : "-", int(h.pcsReg), h.pcsOt ? int(h.pcsOt) : "-", int(h.act), pct(h.achExec), dec1(jamDariMc(h.mcReg, mpj)), h.mcOt ? dec1(jamDariMc(h.mcOt, mpj)) : "-", h.mnRencana ? int(h.mnRencana) : "-", h.mnRencana ? int(h.mnLoss) : "-", ST[h.status], sebab(r, L, h)]),
       foot: [
         (() => {
@@ -244,15 +302,29 @@ export function laporanBarelPdf(r: LaporanBarel, pdca: MasalahLengkap[]): Buffer
           return ["Total", "", int(x.mcExecSd), int(x.execSd), int(x.mcReg), int(x.mcOt), int(x.actReg), int(x.actOt), int(x.act), pct(x.execSd ? x.act / x.execSd : null), dec1(jamDariMc(x.mcReg, mpj)), dec1(jamDariMc(x.mcOt, mpj)), int(x.mnRencana), int(x.mnLoss), `${x.hariTarget} target`, `${x.hariTidak} hari tidak target`];
         })(),
       ],
-      theme: "grid",
-      styles: { font: "helvetica", fontSize: 7.5, cellPadding: 1.2, textColor: INK, lineColor: LINEC, lineWidth: 0.15, halign: "right" },
-      headStyles: { fillColor: MAROON, textColor: [255, 255, 255], fontStyle: "bold", halign: "center" },
-      footStyles: { fillColor: [251, 241, 241], textColor: INK, fontStyle: "bold" },
-      columnStyles: { 0: { halign: "left", fontStyle: "bold" }, 1: { halign: "left", textColor: MUTED }, 14: { halign: "center" }, 15: { halign: "left", cellWidth: 62 } },
+      ...TBL,
+      columnStyles: {
+        0: { halign: "left", fontStyle: "bold", cellWidth: 11 },
+        1: { halign: "left", textColor: MUTED, cellWidth: 9 },
+        2: { cellWidth: 12 },
+        3: { cellWidth: 19 },
+        4: { cellWidth: 13 },
+        5: { cellWidth: 11 },
+        6: { cellWidth: 19 },
+        7: { cellWidth: 17 },
+        8: { cellWidth: 19 },
+        9: { cellWidth: 14 },
+        10: { cellWidth: 13 },
+        11: { cellWidth: 11 },
+        12: { cellWidth: 12 },
+        13: { cellWidth: 12 },
+        14: { halign: "center", cellWidth: 17 },
+        15: { halign: "left" },
+      },
       didParseCell: (c) => {
         if (c.section !== "body") return;
         const h = rows[c.row.index];
-        if (h.status === "tidak") c.cell.styles.fillColor = [255, 247, 247];
+        if (h.status === "tidak") c.cell.styles.fillColor = [254, 242, 242];
         if (c.column.index === 13 && h.mnLoss) {
           c.cell.styles.textColor = BAD;
           c.cell.styles.fontStyle = "bold";
@@ -289,22 +361,22 @@ export function laporanBarelPdf(r: LaporanBarel, pdca: MasalahLengkap[]): Buffer
         ["Total / hari", ...days.map((d) => k(d.act)), int(tot), "100%"],
         ["Plan / hari", ...days.map((d) => k(d.execPcs)), "", ""],
       ],
-      theme: "grid",
-      styles: { font: "helvetica", fontSize: days.length > 18 ? 6.3 : 7, cellPadding: 1, textColor: INK, lineColor: LINEC, lineWidth: 0.15, halign: "center" },
-      headStyles: { fillColor: MAROON, textColor: [255, 255, 255], fontStyle: "bold", halign: "center", fontSize: 6.5 },
-      footStyles: { fillColor: [251, 241, 241], textColor: INK, fontStyle: "bold" },
-      columnStyles: { 0: { halign: "left", fontStyle: "bold", cellWidth: 26 }, [days.length + 1]: { halign: "right", fontStyle: "bold", cellWidth: 20 }, [days.length + 2]: { halign: "right", textColor: MUTED, cellWidth: 13 } },
+      ...TBL,
+      alternateRowStyles: {},
+      styles: { ...TBL.styles, fontSize: days.length > 20 ? 6.8 : 7.6, halign: "center", cellPadding: { top: 1.6, bottom: 1.6, left: 0.6, right: 0.6 } },
+      headStyles: { ...TBL.headStyles, fontSize: 7 },
+      columnStyles: { 0: { halign: "left", fontStyle: "bold", cellWidth: 30, cellPadding: { top: 1.6, bottom: 1.6, left: 1.6, right: 1 } }, [days.length + 1]: { halign: "right", fontStyle: "bold", cellWidth: 21 }, [days.length + 2]: { halign: "right", textColor: MUTED, cellWidth: 14 } },
       didParseCell: (c) => {
         if (c.section !== "body" || c.column.index < 1 || c.column.index > days.length) return;
         const v = rows[c.row.index].hari[days[c.column.index - 1].tanggal]?.pcs ?? 0;
         if (v) {
-          const a = 0.08 + 0.4 * (v / max);
+          const a = 0.06 + 0.32 * (v / max);
           c.cell.styles.fillColor = [Math.round(255 - (255 - 155) * a), Math.round(255 - (255 - 27) * a), Math.round(255 - (255 - 31) * a)];
         }
       },
     });
     doc.setFont("helvetica", "italic").setFontSize(7).setTextColor(...MUTED);
-    doc.text("Angka dalam ribuan pcs (normal + OT). Warna makin tua = makin banyak.", M, lastY(doc) + 5);
+    doc.text("Angka dalam ribuan pcs (normal + OT), contoh 21,6 = 21.600 pcs. Warna makin tua = makin banyak.", M, lastY(doc) + 5);
   }
 
   // ---------- Hari tidak target + PDCA ----------
@@ -318,10 +390,8 @@ export function laporanBarelPdf(r: LaporanBarel, pdca: MasalahLengkap[]): Buffer
     body: tidak.length
       ? tidak.sort((a, b) => a.h.tanggal.localeCompare(b.h.tanggal)).map(({ L, h }) => [formatDateId(h.tanggal), LINE_LABEL[L], int(h.execMc), int(h.mcReg), int(Math.max(0, h.execPcs - h.act)), sebab(r, L, h)])
       : [[{ content: "Semua hari kerja tercapai target.", colSpan: 6, styles: { halign: "center", textColor: GOOD } }]],
-    theme: "grid",
-    styles: { font: "helvetica", fontSize: 7.5, cellPadding: 1.2, textColor: INK, lineColor: LINEC, lineWidth: 0.15, halign: "right" },
-    headStyles: { fillColor: MAROON, textColor: [255, 255, 255], fontStyle: "bold", halign: "center" },
-    columnStyles: { 0: { halign: "left" }, 1: { halign: "left", fontStyle: "bold" }, 5: { halign: "left", cellWidth: 150 } },
+    ...TBL,
+    columnStyles: { 0: { halign: "left", cellWidth: 30 }, 1: { halign: "left", fontStyle: "bold", cellWidth: 26 }, 2: { cellWidth: 20 }, 3: { cellWidth: 22 }, 4: { cellWidth: 24 }, 5: { halign: "left" } },
     didParseCell: (c) => {
       if (c.section === "body" && c.column.index === 5) c.cell.styles.textColor = String(c.cell.raw).startsWith("Masalah") ? BAD : String(c.cell.raw).startsWith("Other") ? WARN : MUTED;
     },
@@ -335,16 +405,38 @@ export function laporanBarelPdf(r: LaporanBarel, pdca: MasalahLengkap[]): Buffer
     body: pdca.length
       ? pdca.map((m) => [`#${m.id}`, m.line ? LINE_LABEL[m.line as Line] ?? m.line : "Umum", m.judul, m.kategori_4m ?? "-", m.prioritas, ddmmyyyy(m.tanggal_mulai), m.pic ?? "-", ddmmyyyy(targetAkhir(m, m.tindakan)) || "-", m.akar_masalah ?? "Belum ditemukan", tahap(m, m.tindakan), m.status === "close" ? "Close" : "Open"])
       : [[{ content: "Belum ada masalah Barrel.", colSpan: 11, styles: { halign: "center", textColor: MUTED } }]],
-    theme: "grid",
-    styles: { font: "helvetica", fontSize: 7.5, cellPadding: 1.2, textColor: INK, lineColor: LINEC, lineWidth: 0.15 },
-    headStyles: { fillColor: MAROON, textColor: [255, 255, 255], fontStyle: "bold", halign: "center" },
-    columnStyles: { 0: { fontStyle: "bold" }, 2: { cellWidth: 70 }, 8: { cellWidth: 55 }, 10: { halign: "center", fontStyle: "bold" } },
+    ...TBL,
+    styles: { ...TBL.styles, halign: "left" },
+    columnStyles: { 0: { fontStyle: "bold", cellWidth: 12 }, 2: { cellWidth: 68 }, 8: { cellWidth: 55 }, 10: { halign: "center", fontStyle: "bold" } },
     didParseCell: (c) => {
       if (c.section === "body" && c.column.index === 10) c.cell.styles.textColor = c.cell.raw === "Close" ? GOOD : WARN;
     },
     willDrawPage: (d) => {
       if (d.pageNumber > 1) kop(doc, r, "HARI TIDAK TARGET & PDCA");
     },
+  });
+
+  // ---------- Pengesahan ----------
+  let sy = lastY(doc) + 10;
+  if (sy + 38 > H - 12) {
+    doc.addPage();
+    kop(doc, r, "HARI TIDAK TARGET & PDCA");
+    sy = 30;
+  }
+  heading(doc, "Pengesahan", sy);
+  const bw2 = 62;
+  [
+    ["Disiapkan oleh", oleh],
+    ["Diperiksa oleh", ""],
+    ["Disetujui oleh", ""],
+  ].forEach(([k, v], i) => {
+    const bx = W - M - (3 - i) * bw2 - (2 - i) * 5;
+    doc.setDrawColor(...LINEC).setLineWidth(0.25).roundedRect(bx, sy + 3, bw2, 30, 1.5, 1.5, "S");
+    doc.setFont("helvetica", "bold").setFontSize(8).setTextColor(...MUTED);
+    doc.text(k, bx + bw2 / 2, sy + 8, { align: "center" });
+    doc.setDrawColor(...MUTED).setLineWidth(0.2).line(bx + 8, sy + 26, bx + bw2 - 8, sy + 26);
+    doc.setFont("helvetica", "normal").setFontSize(7.5).setTextColor(...(v ? INK : [176, 186, 200] as RGB));
+    doc.text(v || "Nama & tanggal", bx + bw2 / 2, sy + 30, { align: "center" });
   });
 
   footer(doc);

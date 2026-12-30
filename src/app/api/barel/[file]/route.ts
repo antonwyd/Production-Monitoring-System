@@ -10,7 +10,7 @@ import { daftarMasalah } from "@/lib/press/pdca";
 /** GET /api/barel/laporan.xlsx|.pdf|.csv ?bulan=YYYY-MM&sd=YYYY-MM-DD → Production_Report_BARREL_<sd>.<ext> */
 export async function GET(req: Request, ctx: { params: Promise<{ file: string }> }) {
   return handle(async () => {
-    await requireApiRole(["leader", "manager", "admin", "ppic"]);
+    const ses = await requireApiRole(["leader", "manager", "admin", "ppic"]);
     const { file } = await ctx.params;
     const pdf = file === "laporan.pdf";
     const csv = file === "laporan.csv";
@@ -26,7 +26,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ file: string }>
       return new Response(laporanBarelCsv(r), {
         headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${namaFileBarel(r.sd, "csv")}"` },
       });
-    const buf = pdf ? laporanBarelPdf(r, pdca) : await laporanBarelXlsx(r, pdca);
+    const buf = pdf ? laporanBarelPdf(r, pdca, ses.name) : await laporanBarelXlsx(r, pdca);
     const name = namaFileBarel(r.sd, pdf ? "pdf" : "xlsx");
     return new Response(new Uint8Array(buf), {
       headers: {
