@@ -96,9 +96,12 @@ export default function InputBarel({
   const [cells, setCells] = useState(init.cells);
   const [cat, setCat] = useState(init.cat);
   const [saved, setSaved] = useState(JSON.stringify(init));
-  // Matriks per line: semua type yang biasa dipakai langsung tampil, isi M/c normal & lembur dengan tombol − / +.
-  const [extra, setExtra] = useState<Record<Line, number[]>>({ kakei: [], jiki: [] });
-  const [terisiSaja, setTerisiSaja] = useState(false);
+  // Form seperti QA: beberapa baris type (M/c normal + lembur) sekali tambah ke log.
+  type FRow = { type: string; reg: string; ot: string };
+  const kosongRow = (): FRow => ({ type: "", reg: "", ot: "" });
+  const [fRows, setFRows] = useState<FRow[]>([kosongRow()]);
+  const setFRow = (i: number, p: Partial<FRow>) => setFRows((x) => x.map((r, j) => (j === i ? { ...r, ...p } : r)));
+  const [filter, setFilter] = useState<"semua" | Line>("semua");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
   const setCell = (id: number, k: keyof Cell, v: string) => setCells((c) => ({ ...c, [line]: { ...c[line], [id]: { ...c[line][id], [k]: clean(v) } } }));
@@ -208,12 +211,47 @@ export default function InputBarel({
   };
   const W = { kakei: waktu("kakei"), jiki: waktu("jiki") };
 
-  // Baris matriks: type yang biasa dipakai di line ini + yang sudah terisi + yang ditambah manual.
-  const tampil = types.filter((t) => pakai.has(t.id) || adaIsi(t) || extra[line].includes(t.id));
-  const lain = types.filter((t) => !tampil.includes(t));
-  const baris = terisiSaja ? tampil.filter(adaIsi) : tampil;
-  const step = (id: number, k: keyof Cell, d: number) => setCell(id, k, String(Math.max(0, Math.min(999, num(cells[line][id][k]) + d))).replace(/^0$/, ""));
-  const reset = () => setCells((c) => ({ ...c, [line]: Object.fromEntries(Object.keys(c[line]).map((k) => [k, { reg: "", ot: "" }])) }));
+  // Form "Tambah ke log": mengisi sel M/c yang sama dengan tabel lama (reguler / lembur per type).
+  const opsi = types.filter((t) => pakai.has(t.id) || adaIsi(t));
+  const lain = types.filter((t) => !opsi.includes(t));
+  const fIsi = fRows.filter((r) => r.type && (r.reg.trim() !== "" || r.ot.trim() !== ""));
+  const fDobel = fRows.filter((r, i) => r.type && fRows.findIndex((x) => x.type === r.type) !== i).length > 0;
+  const fTot = fIsi.reduce((a, r) => {
+    const t = types.find((x) => String(x.id) === r.type);
+    return a + (num(r.reg) + num(r.ot)) * (t ? (qtyOf(t, line) ?? 0) : 0);
+  }, 0);
+  function tambah(e: React.FormEvent) {
+    e.preventDefault();
+    if (!fIsi.length) return setMsg({ ok: false, t: "Pilih type dan isi jumlah M/c dulu." });
+    if (fDobel) return setMsg({ ok: false, t: "Ada type yang dipilih dua kali." });
+    for (const r of fIsi) {
+      const id = Number(r.type);
+      if (r.reg.trim() !== "") setCell(id, "reg", r.reg);
+      if (r.ot.trim() !== "") setCell(id, "ot", r.ot);
+    }
+    setFRows([kosongRow()]);
+  }
+  function edit(L: Line, t: TypeRow, _k: keyof Cell) {
+    setLine(L);
+    setFRows([{ type: String(t.id), reg: cells[L][t.id].reg, ot: cells[L][t.id].ot }]);
+    document.getElementById("form-barel")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  const hapus = (L: Line, id: number, k: keyof Cell) => setCells((c) => ({ ...c, [L]: { ...c[L], [id]: { ...c[L][id], [k]: "" } } }));
+
+  // Log = semua sel yang terisi, kedua line.
+  const log = LINES.flatMap((L) =>
+    types.flatMap((t) =>
+      (["reg", "ot"] as const)
+        .filter((k) => num(cells[L][t.id][k]) > 0)
+        .map((k) => {
+          const mc = num(cells[L][t.id][k]);
+          const q = qtyOf(t, L) ?? 0;
+          return { L, t, k, mc, q, pcs: mc * q };
+        }),
+    ),
+  ).filter((r) => filter === "semua" || r.L === filter);
+  const totMc = log.reduce((a, r) => a + r.mc, 0);
+  const totPcs = log.reduce((a, r) => a + r.pcs, 0);
   const lostTotal = H.kakei.diisi || H.jiki.diisi ? W.kakei.lost + W.jiki.lost : null;
 
   const SaveBtn = ({ cls }: { cls: string }) => (
@@ -312,138 +350,230 @@ export default function InputBarel({
         </div>
       </section>
 
-      {/* MATRIKS INPUT */}
-      <section id="form-barel" className="scroll-mt-4 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70 sm:p-5">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div role="tablist" aria-label="Proses Barrel" className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1 lg:w-[420px]">
-            {LINES.map((L) => (
-              <button
-                key={L}
-                role="tab"
-                aria-selected={line === L}
-                type="button"
-                onClick={() => setLine(L)}
-                className={`flex items-center justify-center gap-2 rounded-lg py-2.5 text-sm font-bold uppercase tracking-wide transition ${line === L ? "bg-brand-700 text-white shadow-sm" : "text-slate-600 hover:bg-white/70"}`}
-              >
-                {LINE_LABEL[L]}
-                <span className={`rounded-full px-2 py-0.5 text-[11px] tabular-nums ${line === L ? "bg-white text-brand-700" : "bg-white/80 text-slate-600"}`}>{n0(H[L].mcReg + H[L].mcOt)} M/c</span>
-              </button>
-            ))}
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {bisaSalin && prev && (
-              <button type="button" onClick={salin} className="btn-secondary h-10 text-brand-700">
-                Salin M/c normal dari {Number(prev.tanggal.slice(8))}/{Number(prev.tanggal.slice(5, 7))}
-              </button>
-            )}
-            <button type="button" aria-pressed={terisiSaja} onClick={() => setTerisiSaja((v) => !v)} className={`btn-secondary h-10 ${terisiSaja ? "ring-2 ring-brand-200" : ""}`}>
-              {terisiSaja ? "Tampilkan semua" : "Terisi saja"}
-            </button>
-            <button type="button" onClick={reset} className="btn-secondary h-10">
-              Reset
-            </button>
-          </div>
-        </div>
-
-        <div className="mt-4 hidden grid-cols-12 gap-3 rounded-lg bg-slate-50 px-4 py-2 text-[11px] font-semibold uppercase tracking-wider text-slate-500 ring-1 ring-slate-200 md:grid">
-          <span className="col-span-4">Part / type (pcs per M/c)</span>
-          <span className="col-span-3 text-center">M/c normal</span>
-          <span className="col-span-3 text-center text-amber-700">M/c lembur</span>
-          <span className="col-span-2 text-right">Output pcs</span>
-        </div>
-
-        <div className="mt-2 grid gap-2">
-          {baris.map((t) => {
-            const q = qtyOf(t, line) ?? 0;
-            const cl = cells[line][t.id];
-            const mc = num(cl.reg) + num(cl.ot);
-            const pcs = mc * q;
-            return (
-              <div key={t.id} className={`grid grid-cols-2 items-center gap-x-3 gap-y-2 rounded-xl px-3 py-2.5 ring-1 transition md:grid-cols-12 md:px-4 ${mc ? "bg-white ring-rose-200 shadow-sm" : "bg-slate-50 ring-slate-200"}`}>
-                <div className="min-w-0 md:col-span-4">
-                  <div className="truncate font-semibold text-slate-900">
-                    {t.type} <span className="text-slate-500">{t.d}</span>
-                  </div>
-                  <div className={`text-xs tabular-nums ${q ? "text-slate-400" : "font-semibold text-rose-600"}`}>{q ? `${n0(q)} pcs / M/c` : "QTY belum diisi di Master"}</div>
+      <div className="grid items-start gap-5 xl:grid-cols-12">
+        <div className="grid gap-5 xl:col-span-5">
+          {/* FORM */}
+          <section id="form-barel" className="scroll-mt-4 rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70">
+            <div className="border-b border-slate-100 pb-3">
+              <div className="text-base font-bold text-slate-900">Tambah catatan produksi</div>
+              <div className="text-xs text-slate-500">Isi jumlah M/c normal dan lembur per type, bisa beberapa type sekaligus. Pcs dihitung otomatis dari QTY per M/c di Master.</div>
+            </div>
+            <form onSubmit={tambah} className="mt-4 grid gap-4">
+              <div>
+                <span className={lbl}>Proses Barrel</span>
+                <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1">
+                  {LINES.map((L) => (
+                    <button
+                      key={L}
+                      type="button"
+                      onClick={() => setLine(L)}
+                      className={`rounded-lg py-2 text-sm font-semibold transition ${line === L ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800"}`}
+                    >
+                      {LINE_LABEL[L]}
+                    </button>
+                  ))}
                 </div>
-                <div className="text-right md:col-span-2 md:order-last">
-                  <span className={`text-lg font-bold tabular-nums ${mc ? "text-brand-700" : "text-slate-300"}`}>{n0(pcs)}</span>
-                  <span className="ml-1 text-xs text-slate-400">pcs</span>
-                </div>
-                <Stepper label="Normal" value={cl.reg} onStep={(d) => step(t.id, "reg", d)} onChange={(v) => setCell(t.id, "reg", v)} nama={`${t.type} ${t.d}`} />
-                <Stepper label="Lembur" ot value={cl.ot} onStep={(d) => step(t.id, "ot", d)} onChange={(v) => setCell(t.id, "ot", v)} nama={`${t.type} ${t.d}`} />
               </div>
-            );
-          })}
-          {!baris.length && <div className="rounded-xl bg-slate-50 p-8 text-center text-sm text-slate-500 ring-1 ring-slate-200">{terisiSaja ? "Belum ada type yang terisi." : "Belum ada type untuk line ini. Tambahkan type di bawah."}</div>}
-        </div>
-
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
-          {lain.length > 0 ? (
-            <select
-              aria-label="Tambah type lain"
-              value=""
-              onChange={(e) => e.target.value && setExtra((x) => ({ ...x, [line]: [...x[line], Number(e.target.value)] }))}
-              className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-brand-700 shadow-sm"
-            >
-              <option value="">+ Tambah type lain…</option>
-              {lain.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.type} {t.d}
-                </option>
-              ))}
-            </select>
-          ) : (
-            <span />
-          )}
-          <div className="flex flex-wrap items-center gap-4">
-            <span className="text-sm text-slate-500">
-              {LINE_LABEL[line]}: <b className="tabular-nums text-slate-900">{n0(h.mcReg + h.mcOt)} M/c</b> · <b className="tabular-nums text-slate-900">{n0(h.pcs)} pcs</b>
-            </span>
-            <SaveBtn cls="hidden h-11 lg:inline-flex" />
-          </div>
-        </div>
-      </section>
-
-      {h.tidak ? (
-        <section className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-rose-200">
-          <div className="flex items-center justify-between gap-2">
-            <div className={lbl}>Sebab tidak target · {LINE_LABEL[line]}</div>
-            <span className="shrink-0 whitespace-nowrap rounded-full bg-rose-100 px-2 py-0.5 text-xs font-bold text-rose-800">kurang {n0(kurangMc)} M/c</span>
-          </div>
-          <div className="grid grid-cols-2 gap-2">
-            {(["Other job", "Masalah"] as const).map((k) => {
-              const on = c.sebab === k;
-              return (
-                <button
-                  key={k}
-                  type="button"
-                  onClick={() => setC({ sebab: on ? "" : k })}
-                  className={`rounded-xl p-3 text-left ring-1 transition ${on ? (k === "Masalah" ? "bg-rose-600 text-white ring-rose-600" : "bg-amber-500 text-white ring-amber-500") : "bg-white text-slate-700 ring-slate-200 hover:ring-slate-400"}`}
-                >
-                  <div className="text-sm font-bold">{k}</div>
-                  <div className={`text-[11px] leading-snug ${on ? "text-white/85" : "text-slate-500"}`}>{k === "Other job" ? "M/c atau operator dipakai pekerjaan lain" : "Ada problem, wajib dibuat PDCA"}</div>
+              <div className="grid gap-3">
+                {fRows.map((r, i) => {
+                  const t = types.find((x) => String(x.id) === r.type);
+                  const q = t ? (qtyOf(t, line) ?? 0) : 0;
+                  const pcs = (num(r.reg) + num(r.ot)) * q;
+                  const ada = t ? [cells[line][t.id].reg && `${cells[line][t.id].reg} normal`, cells[line][t.id].ot && `${cells[line][t.id].ot} lembur`].filter(Boolean).join(" · ") : "";
+                  return (
+                    <div key={i} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.2fr)_2rem] items-start gap-2 rounded-xl bg-slate-50 p-3 ring-1 ring-slate-200">
+                      <div className="col-span-3">
+                        <select aria-label={`Type baris ${i + 1}`} className={txt} value={r.type} onChange={(e) => setFRow(i, { type: e.target.value })}>
+                          <option value="">Pilih type…</option>
+                          <optgroup label="Biasa dipakai">
+                            {opsi.map((t) => (
+                              <option key={t.id} value={t.id}>
+                                {t.type} {t.d}
+                              </option>
+                            ))}
+                          </optgroup>
+                          {lain.length > 0 && (
+                            <optgroup label="Type lain">
+                              {lain.map((t) => (
+                                <option key={t.id} value={t.id}>
+                                  {t.type} {t.d}
+                                </option>
+                              ))}
+                            </optgroup>
+                          )}
+                        </select>
+                        {ada && <div className="mt-1 text-[11px] text-sky-700">Di log: {ada} M/c (akan diganti)</div>}
+                      </div>
+                      <div className="flex h-11 items-center justify-end">
+                        {fRows.length > 1 && (
+                          <button type="button" aria-label={`Hapus baris ${i + 1}`} onClick={() => setFRows((x) => x.filter((_, k) => k !== i))} className="rounded-lg px-2 text-sm font-semibold text-rose-600 hover:bg-rose-50">
+                            ✕
+                          </button>
+                        )}
+                      </div>
+                      <label className="block">
+                        <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500">Normal</span>
+                        <input aria-label={`M/c normal baris ${i + 1}`} inputMode="numeric" className={`${txt} text-right tabular-nums`} placeholder="0" value={r.reg} onChange={(e) => setFRow(i, { reg: clean(e.target.value) })} />
+                      </label>
+                      <label className="block">
+                        <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-amber-700">Lembur</span>
+                        <input aria-label={`M/c lembur baris ${i + 1}`} inputMode="numeric" className={`${txt} text-right tabular-nums`} placeholder="0" value={r.ot} onChange={(e) => setFRow(i, { ot: clean(e.target.value) })} />
+                      </label>
+                      <div className="col-span-2 text-right">
+                        <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500">Pcs</span>
+                        <div className="flex h-11 items-center justify-end rounded-xl bg-slate-50 px-3 text-sm font-bold tabular-nums text-slate-900 ring-1 ring-inset ring-slate-200">{pcs ? n0(pcs) : <span className="text-slate-300">otomatis</span>}</div>
+                        <div className={`mt-1 text-[11px] tabular-nums ${t && !q ? "font-semibold text-rose-600" : "text-slate-400"}`}>{t ? (q ? `${n0(q)} pcs / M/c` : "QTY belum di Master") : ""}</div>
+                      </div>
+                    </div>
+                  );
+                })}
+                <button type="button" onClick={() => setFRows((x) => [...x, kosongRow()])} className="justify-self-start rounded-lg px-2 py-1 text-sm font-semibold text-brand-700 hover:bg-brand-50">
+                  + Tambah type
                 </button>
-              );
-            })}
+              </div>
+              <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 pt-4">
+                {bisaSalin && prev && (
+                  <button type="button" onClick={salin} className="mr-auto text-xs font-semibold text-brand-700 hover:underline">
+                    Salin M/c normal dari {Number(prev.tanggal.slice(8))}/{Number(prev.tanggal.slice(5, 7))}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="btn-secondary h-10"
+                  onClick={() => setFRows([kosongRow()])}
+                >
+                  Reset
+                </button>
+                <button type="submit" className="btn-primary h-10" disabled={!fIsi.length || fDobel}>
+                  {fIsi.length ? `Tambah ${fIsi.length} type ke log · ${n0(fTot)} pcs` : "Tambah ke log"}
+                </button>
+              </div>
+            </form>
+          </section>
+
+
+          {h.tidak ? (
+            <section className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-rose-200">
+              <div className="flex items-center justify-between gap-2">
+                <div className={lbl}>Sebab tidak target · {LINE_LABEL[line]}</div>
+                <span className="shrink-0 whitespace-nowrap rounded-full bg-rose-100 px-2 py-0.5 text-xs font-bold text-rose-800">kurang {n0(kurangMc)} M/c</span>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                {(["Other job", "Masalah"] as const).map((k) => {
+                  const on = c.sebab === k;
+                  return (
+                    <button
+                      key={k}
+                      type="button"
+                      onClick={() => setC({ sebab: on ? "" : k })}
+                      className={`rounded-xl p-3 text-left ring-1 transition ${on ? (k === "Masalah" ? "bg-rose-600 text-white ring-rose-600" : "bg-amber-500 text-white ring-amber-500") : "bg-white text-slate-700 ring-slate-200 hover:ring-slate-400"}`}
+                    >
+                      <div className="text-sm font-bold">{k}</div>
+                      <div className={`text-[11px] leading-snug ${on ? "text-white/85" : "text-slate-500"}`}>{k === "Other job" ? "M/c atau operator dipakai pekerjaan lain" : "Ada problem, wajib dibuat PDCA"}</div>
+                    </button>
+                  );
+                })}
+              </div>
+              {c.sebab === "Other job" && (
+                <div className="anim-in mt-3">
+                  <label className={lbl}>Other job apa? *</label>
+                  <input className={txt} placeholder="Contoh: support QA sortir 2 orang" value={c.other_jobs} onChange={(e) => setC({ other_jobs: e.target.value })} />
+                </div>
+              )}
+              {c.sebab === "Masalah" && (
+                <div className="anim-in mt-3">
+                  <label className={lbl}>Masalah singkat *</label>
+                  <input className={txt} placeholder="Contoh: Barrel MC 3 bocor, stop 3 jam" value={c.masalah} onChange={(e) => setC({ masalah: e.target.value })} />
+                  <a href={`/barel/pdca/baru?line=${line}&tanggal=${tanggal}`} className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-rose-700 hover:underline">
+                    Simpan dulu, lalu buat PDCA (4M, 5 Why) →
+                  </a>
+                </div>
+              )}
+            </section>
+          ) : null}
+
+        </div>
+
+        {/* LOG HARI INI */}
+        <section className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70 xl:col-span-7">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="text-base font-bold text-slate-900">Log input {tglPendek}</span>
+                <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold tabular-nums text-slate-700">{log.length} baris</span>
+              </div>
+              <div className="text-xs text-slate-500">Hasil Barrel yang sudah dicatat untuk tanggal ini. Tekan Simpan laporan setelah selesai.</div>
+            </div>
+            <div className="flex gap-1 rounded-xl bg-slate-100 p-1">
+              {(["semua", ...LINES] as const).map((f) => (
+                <button
+                  key={f}
+                  type="button"
+                  onClick={() => setFilter(f)}
+                  className={`rounded-lg px-3 py-1 text-xs font-semibold transition ${filter === f ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800"}`}
+                >
+                  {f === "semua" ? "Semua" : LINE_LABEL[f]}
+                </button>
+              ))}
+            </div>
           </div>
-          {c.sebab === "Other job" && (
-            <div className="anim-in mt-3">
-              <label className={lbl}>Other job apa? *</label>
-              <input className={txt} placeholder="Contoh: support QA sortir 2 orang" value={c.other_jobs} onChange={(e) => setC({ other_jobs: e.target.value })} />
-            </div>
-          )}
-          {c.sebab === "Masalah" && (
-            <div className="anim-in mt-3">
-              <label className={lbl}>Masalah singkat *</label>
-              <input className={txt} placeholder="Contoh: Barrel MC 3 bocor, stop 3 jam" value={c.masalah} onChange={(e) => setC({ masalah: e.target.value })} />
-              <a href={`/barel/pdca/baru?line=${line}&tanggal=${tanggal}`} className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-rose-700 hover:underline">
-                Simpan dulu, lalu buat PDCA (4M, 5 Why) →
-              </a>
-            </div>
-          )}
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="bg-slate-50 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                <tr>
+                  <th className="px-5 py-2.5">Part / Type</th>
+                  <th className="px-2 py-2.5">Proses</th>
+                  <th className="px-2 py-2.5">Kondisi</th>
+                  <th className="px-2 py-2.5 text-right">M/c</th>
+                  <th className="px-2 py-2.5 text-right">Output pcs</th>
+                  <th className="px-5 py-2.5 text-right">Aksi</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {log.map((r) => (
+                  <tr key={`${r.L}-${r.t.id}-${r.k}`} className="hover:bg-slate-50/70">
+                    <td className="whitespace-nowrap px-5 py-2.5">
+                      <div className="font-semibold text-slate-900">
+                        {r.t.type} <span className="text-slate-500">{r.t.d}</span>
+                      </div>
+                      <div className={`text-xs tabular-nums ${r.q ? "text-slate-400" : "font-semibold text-rose-600"}`}>{r.q ? `${n0(r.q)} pcs / M/c` : "QTY belum diisi di Master"}</div>
+                    </td>
+                    <td className="px-2 py-2.5">
+                      <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${r.L === "kakei" ? "bg-sky-100 text-sky-800" : "bg-slate-100 text-slate-700"}`}>{LINE_LABEL[r.L]}</span>
+                    </td>
+                    <td className="px-2 py-2.5">
+                      <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${r.k === "ot" ? "bg-amber-100 text-amber-800" : "bg-emerald-100 text-emerald-800"}`}>{r.k === "ot" ? "OT" : "Normal"}</span>
+                    </td>
+                    <td className="px-2 py-2.5 text-right font-semibold tabular-nums text-slate-900">{n0(r.mc)}</td>
+                    <td className="px-2 py-2.5 text-right font-semibold tabular-nums text-slate-900">{n0(r.pcs)}</td>
+                    <td className="whitespace-nowrap px-5 py-2.5 text-right">
+                      <button type="button" onClick={() => edit(r.L, r.t, r.k)} className="rounded-lg px-2 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-100">
+                        Ubah
+                      </button>
+                      <button type="button" onClick={() => hapus(r.L, r.t.id, r.k)} aria-label={`Hapus ${r.t.type} ${r.t.d}`} className="rounded-lg px-2 py-1 text-xs font-semibold text-rose-600 hover:bg-rose-50">
+                        Hapus
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+                {!log.length && (
+                  <tr>
+                    <td colSpan={6} className="px-5 py-12 text-center text-sm text-slate-400">
+                      Belum ada input{filter !== "semua" ? ` ${LINE_LABEL[filter]}` : ""}. Pilih type di form lalu tekan Tambah ke log.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 bg-slate-50 px-5 py-3 text-sm text-slate-600">
+            <span>
+              Total tampil: <b className="tabular-nums text-slate-900">{n0(totMc)} M/c</b> · <b className="tabular-nums text-slate-900">{n0(totPcs)} pcs</b>
+            </span>
+            {!berubah && log.length > 0 && <span className="text-xs font-semibold text-emerald-700">✓ Tersimpan</span>}
+          </div>
         </section>
-      ) : null}
+      </div>
 
       {/* bar simpan (HP) */}
       <div className="sticky bottom-16 z-30 -mx-4 border-t border-slate-200 bg-white/95 px-4 py-3 shadow-[0_-8px_24px_-12px_rgba(15,23,42,0.25)] backdrop-blur lg:hidden">
@@ -483,26 +613,6 @@ function Ringkas({ H, compact }: { H: Record<Line, { mcReg: number; execMc: numb
           </div>
         );
       })}
-    </div>
-  );
-}
-
-/** Tombol − angka + untuk M/c (besar, mudah ditekan di HP/tablet). */
-function Stepper({ label, value, onStep, onChange, nama, ot }: { label: string; value: string; onStep: (d: number) => void; onChange: (v: string) => void; nama: string; ot?: boolean }) {
-  const isi = (parseId(value) ?? 0) > 0;
-  const btn = `flex h-11 w-11 items-center justify-center rounded-lg bg-white text-xl font-semibold text-slate-700 ring-1 ring-slate-200 transition active:scale-95 disabled:opacity-40 ${ot ? "hover:bg-amber-500 hover:text-white" : "hover:bg-brand-700 hover:text-white"}`;
-  return (
-    <div className="col-span-2 flex items-center justify-between gap-2 md:col-span-3 md:justify-center">
-      <span className={`text-[11px] font-semibold uppercase tracking-wide md:hidden ${ot ? "text-amber-700" : "text-slate-500"}`}>{label}</span>
-      <div role="group" aria-label={`M/c ${label.toLowerCase()} ${nama}`} className={`inline-flex items-center gap-1 rounded-xl p-1 ring-1 ${ot && isi ? "bg-amber-50 ring-amber-300" : "bg-slate-100 ring-slate-200"}`}>
-        <button type="button" aria-label={`Kurangi ${label.toLowerCase()} ${nama}`} disabled={!isi} onClick={() => onStep(-1)} className={btn}>
-          −
-        </button>
-        <input aria-label={`M/c ${label.toLowerCase()} ${nama}`} inputMode="numeric" value={value} placeholder="0" onChange={(e) => onChange(e.target.value)} className="h-11 w-14 bg-transparent text-center text-lg font-bold tabular-nums text-slate-900 outline-none placeholder:text-slate-400" />
-        <button type="button" aria-label={`Tambah ${label.toLowerCase()} ${nama}`} onClick={() => onStep(1)} className={btn}>
-          +
-        </button>
-      </div>
     </div>
   );
 }
