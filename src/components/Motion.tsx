@@ -68,3 +68,32 @@ export function Toast({ kind, title, text, onClose }: { kind: ToastKind; title: 
     </div>
   );
 }
+
+/** Menahan animasi anak (anim-*) sampai bagian ini terlihat di layar, lalu memutarnya sekali. */
+export function Muncul({ children, className = "" }: { children: React.ReactNode; className?: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [lihat, setLihat] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof IntersectionObserver === "undefined") {
+      setLihat(true);
+      return;
+    }
+    const io = new IntersectionObserver(
+      (es) => {
+        if (es.some((e) => e.isIntersecting)) {
+          setLihat(true);
+          io.disconnect();
+        }
+      },
+      { rootMargin: "0px 0px -25% 0px" },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+  return (
+    <div ref={ref} className={`${lihat ? "" : "tunda"} ${className}`}>
+      {children}
+    </div>
+  );
+}

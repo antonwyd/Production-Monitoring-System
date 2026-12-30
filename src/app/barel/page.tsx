@@ -52,10 +52,6 @@ const achText = (v: number | null) =>
         ? "text-orange-600"
         : "text-brand-700";
 /** Warna identitas line: Kakeishiki merah TKI, Jiki teal (sama di kartu & grafik). */
-const LINE_DOT: Record<Line, string> = {
-  kakei: "bg-brand-700",
-  jiki: "bg-teal-600",
-};
 /** Jam: tanpa desimal bila bulat (87 jam), 1 desimal bila tidak (95,7 jam). */
 const jamF = (v: number) =>
   Math.abs(v - Math.round(v)) < 0.05 ? n0(Math.round(v)) : n1(v);
@@ -152,6 +148,10 @@ const ICO = {
     "M12 9v4M12 17h.01M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z",
   check:
     "M9 11l3 3L22 4M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11",
+  // Drum barrel (Kakeishiki) dan roda gigi (Jiki).
+  kakei:
+    "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 3v5M12 16v5M3 12h5M16 12h5",
+  jiki: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z",
 };
 /** Kartu KPI: judul huruf kapital di kiri, badge/ikon di kanan, angka besar berjalan. */
 function Kpi({
@@ -161,8 +161,10 @@ function Kpi({
   tone = "brand",
   badge,
   alert,
+  delay = 0,
   children,
 }: {
+  delay?: number;
   icon: string;
   title: string;
   help: string;
@@ -172,30 +174,25 @@ function Kpi({
   children: React.ReactNode;
 }) {
   const ic = {
-    brand: "text-brand-600",
-    amber: "text-amber-600",
-    blue: "text-sky-700",
-    rose: "text-rose-600",
+    brand: "bg-brand-50 text-brand-700",
+    amber: "bg-amber-50 text-amber-700",
+    blue: "bg-sky-50 text-sky-700",
+    rose: "bg-rose-50 text-rose-700",
   }[tone];
   return (
     <div
-      className={`anim-in flex flex-col gap-2.5 rounded-2xl bg-white p-5 shadow-sm ${alert ? "ring-2 ring-brand-600/40" : "ring-1 ring-slate-200/70"}`}
+      className={`lift anim-in flex flex-col gap-2.5 rounded-2xl bg-white p-5 shadow-sm ${alert ? "ring-2 ring-brand-600/40" : "ring-1 ring-slate-200/70"}`}
+      style={{ animationDelay: `${delay}ms` }}
       title={help}
     >
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-          {title}
-        </span>
-        {badge ? (
-          <span
-            className={`whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums ring-1 ${badge.c}`}
-          >
-            {badge.l}
-          </span>
-        ) : (
+      <div className="flex items-center gap-2.5">
+        <span
+          className={`anim-pop grid h-9 w-9 shrink-0 place-items-center rounded-xl ${ic}`}
+          style={{ animationDelay: `${delay + 120}ms` }}
+        >
           <svg
             viewBox="0 0 24 24"
-            className={`h-[18px] w-[18px] ${ic}`}
+            className="h-[18px] w-[18px]"
             fill="none"
             stroke="currentColor"
             strokeWidth={2}
@@ -205,6 +202,16 @@ function Kpi({
           >
             <path d={icon} />
           </svg>
+        </span>
+        <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+          {title}
+        </span>
+        {badge && (
+          <span
+            className={`ml-auto whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums ring-1 ${badge.c}`}
+          >
+            {badge.l}
+          </span>
         )}
       </div>
       {children}
@@ -257,10 +264,28 @@ function LineCard({
   const ach = r.execSd > 0 ? r.act / r.execSd : null;
   const achMc = r.mcExecSd > 0 ? r.mcReg / r.mcExecSd : null;
   return (
-    <section className="anim-in rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70">
-      <div className="flex flex-wrap items-baseline justify-between gap-3 border-b border-slate-100 pb-3">
-        <div className="flex items-center gap-2 text-lg font-semibold text-slate-900">
-          <span className={`h-2.5 w-2.5 rounded-full ${LINE_DOT[L]}`} />
+    <section
+      className="lift anim-in rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70"
+      style={{ animationDelay: L === "kakei" ? "260ms" : "330ms" }}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+        <div className="flex items-center gap-3 text-lg font-semibold text-slate-900">
+          <span
+            className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${L === "kakei" ? "bg-brand-50 text-brand-700" : "bg-teal-50 text-teal-700"}`}
+          >
+            <svg
+              viewBox="0 0 24 24"
+              className="h-5 w-5"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={1.8}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden
+            >
+              <path d={ICO[L]} />
+            </svg>
+          </span>
           {LINE_LABEL[L]}
         </div>
         <div className="text-right font-mono text-xs text-slate-500">
@@ -764,6 +789,7 @@ export default async function BarelPage({
             </div>
           </Kpi>
           <Kpi
+            delay={70}
             icon={ICO.clock}
             title="Jam kerja"
             tone="blue"
@@ -795,6 +821,7 @@ export default async function BarelPage({
             </div>
           </Kpi>
           <Kpi
+            delay={140}
             icon={ICO.alert}
             title="Hari tidak target"
             tone="rose"
@@ -831,6 +858,7 @@ export default async function BarelPage({
             )}
           </Kpi>
           <Kpi
+            delay={210}
             icon={ICO.check}
             title="PDCA"
             tone="amber"

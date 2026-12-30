@@ -1,4 +1,5 @@
 import { n0 } from "@/components/press/ui";
+import { Muncul } from "@/components/Motion";
 import { dow, LINE_LABEL, type HariLine, type Line } from "@/lib/barel/logic";
 
 const W = 520;
@@ -104,6 +105,8 @@ function Harian({ hari, sd }: { hari: HariLine[]; sd: string }) {
             )}
             {lewat && h.mcReg > 0 && (
               <rect
+                className="anim-rise"
+                style={{ animationDelay: `${i * 28}ms` }}
                 x={x}
                 y={y(h.mcReg)}
                 width={w}
@@ -114,6 +117,8 @@ function Harian({ hari, sd }: { hari: HariLine[]; sd: string }) {
             )}
             {lewat && h.mcOt > 0 && (
               <rect
+                className="anim-rise"
+                style={{ animationDelay: `${i * 28 + 220}ms` }}
                 x={x}
                 y={y(h.mcReg + h.mcOt)}
                 width={w}
@@ -141,6 +146,8 @@ function Harian({ hari, sd }: { hari: HariLine[]; sd: string }) {
         );
       })}
       <path
+        className="anim-late"
+        style={{ animationDelay: `${hari.length * 28 + 250}ms` }}
         d={plan}
         fill="none"
         stroke="#0f172a"
@@ -187,12 +194,16 @@ function Kumulatif({ hari, sd }: { hari: HariLine[]; sd: string }) {
       <Axis max={max} fmt={short} />
       {act.length > 0 && (
         <path
+          className="anim-late"
+          style={{ animationDelay: "900ms", ["--o" as string]: 0.12 }}
           d={`${actD} L${x(last!.i)},${y(0)} L${x(act[0].i)},${y(0)} Z`}
           fill={warna}
           opacity={0.12}
         />
       )}
       <path
+        className="anim-late"
+        style={{ animationDelay: "150ms" }}
         d={planD}
         fill="none"
         stroke="#0f172a"
@@ -200,10 +211,26 @@ function Kumulatif({ hari, sd }: { hari: HariLine[]; sd: string }) {
         strokeDasharray="5 3"
       />
       {act.length > 0 && (
-        <path d={actD} fill="none" stroke={warna} strokeWidth={2.5} />
+        <path
+          className="anim-draw"
+          style={{ animationDelay: "300ms" }}
+          pathLength={1}
+          d={actD}
+          fill="none"
+          stroke={warna}
+          strokeWidth={2.5}
+          strokeLinejoin="round"
+        />
       )}
       {last && (
-        <g>
+        <g className="anim-late" style={{ animationDelay: "1400ms" }}>
+          <circle
+            className="anim-ping"
+            cx={x(last.i)}
+            cy={y(last.a!)}
+            r={4}
+            fill={warna}
+          />
           <circle
             cx={x(last.i)}
             cy={y(last.a!)}
@@ -229,6 +256,8 @@ function Kumulatif({ hari, sd }: { hari: HariLine[]; sd: string }) {
       )}
       {pts.length > 0 && (
         <text
+          className="anim-late"
+          style={{ animationDelay: "600ms" }}
           x={x(pts.length - 1)}
           y={y(pts.at(-1)!.p) - 8}
           textAnchor="end"
@@ -284,13 +313,25 @@ export default function GrafikBarel({
   sd: string;
 }) {
   return (
-    <section className="card anim-in p-5">
-      <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
+    <Muncul className="h-full">
+    <section className="card lift anim-in h-full p-5">
+      <div className="flex items-center gap-3">
         <span
-          className={`h-2.5 w-2.5 rounded-full ${L === "kakei" ? "bg-brand-700" : "bg-teal-600"}`}
-        />
-        Grafik {LINE_LABEL[L]}
-      </h2>
+          className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${L === "kakei" ? "bg-brand-50 text-brand-700" : "bg-teal-50 text-teal-700"}`}
+        >
+          <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <path d="M3 3v18h18M7 16v-5M12 16V8M17 16v-8" />
+          </svg>
+        </span>
+        <div>
+          <h2 className="text-base font-bold text-slate-900">
+            Grafik {LINE_LABEL[L]}
+          </h2>
+          <div className="text-xs text-slate-500">
+            Plan vs actual per hari (M/c) & kumulatif (pcs)
+          </div>
+        </div>
+      </div>
       <div className="mt-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="text-sm font-semibold text-slate-700">
@@ -319,5 +360,6 @@ export default function GrafikBarel({
         <Kumulatif hari={hari} sd={sd} />
       </div>
     </section>
+    </Muncul>
   );
 }
