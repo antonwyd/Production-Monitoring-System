@@ -219,6 +219,8 @@ export async function dataInput(tanggal: string) {
     stokMolding(bulan),
     daftarType(),
   ]);
+  const oiban = await sel<OibanMolding>(`molding_oiban?tanggal=eq.${tanggal}&select=${OIBAN_COLS}&order=type,lot,oiban`);
+  const lotTerakhir = await sel<{ type: string; lot: string; oiban: number }>(`molding_oiban?tanggal=lt.${tanggal}&select=type,lot,oiban&order=tanggal.desc,oiban.desc&limit=500`);
   const exec = uploads.at(-1);
   const [kap, master] = await Promise.all([kapasitasMolding(), masterType()]);
   const plan = targetMolding(bulan, mesin.filter((m) => m.aktif), riwayat, kap, master, hasil).filter((c) => c.tanggal === tanggal);
@@ -231,7 +233,56 @@ export async function dataInput(tanggal: string) {
     types,
     typeAktif: aktif.map((m) => ({ mesin_id: m.id, type: typeAktif(riwayat, m.id, tanggal)?.type ?? null, sebelumnya: typeAktif(riwayat, m.id, tanggalSebelum(tanggal))?.type ?? null })),
     stok: st.rows.map((r) => ({ type: r.type, sebelum: stokTypeSebelum(r, tanggal) })),
+    oiban,
+    lotTerakhir: terakhirPerType(lotTerakhir),
   };
+}
+
+/* ---------------- Lot & oiban ---------------- */
+
+export type OibanMolding = { id: number; tanggal: string; mesin_id: number; type: string; lot: string; oiban: number; qty: number; diinput_oleh: string };
+const OIBAN_COLS = "id,tanggal,mesin_id,type,lot,oiban,qty,diinput_oleh";
+/** Blok oiban dari form: lot + rentang nomor + qty per oiban. */
+export type BlokOiban = { lot: string; dari: number; sampai: number; qty: number };
+
+/** Lot & oiban terakhir per type (untuk saran isian berikutnya). */
+function terakhirPerType(rows: { type: string; lot: string; oiban: number }[]) {
+  const out: Record<string, { lot: string; oiban: number }> = {};
+  for (const r of rows) if (!out[r.type]) out[r.type] = { lot: r.lot, oiban: r.oiban };
+  return out;
+}
+
+/** Pecah blok jadi baris oiban. Tolak nomor dobel di dalam blok. */
+export function pecahBlok(blok: BlokOiban[]) {
+  const out: { lot: string; oiban: number; qty: number }[] = [];
+  const lihat = new Set<string>();
+  for (const b of blok) {
+    if (b.sampai < b.dari) throw new Error(`Oiban "sampai" lebih kecil dari "dari" (lot ${b.lot}).`);
+    if (b.sampai - b.dari > 500) throw new Error(`Rentang oiban lot ${b.lot} terlalu panjang (maks 500).`);
+    for (let o = b.dari; o <= b.sampai; o++) {
+      const k = `${b.lot}|${o}`;
+      if (lihat.has(k)) throw new Error(`Oiban ${o} lot ${b.lot} terisi dua kali.`);
+      lihat.add(k);
+      out.push({ lot: b.lot, oiban: o, qty: b.qty });
+    }
+  }
+  return out;
+}
+
+/** Ganti oiban satu MC + type pada satu tanggal. Oiban yang sudah dipakai di hari/MC lain ditolak. */
+async function gantiOiban(tanggal: string, mesinId: number, type: string, blok: BlokOiban[], oleh: string) {
+  const baris = pecahBlok(blok);
+  const lama = await sel<OibanMolding>(`molding_oiban?tanggal=eq.${tanggal}&mesin_id=eq.${mesinId}&type=eq.${encodeURIComponent(type)}&select=${OIBAN_COLS}`);
+  if (baris.length) {
+    const lots = [...new Set(baris.map((b) => b.lot))];
+    const ada = await sel<OibanMolding>(`molding_oiban?type=eq.${encodeURIComponent(type)}&lot=in.(${lots.map((l) => encodeURIComponent(`"${l.replace(/"/g, "")}"`)).join(",")})&select=${OIBAN_COLS}`);
+    const milikLain = new Set(ada.filter((a) => !(a.tanggal === tanggal && a.mesin_id === mesinId)).map((a) => `${a.lot}|${a.oiban}`));
+    const dobel = baris.filter((b) => milikLain.has(`${b.lot}|${b.oiban}`));
+    if (dobel.length) throw new Error(`Oiban ${type} sudah pernah diinput: ${dobel.slice(0, 6).map((d) => `lot ${d.lot} #${d.oiban}`).join(", ")}${dobel.length > 6 ? ` dan ${dobel.length - 6} lagi` : ""}.`);
+  }
+  if (lama.length) await del(`molding_oiban?tanggal=eq.${tanggal}&mesin_id=eq.${mesinId}&type=eq.${encodeURIComponent(type)}`);
+  if (baris.length) await ins("molding_oiban", baris.map((b) => ({ tanggal, mesin_id: mesinId, type, ...b, diinput_oleh: oleh })));
+  if (lama.length || baris.length) await audit(oleh, "molding_oiban", `${tanggal}|${mesinId}|${type}`, "simpan oiban molding", lama.length ? { n: lama.length } : null, { n: baris.length, qty: baris.reduce((a, b) => a + b.qty, 0) });
 }
 const tanggalSebelum = (d: string) => new Date(Date.parse(`${d}T00:00:00Z`) - 86400000).toISOString().slice(0, 10);
 
@@ -246,6 +297,8 @@ export type InputHasil = {
   penyebab: string | null;
   kategori_4m: string | null;
   catatan: string | null;
+  /** Kalau diisi: oiban hari itu untuk MC + type ini diganti, dan pcs_ok = jumlah qty oiban. */
+  oiban?: BlokOiban[];
 };
 
 /** Simpan hasil satu tanggal. Baris = MC + type (hari ganti type boleh 2 baris per MC). */
@@ -256,12 +309,14 @@ export async function simpanHasil(tanggal: string, rows: InputHasil[], oleh: str
   const key = (m: number, t: string | null) => `${m}|${t}`;
   const L = new Map(lama.map((h) => [key(h.mesin_id, h.type), h]));
   const now = new Date().toISOString();
-  const data = rows.map((r) => {
+  for (const r of rows) if (r.oiban?.length && r.pcs_ok !== pecahBlok(r.oiban).reduce((a, b) => a + b.qty, 0)) throw new Error(`Qty ${r.type} tidak sama dengan jumlah oiban.`);
+  for (const r of rows) if (r.oiban) await gantiOiban(tanggal, r.mesin_id, r.type, r.oiban, oleh);
+  const data = rows.map(({ oiban: _o, ...r }) => {
     const ada = L.get(key(r.mesin_id, r.type));
     return { tanggal, ...r, diinput_oleh: ada?.diinput_oleh ?? oleh, diinput_pada: ada?.diinput_pada ?? now, diubah_oleh: ada ? oleh : null, diubah_pada: ada ? now : null };
   });
   if (data.length) await ups("molding_hasil", data, "tanggal,mesin_id,type");
-  for (const r of rows) {
+  for (const { oiban: _o, ...r } of rows) {
     const ada = L.get(key(r.mesin_id, r.type));
     if (ada) await audit(oleh, "molding_hasil", `${tanggal}|${r.mesin_id}|${r.type}`, "ubah hasil molding", ada, r);
   }
@@ -274,6 +329,7 @@ export async function hapusHasil(tanggal: string, mesinId: number, type: string 
   const lama = await sel<HasilMolding>(`${filter}&select=${HASIL_COLS}`);
   if (!lama.length) return false;
   await del(filter);
+  await del(filter.replace("molding_hasil", "molding_oiban"));
   await audit(oleh, "molding_hasil", `${tanggal}|${mesinId}|${type ?? "*"}`, "hapus hasil molding", lama, null);
   return true;
 }

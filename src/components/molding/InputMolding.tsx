@@ -5,7 +5,26 @@ import { KATEGORI_4M, type Mesin, type PlanCell } from "@/lib/press/logic";
 import { fmtDigits, n0, parseId, pct } from "@/components/press/ui";
 import { qtyStandar, type StdOiban } from "@/lib/oibanKunci";
 
-type Baris = { type: string; pcs: string; jam: string; ot: string; ada: boolean; ob?: string };
+type Blok = { lot: string; dari: string; sampai: string; qty: string };
+type Baris = { type: string; pcs: string; jam: string; ot: string; ada: boolean; ob?: string; lots: Blok[]; punyaOiban?: boolean };
+type OibanRow = { mesin_id: number; type: string; lot: string; oiban: number; qty: number };
+
+/** Gabung oiban berurutan (lot + qty sama) jadi blok dari-sampai. */
+function keBlok(rows: OibanRow[]): Blok[] {
+  const out: Blok[] = [];
+  const urut = [...rows].sort((a, b) => a.lot.localeCompare(b.lot) || a.oiban - b.oiban);
+  for (const r of urut) {
+    const t = out.at(-1);
+    if (t && t.lot === r.lot && Number(t.sampai) + 1 === r.oiban && parseId(t.qty) === r.qty) t.sampai = String(r.oiban);
+    else out.push({ lot: r.lot, dari: String(r.oiban), sampai: String(r.oiban), qty: n0(r.qty) });
+  }
+  return out;
+}
+const jmlBlok = (b: Blok) => {
+  const d = Number(b.dari), s = Number(b.sampai || b.dari);
+  return d > 0 && s >= d ? s - d + 1 : 0;
+};
+const pcsBlok = (lots: Blok[]) => lots.reduce((a, b) => a + jmlBlok(b) * (parseId(b.qty) ?? 0), 0);
 type Form = { baris: Baris[]; mc: "running" | "mati"; operator: string; penyebab: string; m4: string; catatan: string };
 type TypeAktif = { mesin_id: number; type: string | null; sebelumnya: string | null };
 
@@ -26,6 +45,8 @@ export default function InputMolding({
   types = [],
   operators = [],
   stdOiban = {},
+  oiban = [],
+  lotTerakhir = {},
 }: {
   tanggal: string;
   mesin: Mesin[];
@@ -35,6 +56,8 @@ export default function InputMolding({
   types?: string[];
   operators?: string[];
   stdOiban?: StdOiban;
+  oiban?: OibanRow[];
+  lotTerakhir?: Record<string, { lot: string; oiban: number }>;
 }) {
   const init = useMemo(() => {
     const m = new Map<number, Form>();
@@ -43,8 +66,11 @@ export default function InputMolding({
       const ta = typeAktif.find((t) => t.mesin_id === x.id);
       const p = plan.find((c) => c.mesin_id === x.id);
       const baris: Baris[] = hs.length
-        ? hs.map((h) => ({ type: h.type ?? "", pcs: n0(Number(h.pcs_ok)), jam: jamTxt(h.jam_jalan), ot: h.jam_ot ? jamTxt(h.jam_ot) : "", ada: true }))
-        : [{ type: ta?.type ?? p?.type ?? "", pcs: "", jam: "8", ot: "", ada: false }];
+        ? hs.map((h) => {
+            const ob = oiban.filter((o) => o.mesin_id === x.id && o.type === h.type);
+            return { type: h.type ?? "", pcs: n0(Number(h.pcs_ok)), jam: jamTxt(h.jam_jalan), ot: h.jam_ot ? jamTxt(h.jam_ot) : "", ada: true, lots: keBlok(ob), punyaOiban: ob.length > 0 };
+          })
+        : [{ type: ta?.type ?? p?.type ?? "", pcs: "", jam: "8", ot: "", ada: false, lots: [] }];
       const h0 = hs[0];
       m.set(x.id, {
         baris,
@@ -56,7 +82,7 @@ export default function InputMolding({
       });
     }
     return m;
-  }, [mesin, hasil, typeAktif, plan]);
+  }, [mesin, hasil, typeAktif, plan, oiban]);
 
   const [forms, setForms] = useState(init);
   const [base, setBase] = useState(() => new Map([...init].map(([k, v]) => [k, sig(v)])));
@@ -66,7 +92,8 @@ export default function InputMolding({
   const [tersimpan, setTersimpan] = useState(() => new Set(hasil.map((h) => h.mesin_id)));
 
   const planOf = (id: number) => plan.find((p) => p.mesin_id === id)?.qty ?? 0;
-  const totalOf = (f: Form) => f.baris.reduce((s, b) => s + (parseId(b.pcs) ?? 0), 0);
+  const pcsOf = (b: Baris) => (b.lots.length ? pcsBlok(b.lots) : (parseId(b.pcs) ?? 0));
+  const totalOf = (f: Form) => f.baris.reduce((s, b) => s + pcsOf(b), 0);
   const kondisi = (id: number) => {
     const f = forms.get(id)!;
     if (base.get(id) !== sig(f)) return "berubah";
@@ -91,6 +118,12 @@ export default function InputMolding({
     const p = planOf(m.id);
     if (f.baris.some((b) => !b.type.trim())) return setMsg({ ok: false, t: "Type wajib diisi di setiap baris." });
     if (new Set(f.baris.map((b) => b.type.trim().toUpperCase())).size !== f.baris.length) return setMsg({ ok: false, t: "Type tidak boleh sama di 2 baris." });
+    for (const b of f.baris)
+      for (const l of b.lots) {
+        if (!l.lot.trim()) return setMsg({ ok: false, t: `Lot ${b.type} wajib diisi.` });
+        if (!jmlBlok(l)) return setMsg({ ok: false, t: `Nomor oiban ${b.type} lot ${l.lot} belum benar.` });
+        if (!(parseId(l.qty) ?? 0)) return setMsg({ ok: false, t: `Qty per oiban ${b.type} lot ${l.lot} belum diisi.` });
+      }
     if ((f.mc === "mati" || total < p) && !f.penyebab.trim()) return setMsg({ ok: false, t: f.mc === "mati" ? "MC mati: isi penyebab dan 4M." : "Hasil di bawah plan: isi penyebabnya." });
     setBusy(true);
     try {
@@ -98,7 +131,7 @@ export default function InputMolding({
         mesin_id: m.id,
         type: b.type.trim().toUpperCase(),
         plan: p,
-        pcs_ok: f.mc === "mati" ? 0 : (parseId(b.pcs) ?? 0),
+        pcs_ok: f.mc === "mati" ? 0 : pcsOf(b),
         jam_jalan: f.mc === "mati" ? 0 : jamNum(b.jam),
         jam_ot: f.mc === "mati" ? 0 : jamNum(b.ot),
         operator: f.operator.trim() || null,
@@ -106,6 +139,11 @@ export default function InputMolding({
         penyebab: f.penyebab.trim() || null,
         kategori_4m: (f.m4 || null) as (typeof KATEGORI_4M)[number] | null,
         catatan: f.catatan.trim() || null,
+        ...(f.mc !== "mati" && (b.lots.length || b.punyaOiban)
+          ? { oiban: b.lots.map((l) => ({ lot: l.lot.trim(), dari: Number(l.dari), sampai: Number(l.sampai || l.dari), qty: parseId(l.qty) ?? 0 })) }
+          : f.mc === "mati" && b.punyaOiban
+            ? { oiban: [] }
+            : {}),
       }));
       // Baris type yang dihapus dari form tapi sudah ada di database: hapus dulu.
       const lama = init
@@ -116,7 +154,7 @@ export default function InputMolding({
       const res = await fetch("/api/molding/hasil", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ tanggal, rows }) });
       const j = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(j.error ?? "Gagal menyimpan.");
-      const baru = { ...f, baris: f.baris.map((b) => ({ ...b, type: b.type.trim().toUpperCase(), ada: true })) };
+      const baru = { ...f, baris: f.baris.map((b) => ({ ...b, type: b.type.trim().toUpperCase(), ada: true, punyaOiban: f.mc !== "mati" && b.lots.length > 0, pcs: n0(pcsOf(b)) })) };
       setForms((s) => new Map(s).set(m.id, baru));
       setBase((s) => new Map(s).set(m.id, sig(baru)));
       setTersimpan((s) => new Set(s).add(m.id));
@@ -235,31 +273,13 @@ export default function InputMolding({
                     <Field label="Qty OK (pcs)">
                       <input
                         inputMode="numeric"
-                        value={b.pcs}
-                        onChange={(e) => setBaris(i, { pcs: fmtDigits(e.target.value), ob: "" })}
-                        className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-right text-sm font-semibold tabular-nums"
+                        value={b.lots.length ? n0(pcsBlok(b.lots)) : b.pcs}
+                        readOnly={b.lots.length > 0}
+                        onChange={(e) => setBaris(i, { pcs: fmtDigits(e.target.value) })}
+                        className={`h-10 w-full rounded-lg border border-slate-300 px-3 text-right text-sm font-semibold tabular-nums ${b.lots.length ? "bg-slate-100 text-slate-700" : "bg-white"}`}
                         placeholder="0"
                       />
-                      {(() => {
-                        const sq = qtyStandar(stdOiban, b.type);
-                        if (!sq) return <span className="mt-1 block text-[11px] text-slate-400">Standar packing belum ada</span>;
-                        return (
-                          <span className="mt-1 flex items-center gap-1.5 text-[11px] text-slate-500">
-                            <input
-                              inputMode="numeric"
-                              aria-label="Jumlah oiban"
-                              value={b.ob ?? ""}
-                              onChange={(e) => {
-                                const ob = e.target.value.replace(/[^\d]/g, "");
-                                setBaris(i, { ob, pcs: ob ? n0(Number(ob) * sq) : "" });
-                              }}
-                              className="h-7 w-14 rounded-md border border-slate-300 bg-white px-2 text-right text-xs tabular-nums"
-                              placeholder="0"
-                            />
-                            oiban × {n0(sq)}
-                          </span>
-                        );
-                      })()}
+                      <span className="mt-1 block text-[11px] text-slate-400">{b.lots.length ? "= jumlah oiban" : "isi lot & oiban di bawah"}</span>
                     </Field>
                     <Field label="Jam normal">
                       <input
@@ -300,13 +320,19 @@ export default function InputMolding({
                     ) : (
                       <span />
                     )}
+                    <LotOiban
+                      lots={b.lots}
+                      std={qtyStandar(stdOiban, b.type) ?? 0}
+                      terakhir={lotTerakhir[b.type.trim().toUpperCase()]}
+                      onChange={(lots) => setBaris(i, { lots, pcs: lots.length ? n0(pcsBlok(lots)) : b.pcs })}
+                    />
                   </div>
                 ))}
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   {f.baris.length < 3 && (
                     <button
                       type="button"
-                      onClick={() => set({ baris: [...f.baris, { type: f.baris.some((b) => b.type === ta?.type) ? (ta?.sebelumnya ?? "") : (ta?.type ?? ""), pcs: "", jam: "", ot: "", ada: false }] })}
+                      onClick={() => set({ baris: [...f.baris, { type: f.baris.some((b) => b.type === ta?.type) ? (ta?.sebelumnya ?? "") : (ta?.type ?? ""), pcs: "", jam: "", ot: "", ada: false, lots: [] }] })}
                       className="text-sm font-medium text-brand-600 hover:underline"
                     >
                       + Tambah type
@@ -447,6 +473,53 @@ export function Kartu({ label, v, sub, tone }: { label: string; v: string; sub: 
       <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">{label}</div>
       <div className="mt-1 text-3xl font-semibold tracking-tight text-slate-900 tabular-nums">{v}</div>
       <div className={`mt-1 text-sm ${c}`}>{sub}</div>
+    </div>
+  );
+}
+
+/** Lot & oiban satu type: beberapa baris lot + oiban dari–sampai, qty per oiban dari Standar Packing. */
+function LotOiban({ lots, std, terakhir, onChange }: { lots: Blok[]; std: number; terakhir?: { lot: string; oiban: number }; onChange: (l: Blok[]) => void }) {
+  const set = (i: number, p: Partial<Blok>) => onChange(lots.map((l, j) => (j === i ? { ...l, ...p } : l)));
+  const tambah = () => {
+    const t = lots.at(-1);
+    const lot = t?.lot ?? terakhir?.lot ?? "";
+    const mulai = t ? Number(t.sampai || t.dari) + 1 : terakhir ? terakhir.oiban + 1 : 1;
+    onChange([...lots, { lot, dari: String(mulai), sampai: "", qty: std ? n0(std) : (t?.qty ?? "") }]);
+  };
+  return (
+    <div className="col-span-2 rounded-lg bg-white p-2.5 ring-1 ring-slate-200 sm:col-span-5">
+      <div className="mb-1.5 flex items-center justify-between">
+        <span className="text-xs font-semibold text-slate-600">Lot &amp; oiban</span>
+        <span className="text-[11px] text-slate-400">{std ? `Standar packing ${n0(std)} pcs/oiban` : "Standar packing belum ada, isi qty per oiban"}</span>
+      </div>
+      {lots.length > 0 && (
+        <div className="grid gap-1.5">
+          <div className="hidden grid-cols-[1.3fr_0.7fr_0.7fr_1fr_auto] gap-1.5 text-[10px] font-semibold uppercase tracking-wide text-slate-400 sm:grid">
+            <span>Lot</span>
+            <span className="text-right">Oiban dari</span>
+            <span className="text-right">Sampai</span>
+            <span className="text-right">Pcs / oiban</span>
+            <span className="w-6" />
+          </div>
+          {lots.map((l, i) => (
+            <div key={i} className="grid grid-cols-[1fr_1fr_1.4fr_auto] items-center gap-1.5 border-b border-slate-100 pb-1.5 last:border-0 sm:grid-cols-[1.3fr_0.7fr_0.7fr_1fr_auto] sm:border-0 sm:pb-0">
+              <input aria-label="Lot" value={l.lot} onChange={(e) => set(i, { lot: e.target.value.replace(/\s/g, "") })} placeholder="Lot" className="col-span-4 h-9 min-w-0 rounded-md border border-slate-300 px-2 font-mono text-sm sm:col-span-1" />
+              <input aria-label="Oiban dari" inputMode="numeric" value={l.dari} onChange={(e) => set(i, { dari: e.target.value.replace(/\D/g, "") })} placeholder="oiban dari" className="h-9 min-w-0 rounded-md border border-slate-300 px-2 text-right text-sm tabular-nums" />
+              <input aria-label="Oiban sampai" inputMode="numeric" value={l.sampai} onChange={(e) => set(i, { sampai: e.target.value.replace(/\D/g, "") })} placeholder="sampai" className="h-9 min-w-0 rounded-md border border-slate-300 px-2 text-right text-sm tabular-nums" />
+              <span className="flex min-w-0 items-center gap-1 text-[11px] text-slate-500">
+                <input aria-label="Qty per oiban" inputMode="numeric" value={l.qty} onChange={(e) => set(i, { qty: fmtDigits(e.target.value) })} className="h-9 w-full min-w-0 rounded-md border border-slate-300 px-2 text-right text-sm tabular-nums" />
+                <span className="shrink-0 tabular-nums">×{jmlBlok(l)}</span>
+              </span>
+              <button type="button" aria-label="Hapus lot" onClick={() => onChange(lots.filter((_, j) => j !== i))} className="h-9 rounded-md px-2 text-sm text-rose-600 hover:bg-rose-50">
+                ✕
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+      <button type="button" onClick={tambah} className="mt-1.5 text-sm font-medium text-brand-600 hover:underline">
+        + Tambah lot / oiban
+      </button>
     </div>
   );
 }

@@ -21,6 +21,10 @@ const Body = z.object({
         penyebab: z.string().max(500).nullable(),
         kategori_4m: z.enum(KATEGORI_4M).nullable(),
         catatan: z.string().max(500).nullable(),
+        oiban: z
+          .array(z.object({ lot: z.string().trim().min(1, "Lot wajib diisi.").max(20), dari: z.number().int().min(1), sampai: z.number().int().min(1), qty: z.number().int().min(1) }))
+          .max(40)
+          .optional(),
       }),
     )
     .min(1)
