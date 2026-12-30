@@ -232,6 +232,7 @@ export async function simpanManual(
   mode: "press" | "molding" | "barel" | "barel_line",
   rows: Record<string, string>[],
   oleh: string,
+  terapkanSejak?: string,
 ) {
   const now = new Date().toISOString();
   if (mode === "press")
@@ -263,11 +264,15 @@ export async function simpanManual(
         aktif: true,
       };
     });
-    return simpanKapasitas(
+    const n = await simpanKapasitas(
       { jenis: "barel", type, line: [], wash: null, pesan: [] },
       oleh,
       "Input manual",
     );
+    const ikut = terapkanSejak
+      ? await terapkanKeInput(type, terapkanSejak, oleh, now)
+      : 0;
+    return { baris: n, ikut };
   }
   if (mode === "barel_line") {
     const bulan = todayJakarta().slice(0, 7);
@@ -349,4 +354,40 @@ export async function simpanManual(
     rows,
   );
   return rows.length;
+}
+
+/**
+ * Standar pcs/tsubo baru ikut diterapkan ke input Barrel yang sudah tersimpan sejak tanggal tertentu
+ * (pilihan PPIC saat mengubah master). Input sebelum tanggal itu tetap memakai standar lamanya.
+ */
+async function terapkanKeInput(
+  type: { type: string; d: string; qty_kakei: number | null; qty_jiki: number | null }[],
+  sejak: string,
+  oleh: string,
+  now: string,
+): Promise<number> {
+  const master = new Map((await typeBarel()).map((t) => [`${t.type}|${t.d}`, t.id]));
+  let n = 0;
+  const log: unknown[] = [];
+  for (const t of type) {
+    const id = master.get(`${t.type}|${t.d}`);
+    if (!id) continue;
+    const lama = await sel<{ tanggal: string; line: string; qty_per_mc: number }>(
+      `barel_hasil?type_id=eq.${id}&tanggal=gte.${sejak}&select=tanggal,line,qty_per_mc`,
+    );
+    for (const L of ["kakei", "jiki"] as const) {
+      const q = L === "kakei" ? t.qty_kakei : t.qty_jiki;
+      const kena = lama.filter((h) => h.line === L && Number(h.qty_per_mc) !== q);
+      if (!q || !kena.length) continue;
+      await upd(`barel_hasil?type_id=eq.${id}&line=eq.${L}&tanggal=gte.${sejak}`, {
+        qty_per_mc: q,
+        diubah_oleh: `${oleh} (standar baru)`,
+        diubah_pada: now,
+      });
+      n += kena.length;
+      log.push({ type: t.type, d: t.d, line: L, baru: q, lama: kena });
+    }
+  }
+  if (n) await audit(oleh, "barel_hasil", `sejak ${sejak}`, "terapkan standar baru ke input", log, { baris: n });
+  return n;
 }

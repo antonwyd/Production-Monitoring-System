@@ -10,6 +10,11 @@ const Body = z.object({
     .array(z.record(z.string(), z.string().max(80)))
     .min(1)
     .max(500),
+  /** Barrel: standar baru ikut diterapkan ke input yang tersimpan sejak tanggal ini (YYYY-MM-DD). */
+  terapkanSejak: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .optional(),
 });
 
 /** Ubah master kapasitas langsung di sistem (tanpa upload Excel). Hanya PPIC/admin. */
@@ -19,8 +24,17 @@ export async function POST(req: Request) {
     const p = Body.safeParse(await req.json());
     if (!p.success) throw new HttpError(400, "Data tidak valid.");
     try {
-      const n = await simpanManual(p.data.mode, p.data.rows, s.name);
-      return Response.json({ ok: true, baris: n });
+      const r = await simpanManual(
+        p.data.mode,
+        p.data.rows,
+        s.name,
+        p.data.terapkanSejak,
+      );
+      return Response.json(
+        typeof r === "number"
+          ? { ok: true, baris: r }
+          : { ok: true, baris: r.baris, ikut: r.ikut },
+      );
     } catch (e) {
       throw new HttpError(
         422,

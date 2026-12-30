@@ -63,6 +63,12 @@ export default function EditKapasitas({
   const [cari, setCari] = useState("");
   const [busy, setBusy] = useState(false);
   const [pesan, setPesan] = useState<{ ok: boolean; t: string } | null>(null);
+  // Barrel: standar baru ikut diterapkan ke input yang sudah tersimpan sejak tanggal ini.
+  const [ikut, setIkut] = useState(false);
+  const [sejak, setSejak] = useState(() => {
+    const d = new Date(Date.now() + 7 * 3600e3).toISOString();
+    return `${d.slice(0, 7)}-01`;
+  });
   const h = hitung[mode];
   const awal = useMemo(
     () =>
@@ -94,11 +100,20 @@ export default function EditKapasitas({
       const res = await fetch("/api/ppic/kapasitas/manual", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ mode, rows: berubah }),
+        body: JSON.stringify({
+          mode,
+          rows: berubah,
+          ...(mode === "barel" && ikut ? { terapkanSejak: sejak } : {}),
+        }),
       });
       const j = await res.json();
       if (!res.ok) throw new Error(j.error ?? "Gagal menyimpan.");
-      setPesan({ ok: true, t: `${j.baris} baris tersimpan.` });
+      setPesan({
+        ok: true,
+        t:
+          `${j.baris} baris tersimpan.` +
+          (j.ikut != null ? ` ${j.ikut} baris input ikut diperbarui.` : ""),
+      });
       setTimeout(() => location.reload(), 700);
     } catch (e) {
       setPesan({
@@ -253,6 +268,32 @@ export default function EditKapasitas({
           </tbody>
         </table>
       </div>
+      {ubah && mode === "barel" && berubah.length > 0 && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-amber-200 bg-amber-50 px-5 py-3 text-sm text-amber-950">
+          <label className="inline-flex cursor-pointer items-center gap-2 font-semibold">
+            <input
+              type="checkbox"
+              checked={ikut}
+              onChange={(e) => setIkut(e.target.checked)}
+              className="h-4 w-4 accent-brand-600"
+            />
+            Terapkan juga ke input Barrel yang sudah tersimpan
+          </label>
+          <span className={ikut ? "" : "opacity-40"}>sejak tanggal</span>
+          <input
+            type="date"
+            value={sejak}
+            disabled={!ikut}
+            onChange={(e) => setSejak(e.target.value)}
+            className="rounded-lg border border-amber-300 bg-white px-2 py-1 text-sm disabled:opacity-40"
+          />
+          <span className="basis-full text-xs text-amber-800">
+            Tidak dicentang: input lama tetap memakai standar lama, standar
+            baru berlaku untuk input berikutnya. Dicentang: input type yang
+            diubah sejak tanggal itu dihitung ulang dengan standar baru.
+          </span>
+        </div>
+      )}
       {ubah && (
         <div className="sticky bottom-0 flex flex-wrap items-center gap-3 border-t border-slate-200 bg-slate-900 px-5 py-3 text-sm text-white">
           <span className="font-semibold">

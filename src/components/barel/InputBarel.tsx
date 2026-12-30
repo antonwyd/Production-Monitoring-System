@@ -103,6 +103,11 @@ export default function InputBarel({
   // Type yang disilang (tidak diproduksi hari ini) disembunyikan dari tabel; bisa ditambah lagi.
   const [sembunyi, setSembunyi] = useState<Record<Line, number[]>>({ kakei: [], jiki: [] });
   const [saring, setSaring] = useState<"semua" | "terisi" | "kosong">("semua");
+  // Urutan baris dikunci: hanya type yang sudah tersimpan yang naik ke atas, bukan saat angkanya sedang diketik
+  // (baris yang meloncat bikin salah pencet). Urutan diperbarui setelah Simpan.
+  const terisiDari = (cs: typeof init.cells) =>
+    Object.fromEntries(LINES.map((L) => [L, new Set(types.filter((t) => num(cs[L][t.id].reg) + num(cs[L][t.id].ot) > 0).map((t) => t.id))])) as Record<Line, Set<number>>;
+  const [atas, setAtas] = useState(() => terisiDari(init.cells));
   const [cari, setCari] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
@@ -189,6 +194,7 @@ export default function InputBarel({
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error || "Gagal menyimpan.");
       setSaved(JSON.stringify({ cells, cat }));
+      setAtas(terisiDari(cells));
       const pd = LINES.filter((L) => H[L].pdcaKurang).map((L) => LINE_LABEL[L]);
       const ms = LINES.filter((L) => H[L].tidak && cat[L].sebab === "Masalah").map((L) => LINE_LABEL[L]);
       setMsg({
@@ -228,7 +234,7 @@ export default function InputBarel({
     return i < 0 ? 999 : i;
   };
   const baris = [...tampil]
-    .sort((a, b) => Number(adaIsi(b)) - Number(adaIsi(a)) || urutan(a) - urutan(b))
+    .sort((a, b) => Number(atas[line].has(b.id)) - Number(atas[line].has(a.id)) || urutan(a) - urutan(b))
     .filter((t) => (saring === "semua" ? true : saring === "terisi" ? adaIsi(t) : !adaIsi(t)))
     .filter((t) => !q || `${t.type} ${t.d}`.toLowerCase().includes(q));
   const nTerisi = tampil.filter(adaIsi).length;

@@ -1,6 +1,5 @@
 import Link from "next/link";
 import AppShell from "@/components/AppShell";
-import DownloadMenu from "@/components/report/DownloadMenu";
 import PlanInduk from "@/components/ppic/PlanInduk";
 import { geserBulan, namaBulan, Pill, Stepper } from "@/components/press/ui";
 import { AksesPlan, PpicHeader } from "@/components/ppic/ui";
@@ -52,23 +51,6 @@ export default async function PlanIndukPage({
         <PpicHeader
           actions={
             <>
-              {d && d.sel.length > 0 && (
-                <DownloadMenu
-                  secondary
-                  links={[
-                    {
-                      label: "Excel",
-                      hint: "Ringkasan per section + plan induk per part",
-                      href: `/api/ppic/unduh/plan-induk.xlsx?bulan=${bulan}`,
-                    },
-                    {
-                      label: "PDF",
-                      hint: "Siap cetak / kirim (A4 landscape)",
-                      href: `/api/ppic/unduh/plan-induk.pdf?bulan=${bulan}`,
-                    },
-                  ]}
-                />
-              )}
               <Stepper
                 label={namaBulan(bulan)}
                 prev={`/ppic/induk?bulan=${geserBulan(bulan, -1)}`}
