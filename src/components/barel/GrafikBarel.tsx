@@ -214,15 +214,33 @@ function Kumulatif({ hari, sd }: { hari: HariLine[]; sd: string }) {
           />
           <text
             x={x(last.i)}
-            y={y(last.a!) - 9}
+            y={ok ? y(last.a!) - 9 : y(last.a!) + 22}
             textAnchor={last.i > hari.length * 0.7 ? "end" : "middle"}
             fontSize="11"
             fontWeight="700"
             fill={warna}
+            stroke="white"
+            strokeWidth={4}
+            paintOrder="stroke"
           >
-            {short(last.a!)}
+            Actual {short(last.a!)}
           </text>
         </g>
+      )}
+      {pts.length > 0 && (
+        <text
+          x={x(pts.length - 1)}
+          y={y(pts.at(-1)!.p) - 8}
+          textAnchor="end"
+          fontSize="11"
+          fontWeight="700"
+          fill="#0f172a"
+          stroke="white"
+          strokeWidth={4}
+          paintOrder="stroke"
+        >
+          Plan {short(pts.at(-1)!.p)}
+        </text>
       )}
       {pts.map((p, i) =>
         i % 2 === 0 || hari.length <= 16 ? (
