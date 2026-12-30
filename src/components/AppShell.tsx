@@ -127,6 +127,12 @@ function ppicNav(role: Session["role"]): NavGroup[] {
           label: "Routing per Part",
           icon: "trend",
         },
+        {
+          key: "ppic-oiban",
+          href: "/ppic/oiban",
+          label: "Standar Packing",
+          icon: "data",
+        },
       ],
     },
   ];

@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { parseTempel, rentangOiban, teksRentang, type OibanBaris } from "@/lib/press/oibanParse";
 import { fmtDigits, n0, parseId } from "./ui";
+import { qtyStandar, type StdOiban } from "@/lib/oibanKunci";
 
 type Oiban = OibanBaris & { id: number; kirim_tanggal: string | null };
 export type OibanInfo = { qty: number; n: number; lot: number };
@@ -11,10 +12,15 @@ type Pesan = { tone: "ok" | "hapus" | "err"; t: string };
  * Lot & oiban hasil satu MC. Setiap oiban langsung masuk stok Press.
  * Jumlah oiban dikirim ke form lewat onTotal: hasil MC = jumlah qty semua oiban.
  */
-export default function OibanPanel({ tanggal, mesinId, item, onTotal }: { tanggal: string; mesinId: number; item: string; onTotal: (info: OibanInfo, awal: boolean) => void }) {
+export default function OibanPanel({ tanggal, mesinId, item, std, onTotal }: { tanggal: string; mesinId: number; item: string; std?: StdOiban; onTotal: (info: OibanInfo, awal: boolean) => void }) {
   const [list, setList] = useState<Oiban[] | null>(null);
   const [tempelMode, setTempelMode] = useState(false);
-  const [f, setF] = useState({ item, lot: "", dari: "", sampai: "", qty: "12.000" });
+  const [f, setF] = useState({ item, lot: "", dari: "", sampai: "", qty: n0(qtyStandar(std, item) ?? 12000) });
+  const stdQty = qtyStandar(std, f.item);
+  // Standar packing: qty per oiban ikut master begitu item dikenali (masih bisa diubah untuk oiban sisa).
+  useEffect(() => {
+    if (stdQty) setF((x) => ({ ...x, qty: n0(stdQty) }));
+  }, [stdQty]);
   const [tempel, setTempel] = useState("");
   const [busy, setBusy] = useState(false);
   const [pesan, setPesan] = useState<Pesan | null>(null);
@@ -34,9 +40,9 @@ export default function OibanPanel({ tanggal, mesinId, item, onTotal }: { tangga
   const isiPintar = useCallback(
     (rows: Oiban[]) => {
       const last = rows.at(-1);
-      setF((x) => ({ item: x.item || last?.item || item, lot: last?.lot ?? x.lot, dari: last ? String(Math.max(...rows.filter((o) => o.lot === last.lot).map((o) => o.oiban)) + 1) : "", sampai: "", qty: last ? n0(last.qty) : x.qty }));
+      setF((x) => ({ item: x.item || last?.item || item, lot: last?.lot ?? x.lot, dari: last ? String(Math.max(...rows.filter((o) => o.lot === last.lot).map((o) => o.oiban)) + 1) : "", sampai: "", qty: n0(qtyStandar(std, x.item || last?.item || item) ?? last?.qty ?? (parseId(x.qty) || 12000)) }));
     },
-    [item],
+    [item, std],
   );
 
   useEffect(() => {
@@ -150,6 +156,9 @@ export default function OibanPanel({ tanggal, mesinId, item, onTotal }: { tangga
             </Isian>
             <Isian label="Qty / oiban">
               <input className="input text-right tabular-nums" inputMode="numeric" value={f.qty} onChange={(e) => setF({ ...f, qty: fmtDigits(e.target.value) })} />
+              <span className={`mt-1 block text-[11px] ${stdQty ? (parseId(f.qty) === stdQty ? "text-emerald-700" : "text-amber-700") : "text-slate-400"}`}>
+                {stdQty ? (parseId(f.qty) === stdQty ? "Standar packing" : `Standar ${n0(stdQty)}`) : "Belum ada standar"}
+              </span>
             </Isian>
           </div>
         ) : (

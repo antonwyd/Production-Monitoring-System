@@ -3,8 +3,9 @@ import { useMemo, useState } from "react";
 import type { HasilMolding } from "@/lib/molding/logic";
 import { KATEGORI_4M, type Mesin, type PlanCell } from "@/lib/press/logic";
 import { fmtDigits, n0, parseId, pct } from "@/components/press/ui";
+import { qtyStandar, type StdOiban } from "@/lib/oibanKunci";
 
-type Baris = { type: string; pcs: string; jam: string; ot: string; ada: boolean };
+type Baris = { type: string; pcs: string; jam: string; ot: string; ada: boolean; ob?: string };
 type Form = { baris: Baris[]; mc: "running" | "mati"; operator: string; penyebab: string; m4: string; catatan: string };
 type TypeAktif = { mesin_id: number; type: string | null; sebelumnya: string | null };
 
@@ -24,6 +25,7 @@ export default function InputMolding({
   typeAktif,
   types = [],
   operators = [],
+  stdOiban = {},
 }: {
   tanggal: string;
   mesin: Mesin[];
@@ -32,6 +34,7 @@ export default function InputMolding({
   typeAktif: TypeAktif[];
   types?: string[];
   operators?: string[];
+  stdOiban?: StdOiban;
 }) {
   const init = useMemo(() => {
     const m = new Map<number, Form>();
@@ -233,10 +236,30 @@ export default function InputMolding({
                       <input
                         inputMode="numeric"
                         value={b.pcs}
-                        onChange={(e) => setBaris(i, { pcs: fmtDigits(e.target.value) })}
+                        onChange={(e) => setBaris(i, { pcs: fmtDigits(e.target.value), ob: "" })}
                         className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-right text-sm font-semibold tabular-nums"
                         placeholder="0"
                       />
+                      {(() => {
+                        const sq = qtyStandar(stdOiban, b.type);
+                        if (!sq) return <span className="mt-1 block text-[11px] text-slate-400">Standar packing belum ada</span>;
+                        return (
+                          <span className="mt-1 flex items-center gap-1.5 text-[11px] text-slate-500">
+                            <input
+                              inputMode="numeric"
+                              aria-label="Jumlah oiban"
+                              value={b.ob ?? ""}
+                              onChange={(e) => {
+                                const ob = e.target.value.replace(/[^\d]/g, "");
+                                setBaris(i, { ob, pcs: ob ? n0(Number(ob) * sq) : "" });
+                              }}
+                              className="h-7 w-14 rounded-md border border-slate-300 bg-white px-2 text-right text-xs tabular-nums"
+                              placeholder="0"
+                            />
+                            oiban × {n0(sq)}
+                          </span>
+                        );
+                      })()}
                     </Field>
                     <Field label="Jam normal">
                       <input

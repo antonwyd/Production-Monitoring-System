@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { KATEGORI_4M, type Hasil, type McStatus, type Mesin, type PlanCell } from "@/lib/press/logic";
 import OibanPanel, { type OibanInfo } from "./OibanPanel";
+import type { StdOiban } from "@/lib/oibanKunci";
 import { n0, parseId, pct } from "./ui";
 
 type Row = {
@@ -36,7 +37,7 @@ const jamWib = (iso: string | null) => (iso ? new Date(iso).toLocaleTimeString("
  * Input hasil harian Press: pilih MC di kiri, isi di kanan, simpan per MC.
  * Bisa edit dan hapus data MC yang sudah tersimpan.
  */
-export default function InputHasil({ tanggal, mesin, plan, hasil, stok = [], operatorPress = [] }: { tanggal: string; mesin: Mesin[]; plan: PlanCell[]; hasil: Hasil[]; revisi: number | null; stok?: Stok[]; operatorPress?: string[] }) {
+export default function InputHasil({ tanggal, mesin, plan, hasil, stok = [], operatorPress = [], stdOiban = {} }: { tanggal: string; mesin: Mesin[]; plan: PlanCell[]; hasil: Hasil[]; revisi: number | null; stok?: Stok[]; operatorPress?: string[]; stdOiban?: StdOiban }) {
   const init = useMemo<Row[]>(
     () =>
       mesin.map((m) => {
@@ -483,6 +484,7 @@ export default function InputHasil({ tanggal, mesin, plan, hasil, stok = [], ope
                     tanggal={tanggal}
                     mesinId={r.mesin.id}
                     item={r.type}
+                    std={stdOiban}
                     onTotal={(x, awal) => {
                       setOiban((m) => ({ ...m, [r.mesin.id]: x }));
                       if (x.qty > 0) set(sel, { pcs: n0(x.qty) });

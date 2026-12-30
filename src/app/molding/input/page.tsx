@@ -7,6 +7,7 @@ import { addDays, isValidDate, todayJakarta } from "@/lib/dates";
 import { supaReady } from "@/lib/db/supa";
 import { dataInput } from "@/lib/molding/data";
 import { daftarOperatorMolding } from "@/lib/molding/operator";
+import { petaOibanStandar } from "@/lib/oibanStandar";
 
 export const metadata = { title: "Molding: Input Hasil · PPCIMS" };
 export const dynamic = "force-dynamic";
@@ -16,7 +17,7 @@ export default async function MoldingInputPage({ searchParams }: { searchParams:
   const q = (await searchParams).tanggal;
   const today = todayJakarta();
   const tanggal = q && isValidDate(q) && q <= today ? q : today;
-  const [d, opMaster] = await Promise.all([supaReady() ? dataInput(tanggal) : null, daftarOperatorMolding()]);
+  const [d, opMaster, stdOiban] = await Promise.all([supaReady() ? dataInput(tanggal) : null, daftarOperatorMolding(), petaOibanStandar()]);
   const tanpaType = d ? d.typeAktif.filter((t) => !t.type).length : 0;
   const operators = d ? [...new Set([...opMaster, ...d.mesin.map((m) => m.operator), ...d.hasil.map((h) => h.operator)].filter((x): x is string => !!x?.trim()))].sort((a, b) => a.localeCompare(b, "id")) : opMaster;
   return (
@@ -41,7 +42,7 @@ export default async function MoldingInputPage({ searchParams }: { searchParams:
             </a>
           )}
         </MoldingHeader>
-        {d ? <InputMolding key={tanggal} tanggal={tanggal} mesin={d.mesin} plan={d.plan} hasil={d.hasil} typeAktif={d.typeAktif} types={d.types} operators={operators} /> : <div className="card p-6">Database produksi belum disambungkan.</div>}
+        {d ? <InputMolding key={tanggal} tanggal={tanggal} mesin={d.mesin} plan={d.plan} hasil={d.hasil} typeAktif={d.typeAktif} types={d.types} operators={operators} stdOiban={stdOiban} /> : <div className="card p-6">Database produksi belum disambungkan.</div>}
       </div>
     </AppShell>
   );
