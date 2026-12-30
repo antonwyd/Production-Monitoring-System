@@ -284,7 +284,7 @@ export default function InputBarel({
       {msg && <Toast kind={msg.ok ? "ok" : "err"} title={msg.ok ? "Laporan tersimpan" : "Belum bisa disimpan"} text={msg.t.replace(/^Tersimpan\.\s*/, "") || undefined} onClose={() => setMsg(null)} />}
 
       {/* RINGKASAN HARI INI */}
-      <section className="grid gap-4 md:grid-cols-3">
+      <section className="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4">
         {LINES.map((L) => {
           const x = H[L];
           return (
@@ -292,7 +292,7 @@ export default function InputBarel({
               key={L}
               type="button"
               onClick={() => setLine(L)}
-              className={`rounded-2xl bg-white p-5 text-left shadow-sm ring-1 transition hover:ring-slate-300 ${line === L ? "ring-2 ring-brand-600/50" : "ring-slate-200/70"}`}
+              className={`rounded-2xl bg-white p-3.5 text-left shadow-sm ring-1 transition hover:ring-slate-300 sm:p-5 ${line === L ? "ring-2 ring-brand-600/50" : "ring-slate-200/70"}`}
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
@@ -305,7 +305,7 @@ export default function InputBarel({
                 )}
               </div>
               <div className="mt-2 flex items-baseline gap-1.5">
-                <span className="text-2xl font-bold tabular-nums text-slate-900">{n0(x.pcs)}</span>
+                <span className="text-xl font-bold tabular-nums text-slate-900 sm:text-2xl">{n0(x.pcs)}</span>
                 <span className="text-sm text-slate-500">pcs</span>
               </div>
               <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100">
@@ -317,11 +317,17 @@ export default function InputBarel({
               <div className="mt-1.5 text-xs tabular-nums text-slate-500">
                 {n0(x.mcReg)} / {n0(x.execMc)} M/c · {x.mcOt ? <span className="font-semibold text-amber-700">+{n0(x.mcOt)} M/c OT</span> : `plan ${n0(x.execPcs)} pcs`}
               </div>
+              {cat[L].ubah && cat[L].exec_mc.trim() !== "" && (
+                <div className="mt-2 rounded-lg bg-amber-50 px-2 py-1 text-[11px] text-amber-900 ring-1 ring-amber-200">
+                  Plan diubah PPIC: {n0(plan[L].mc)} → <b>{n0(x.execMc)} M/c</b>
+                  {cat[L].alasan_plan ? ` · ${cat[L].alasan_plan}` : ""}
+                </div>
+              )}
               {x.pdcaKurang && <div className="mt-2 text-xs font-semibold text-amber-700">Tidak target: pilih sebabnya ↓</div>}
             </button>
           );
         })}
-        <div className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70">
+        <div className="col-span-2 rounded-2xl bg-white p-3.5 shadow-sm ring-1 ring-slate-200/70 sm:p-5 md:col-span-1">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">Waktu jalan & lost time</span>
             {lostTotal != null && (
@@ -445,34 +451,6 @@ export default function InputBarel({
             </form>
           </section>
 
-          <section className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70">
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <div className={lbl}>Plan Awal hari ini · {LINE_LABEL[line]}</div>
-                <div className="text-2xl font-bold tabular-nums text-slate-900">
-                  {n0(plan[line].mc)} <span className="text-sm font-semibold text-slate-500">M/c</span>
-                </div>
-                <div className="text-xs tabular-nums text-slate-500">{n0(plan[line].pcs)} pcs</div>
-              </div>
-              {c.ubah && c.exec_mc.trim() !== "" ? (
-                <div className="text-right">
-                  <div className="text-[11px] font-bold uppercase tracking-wider text-amber-700">Eksekusi PPIC</div>
-                  <div className="text-2xl font-bold tabular-nums text-amber-700">
-                    {n0(h.execMc)} <span className="text-sm font-semibold">M/c</span>
-                  </div>
-                  <div className="text-xs tabular-nums text-slate-500">{n0(h.execPcs)} pcs</div>
-                </div>
-              ) : (
-                <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-500">Sesuai Plan Awal</span>
-              )}
-            </div>
-            {c.ubah && c.exec_mc.trim() !== "" && (
-              <div className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-900 ring-1 ring-amber-200">
-                Plan hari ini diubah PPIC{c.alasan_plan ? <> · alasan: <b>{c.alasan_plan}</b></> : null}. Target hari ini memakai angka Eksekusi.
-              </div>
-            )}
-            <p className="mt-3 text-[11px] text-slate-400">Plan dan perubahannya diisi PPIC di modul PPIC. Leader cukup mengisi hasil.</p>
-          </section>
 
           {h.tidak ? (
             <section className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-rose-200">
@@ -512,33 +490,8 @@ export default function InputBarel({
                 </div>
               )}
             </section>
-          ) : (
-            <section className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70">
-              <div className={lbl}>Status · {LINE_LABEL[line]}</div>
-              <div className={`text-lg font-bold ${h.diisi ? "text-emerald-700" : "text-slate-400"}`}>{h.diisi ? "✓ Target tercapai" : "Belum ada input"}</div>
-              <div className="mt-1 text-xs text-slate-500">Target bila M/c normal ≥ plan M/c. Kalau tidak target, di sini muncul pilihan sebab (Other job / Masalah).</div>
-            </section>
-          )}
+          ) : null}
 
-          <section className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70">
-            <div className={lbl}>Catatan harian · {LINE_LABEL[line]}</div>
-            <div className="grid gap-3">
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className={lbl}>Stop time (jam)</label>
-                  <input inputMode="decimal" className={txt} value={c.stop_jam} onChange={(e) => setC({ stop_jam: clean(e.target.value) })} placeholder="0" />
-                </div>
-                <div>
-                  <label className={lbl}>Status line</label>
-                  <input className={txt} value={c.status_line} onChange={(e) => setC({ status_line: e.target.value })} placeholder="Normal" />
-                </div>
-              </div>
-              <div>
-                <label className={lbl}>Safety</label>
-                <input className={txt} value={c.safety} onChange={(e) => setC({ safety: e.target.value })} placeholder="Tidak ada kejadian" />
-              </div>
-            </div>
-          </section>
         </div>
 
         {/* LOG HARI INI */}
