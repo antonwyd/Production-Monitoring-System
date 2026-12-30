@@ -10,6 +10,11 @@ import { supaReady } from "@/lib/db/supa";
 import { lihatMolding, lihatPress } from "@/lib/features";
 import { planVsActual } from "@/lib/ppic/aktual";
 import { analisis, nomorLaporan } from "@/lib/ppic/laporan";
+import ManpowerLaporan from "@/components/ppic/ManpowerLaporan";
+import { analisisManpower, susunIsian } from "@/lib/ppic/manpower";
+import { bacaManpower, laporanManpower } from "@/lib/ppic/manpowerData";
+import { bolehEditPlan } from "@/lib/ppic";
+import type { SectionInduk } from "@/lib/planInduk";
 
 export const metadata = { title: "PPIC: Laporan Plan vs Actual" };
 export const dynamic = "force-dynamic";
@@ -29,6 +34,15 @@ export default async function LaporanPpic({
       (r.section !== "molding" || lihatMolding(session.role)),
   );
   const ada = rows.some((r) => r.induk > 0);
+  const boleh = (sec: SectionInduk) =>
+    (sec !== "press" || lihatPress(session.role)) &&
+    (sec !== "molding" || lihatMolding(session.role));
+  const [M, inputM] = d
+    ? await Promise.all([
+        laporanManpower(bulan, d.rows, boleh).catch(() => null),
+        bacaManpower(bulan),
+      ])
+    : [null, []];
   const n = nowJakarta();
   const qs = `?bulan=${bulan}`;
   return (
@@ -67,6 +81,11 @@ export default async function LaporanPpic({
                 {
                   label: "CSV",
                   href: `/api/ppic/unduh/laporan.csv${qs}`,
+                  ikon: "csv",
+                },
+                {
+                  label: "CSV Manpower",
+                  href: `/api/ppic/unduh/manpower.csv${qs}`,
                   ikon: "csv",
                 },
               ]}
@@ -130,12 +149,34 @@ export default async function LaporanPpic({
                 </p>
               </section>
 
+              {M && (
+                <section className="mt-6">
+                  <h2 className="mb-2 text-sm font-bold uppercase tracking-wider text-slate-700">
+                    2. Plan & Actual produksi, manpower dan produktivitas
+                  </h2>
+                  <ManpowerLaporan
+                    L={M}
+                    bulan={bulan}
+                    canEdit={bolehEditPlan(session.role)}
+                    isian={susunIsian({ pva: d.rows, input: inputM, boleh })}
+                  />
+                  <p className="mt-2 text-xs italic text-slate-500">
+                    Plan produksi = Plan Induk (Barrel per line = plan line
+                    Barrel). Pcs / jam = produksi ÷ total jam orang (normal +
+                    lembur). Jam QA (Bowl PF, Drum PF, Seiretsu, Senbetsu) =
+                    menit orang dari laporan QA yang disetujui. Total pcs antar
+                    section tidak dijumlahkan karena part yang sama melewati
+                    beberapa proses.
+                  </p>
+                </section>
+              )}
+
               <section className="mt-6">
                 <h2 className="mb-2 text-sm font-bold uppercase tracking-wider text-slate-700">
-                  2. Analisis
+                  3. Analisis
                 </h2>
                 <ul className="grid gap-1.5 text-sm text-slate-700">
-                  {analisis(rows).map((t) => (
+                  {[...analisis(rows), ...(M ? analisisManpower(M) : [])].map((t) => (
                     <li key={t} className="flex gap-2">
                       <span className="text-brand-700">•</span>
                       {t}
@@ -146,7 +187,7 @@ export default async function LaporanPpic({
 
               <section className="mt-6">
                 <h2 className="mb-2 text-sm font-bold uppercase tracking-wider text-slate-700">
-                  3. Sumber data
+                  4. Sumber data
                 </h2>
                 <ul className="grid gap-1 text-xs text-slate-500 sm:grid-cols-2">
                   {rows

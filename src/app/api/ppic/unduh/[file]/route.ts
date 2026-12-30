@@ -6,11 +6,15 @@ import { dataKapasitas } from "@/lib/kapasitasData";
 import { lihatMolding, lihatPress } from "@/lib/features";
 import { planVsActual } from "@/lib/ppic/aktual";
 import { routingCsv, routingDariInduk } from "@/lib/ppic/routing";
+import { laporanManpower } from "@/lib/ppic/manpowerData";
+import { manpowerCsv } from "@/lib/ppic/manpowerEkspor";
+import type { SectionInduk } from "@/lib/planInduk";
 import {
   laporanCsv,
   laporanPdf,
   laporanXlsx,
   namaFile,
+  nomorLaporan,
 } from "@/lib/ppic/laporan";
 import {
   indukPdf,
@@ -29,6 +33,7 @@ const FILES = [
   "laporan.pdf",
   "laporan.csv",
   "routing.csv",
+  "manpower.csv",
 ];
 
 /** GET /api/ppic/unduh/plan-induk.xlsx|.pdf?bulan=YYYY-MM, /api/ppic/unduh/kapasitas.xlsx|.pdf */
@@ -59,13 +64,23 @@ export async function GET(
           },
         },
       );
-    if (file.startsWith("laporan")) {
+    if (file.startsWith("laporan") || file === "manpower.csv") {
       const { rows } = await planVsActual(bulanQ);
-      const vis = rows.filter(
-        (r) =>
-          (r.section !== "press" || lihatPress(session.role)) &&
-          (r.section !== "molding" || lihatMolding(session.role)),
-      );
+      const boleh = (sec: SectionInduk) =>
+        (sec !== "press" || lihatPress(session.role)) &&
+        (sec !== "molding" || lihatMolding(session.role));
+      const vis = rows.filter((r) => boleh(r.section));
+      const M = await laporanManpower(bulanQ, rows, boleh).catch(() => null);
+      if (file === "manpower.csv")
+        return new Response(
+          manpowerCsv(bulanQ, nomorLaporan(bulanQ), M ?? { rows: [], total: {} as never, hariKerja: 0 }),
+          {
+            headers: {
+              "Content-Type": "text/csv; charset=utf-8",
+              "Content-Disposition": `attachment; filename="Production_Report_PPIC_Manpower_${bulanQ}.csv"`,
+            },
+          },
+        );
       if (file.endsWith(".csv"))
         return new Response(laporanCsv(bulanQ, vis), {
           headers: {
@@ -74,8 +89,8 @@ export async function GET(
           },
         });
       const b = pdf
-        ? laporanPdf(bulanQ, vis, session.name)
-        : await laporanXlsx(bulanQ, vis, session.name);
+        ? laporanPdf(bulanQ, vis, session.name, M)
+        : await laporanXlsx(bulanQ, vis, session.name, M);
       return new Response(new Uint8Array(b), {
         headers: {
           "Content-Type": pdf

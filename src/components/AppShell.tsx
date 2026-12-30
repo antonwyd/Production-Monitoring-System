@@ -84,6 +84,12 @@ function barelNav(role: Session["role"]): NavGroup[] {
           label: "Plan",
           icon: "today",
         },
+        {
+          key: "barel-laporan",
+          href: "/barel/laporan",
+          label: "Laporan",
+          icon: "report",
+        },
       ],
     },
   ];
@@ -306,6 +312,9 @@ function navFor(role: Session["role"]): NavGroup[] {
         },
         ...(supaReady() && role !== "operator"
           ? [{ key: "qa-plan", href: "/qa/plan", label: "Plan", icon: "today" }]
+          : []),
+        ...(role === "leader" || role === "manager" || role === "admin"
+          ? [{ key: "qa-laporan", href: "/qa/laporan", label: "Laporan", icon: "report" }]
           : []),
         ...(FEATURES.forecast
           ? [

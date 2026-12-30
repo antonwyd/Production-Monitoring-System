@@ -41,6 +41,20 @@ export type PvaSection = {
   sumber: string;
   href: string | null;
   catatan?: string;
+  /** Rincian untuk laporan manpower: per line Barrel / per sub-section QA, MC yang jalan, jam orang dari data. */
+  rinci?: RinciPva[];
+};
+export type RinciPva = {
+  kunci: string;
+  nama: string;
+  /** Plan bulan dari setting section (Barrel per line); null = pakai Plan Induk. */
+  planBulan: number | null;
+  actual: number | null;
+  /** MC yang menghasilkan (ada actual) / total MC terdaftar. */
+  mcJalan: number | null;
+  mcTotal: number | null;
+  /** Orang & jam orang dari data input (QA). null = tidak tercatat di sistem. */
+  orang: { jumlah: number; jamNormal: number; jamOt: number } | null;
 };
 
 const QA: Partial<Record<SectionInduk, string[]>> = {
@@ -134,6 +148,17 @@ export async function planVsActual(
     const hks = sisaKerja(sd);
     return {
       ...base,
+      rinci: [
+        {
+          kunci: sec,
+          nama: nama(sec),
+          planBulan: null,
+          actual,
+          mcJalan: d.rows.filter((r) => r.actualSd > 0).length,
+          mcTotal: d.rows.length,
+          orang: null,
+        },
+      ],
       planSd,
       actual,
       sd,
@@ -178,8 +203,18 @@ export async function planVsActual(
       planBulan && Math.abs(planBulan - induk) > 5
         ? `Plan Barrel ${Math.round(planBulan).toLocaleString("id-ID")} beda dari Plan Induk`
         : undefined;
+    const rinci: RinciPva[] = (["kakei", "jiki"] as const).map((k) => ({
+      kunci: `barel_${k}`,
+      nama: k === "kakei" ? "Barrel Kakeishiki" : "Barrel Jiki",
+      planBulan: d.lines[k].r.planBulan,
+      actual: sd ? d.lines[k].r.act : null,
+      mcJalan: null,
+      mcTotal: null,
+      orang: null,
+    }));
     return {
       ...base,
+      rinci,
       planSd,
       actual,
       sd,
@@ -213,6 +248,19 @@ export async function planVsActual(
           ...hitung({ induk, planSd: null, actual: null, hariKerjaSisa: null }),
         };
       const actual = ss.reduce((a, s) => a + (s.progress?.result ?? 0), 0);
+      const rinci: RinciPva[] = ss.map((x) => ({
+        kunci: x.def.key,
+        nama: x.def.name,
+        planBulan: null,
+        actual: x.progress?.result ?? null,
+        mcJalan:
+          x.def.unit === "machine"
+            ? (x.lines.find((l) => l.label === "Machine")?.result ??
+              null)
+            : null,
+        mcTotal: null,
+        orang: x.orang ?? null,
+      }));
       const planSd = ss.every((s) => s.progress?.planToDate != null)
         ? ss.reduce((a, s) => a + (s.progress!.planToDate ?? 0), 0)
         : null;
@@ -224,6 +272,7 @@ export async function planVsActual(
       );
       return {
         ...base,
+        rinci,
         planSd,
         actual,
         sd,

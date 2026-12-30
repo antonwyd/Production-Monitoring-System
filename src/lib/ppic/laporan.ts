@@ -17,6 +17,8 @@ import {
   pctRules,
 } from "../xlsxPremium";
 import type { PvaSection, StatusPva } from "./aktual";
+import { analisisManpower, type LaporanManpower } from "./manpower";
+import { halamanManpower, sheetManpower } from "./manpowerEkspor";
 
 // Laporan PPIC "Plan Induk vs Actual" per section: Excel, PDF, CSV. Sumber = planVsActual() (sama dengan halaman).
 
@@ -68,6 +70,7 @@ export async function laporanXlsx(
   bulan: string,
   rows: PvaSection[],
   oleh: string,
+  M?: LaporanManpower | null,
 ): Promise<Buffer> {
   const wb = new ExcelJS.Workbook();
   wb.creator = "Production Monitoring System";
@@ -220,6 +223,12 @@ export async function laporanXlsx(
     });
   });
   pageSetup(ws, `${nomorLaporan(bulan)} · ${namaBulan(bulan)}`);
+  if (M)
+    sheetManpower(wb, bulan, M, nomorLaporan(bulan), [
+      ["No.", nomorLaporan(bulan)],
+      ["Dibuat", dibuat()],
+      ["Oleh", oleh],
+    ]);
   return Buffer.from(await wb.xlsx.writeBuffer());
 }
 
@@ -284,6 +293,7 @@ export function laporanPdf(
   bulan: string,
   rows: PvaSection[],
   oleh: string,
+  M?: LaporanManpower | null,
 ): Buffer {
   const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
   const W = doc.internal.pageSize.getWidth();
@@ -395,6 +405,24 @@ export function laporanPdf(
     10,
     y,
   );
+  if (M && M.rows.length) {
+    doc.addPage();
+    doc
+      .setFont("helvetica", "bold")
+      .setFontSize(10)
+      .setTextColor(...INK)
+      .text("Plan & Actual produksi, manpower dan produktivitas", 6, 12);
+    y = halamanManpower(doc, M, 15) + 4;
+    doc
+      .setFont("helvetica", "italic")
+      .setFontSize(7)
+      .setTextColor(...MUTED)
+      .text(
+        "Pcs / jam = produksi ÷ total jam orang (normal + lembur). Plan produksi = Plan Induk (Barrel per line = plan line Barrel).",
+        6,
+        y,
+      );
+  }
   y += 7;
   doc
     .setFont("helvetica", "bold")
@@ -403,7 +431,7 @@ export function laporanPdf(
     .text("Analisis", 10, y);
   y += 5;
   doc.setFont("helvetica", "normal").setFontSize(8);
-  for (const t of analisis(rows)) {
+  for (const t of [...analisis(rows), ...(M ? analisisManpower(M) : [])]) {
     const l = doc.splitTextToSize(`• ${t}`, W - 20);
     if (y + l.length * 4 > Hh - 45) {
       doc.addPage();
