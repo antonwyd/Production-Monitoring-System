@@ -762,6 +762,190 @@ function dailySheet(wb: ExcelJS.Workbook, r: MonthlyReport, refs: SectionRefs[])
   pageSetup(ws, `Data harian · ${r.label}`, 1);
 }
 
+// ---------- Jam per orang ----------
+
+function orangSheet(wb: ExcelJS.Workbook, r: MonthlyReport) {
+  const ws = wb.addWorksheet("Jam per Orang", { views: [{ showGridLines: false, zoomScale: 90 }], properties: { tabColor: argb(C.slate) } });
+  const W = [1.5, 5, 28, 10, 12, 12, 11, 14, 13, 30];
+  W.forEach((w, i) => (ws.getColumn(i + 1).width = w));
+  const t = ws.getCell(1, 2);
+  t.value = `Jam kerja per orang per section · ${r.label}`;
+  t.font = font({ size: 13, bold: true });
+  ws.getRow(1).height = 24;
+  const sub = ws.getCell(2, 2);
+  sub.value = `Jam normal & OT dari menit orang di laporan input (yang sudah disetujui). Result Time Normal (per orang) = total jam normal ÷ jumlah orang. Orang yang hanya sebagian hari di section ini (kuning) ikut dihitung 1 orang penuh, jadi menurunkan rata-rata. Perbantuan = orang yang Section-nya di Master Data bukan QA.  ·  ${SOURCE}`;
+  sub.font = font({ size: 8, italic: true, hex: C.muted });
+  sub.alignment = { wrapText: true, vertical: "top" };
+  ws.mergeCells(2, 2, 2, 10);
+  ws.getRow(2).height = 30;
+  let row = 4;
+  // Perbantuan dari section lain (Master Data: Section bukan QA)
+  const B = r.bantu ?? [];
+  {
+    const c = ws.getCell(row, 2);
+    c.value = `Perbantuan dari section lain (${B.length} orang)`;
+    c.font = font({ size: 11, bold: true, hex: C.maroon });
+    row++;
+    if (!B.length) {
+      body(ws.getCell(row, 3), "Tidak ada perbantuan bulan ini.", undefined, { left: true, hex: C.muted });
+      row += 2;
+    } else {
+      ["No", "Nama", "Hari lapor", "Jam normal", "Rata-rata jam/hari", "Jam OT", "Pcs", "Asal section", "Membantu di"].forEach((h, i) => head(ws.getCell(row, i + 2), h, { left: i === 1 || i >= 7 }));
+      ws.getRow(row).height = 30;
+      const f = row + 1;
+      B.forEach((o, i) => {
+        const rr = f + i;
+        body(ws.getCell(rr, 2), i + 1);
+        body(ws.getCell(rr, 3), o.nama, undefined, { left: true });
+        body(ws.getCell(rr, 4), o.hari, INT);
+        body(ws.getCell(rr, 5), Math.round(o.jamNormal * 10) / 10, DEC1, { bold: true });
+        body(ws.getCell(rr, 6), { formula: `IFERROR(E${rr}/D${rr},"")`, result: o.hari ? o.jamNormal / o.hari : "" }, DEC1);
+        body(ws.getCell(rr, 7), Math.round(o.jamOt * 10) / 10, DEC1);
+        body(ws.getCell(rr, 8), o.qty, INT);
+        body(ws.getCell(rr, 9), o.asal, undefined, { left: true, bold: true });
+        body(ws.getCell(rr, 10), o.ke.join(", "), undefined, { left: true });
+      });
+      const l = f + B.length - 1;
+      const tr = l + 1;
+      body(ws.getCell(tr, 3), `Total · ${B.length} orang`, undefined, { left: true });
+      for (const [c2, fmt] of [["D", INT], ["E", DEC1], ["G", DEC1], ["H", INT]] as const) body(ws.getCell(`${c2}${tr}`), { formula: `SUM(${c2}${f}:${c2}${l})` }, fmt);
+      totalRow(ws, tr, 2, 10);
+      row = tr + 2;
+    }
+  }
+  for (const s of r.sections) {
+    if (!s.perOrang.length) continue;
+    const planJam = s.lines[1].plan;
+    const c = ws.getCell(row, 2);
+    c.value = `${s.def.name}${s.def.unit === "machine" ? "  (Result Time Normal section ini dihitung per mesin, bukan per orang)" : ""}`;
+    c.font = font({ size: 11, bold: true, hex: C.maroon });
+    row++;
+    ["No", "Nama", "Hari lapor", "Jam normal", "Rata-rata jam/hari", "Jam OT", "Pcs", "Jam normal vs plan/orang", "Keterangan"].forEach((h, i) => head(ws.getCell(row, i + 2), h, { left: i === 1 || i === 8 }));
+    ws.getRow(row).height = 30;
+    const first = row + 1;
+    const maxHari = Math.max(...s.perOrang.map((o) => o.hari));
+    s.perOrang.forEach((o, i) => {
+      const rr = first + i;
+      const sebagian = o.hari < maxHari / 2;
+      const bg = sebagian ? C.warnBg : undefined;
+      body(ws.getCell(rr, 2), i + 1, undefined, { bg });
+      body(ws.getCell(rr, 3), o.nama, undefined, { left: true, bg });
+      body(ws.getCell(rr, 4), o.hari, INT, { bg });
+      body(ws.getCell(rr, 5), Math.round(o.jamNormal * 10) / 10, DEC1, { bold: true, bg });
+      body(ws.getCell(rr, 6), { formula: `IFERROR(E${rr}/D${rr},"")`, result: o.hari ? o.jamNormal / o.hari : "" }, DEC1, { bg });
+      body(ws.getCell(rr, 7), Math.round(o.jamOt * 10) / 10, DEC1, { bg });
+      body(ws.getCell(rr, 8), o.qty, INT, { bg });
+      body(ws.getCell(rr, 9), planJam ? { formula: `IFERROR(E${rr}/${planJam},"")`, result: o.jamNormal / planJam } : "", PCT, { bg });
+      const ket = [o.asal && !/^qa$/i.test(o.asal) ? `Perbantuan dari ${o.asal}` : "", sebagian ? `Sebagian (${o.hari} dari ${maxHari} hari)` : ""].filter(Boolean).join(" · ");
+      body(ws.getCell(rr, 10), ket, undefined, { left: true, bg, hex: C.warn });
+    });
+    const last = first + s.perOrang.length - 1;
+    const tr = last + 1;
+    body(ws.getCell(tr, 2), "");
+    body(ws.getCell(tr, 3), `Total · ${s.perOrang.length} orang`, undefined, { left: true });
+    body(ws.getCell(tr, 4), null);
+    body(ws.getCell(tr, 5), { formula: `SUM(E${first}:E${last})` }, DEC1);
+    body(ws.getCell(tr, 6), null);
+    body(ws.getCell(tr, 7), { formula: `SUM(G${first}:G${last})` }, DEC1);
+    body(ws.getCell(tr, 8), { formula: `SUM(H${first}:H${last})` }, INT);
+    body(ws.getCell(tr, 9), null);
+    body(ws.getCell(tr, 10), null);
+    totalRow(ws, tr, 2, 10);
+    const ar = tr + 1;
+    body(ws.getCell(ar, 3), "Rata-rata per orang (Time Normal)", undefined, { left: true, bold: true });
+    body(ws.getCell(ar, 5), { formula: `IFERROR(E${tr}/COUNTA(C${first}:C${last}),"")`, result: s.perOrang.reduce((a, o) => a + o.jamNormal, 0) / s.perOrang.length }, DEC1, { bold: true });
+    body(ws.getCell(ar, 9), planJam ? { formula: `IFERROR(E${ar}/${planJam},"")` } : "", PCT, { bold: true });
+    body(ws.getCell(ar, 10), planJam ? `plan ${planJam.toLocaleString("id-ID")} jam/orang` : "plan belum diisi", undefined, { left: true, hex: C.muted });
+    row = ar + 2;
+  }
+  pageSetup(ws, `Jam per orang · ${r.label}`, 0);
+}
+
+// ---------- Lost time & another job ----------
+
+function lostSheet(wb: ExcelJS.Workbook, r: MonthlyReport) {
+  const L = r.lost;
+  if (!L) return;
+  const ws = wb.addWorksheet("Lost Time", { views: [{ showGridLines: false, zoomScale: 90 }], properties: { tabColor: argb(C.gold) } });
+  [1.5, 5, 30, 14, 12, 12, 10, 10, 4, 28, 12, 12, 12].forEach((w, i) => (ws.getColumn(i + 1).width = w));
+  const t = ws.getCell(1, 2);
+  t.value = `Lost Time & Another Job · ${r.label}`;
+  t.font = font({ size: 13, bold: true });
+  ws.getRow(1).height = 24;
+  const sub = ws.getCell(2, 2);
+  sub.value = `Dari Input - Lost Time (laporan disetujui). % = menit ÷ total menit kerja orang (produksi normal + OT + lost time + another job). Per section dibagi menurut porsi kerja orang itu di tiap section pada hari yang sama.  ·  ${SOURCE}`;
+  sub.font = font({ size: 8, italic: true, hex: C.muted });
+  sub.alignment = { wrapText: true, vertical: "top" };
+  ws.mergeCells(2, 2, 2, 13);
+  ws.getRow(2).height = 30;
+  const pct = (m: number) => (L.kerja ? m / L.kerja : null);
+  tile(ws, 4, 2, 3, "Lost Time", Math.round((L.lt / 60) * 10) / 10, '#,##0.0" jam"', `${pct(L.lt) == null ? "-" : ((pct(L.lt) ?? 0) * 100).toFixed(1) + "%"} dari jam kerja orang`);
+  tile(ws, 4, 4, 6, "Another Job", Math.round((L.aj / 60) * 10) / 10, '#,##0.0" jam"', `${pct(L.aj) == null ? "-" : ((pct(L.aj) ?? 0) * 100).toFixed(1) + "%"} dari jam kerja orang`);
+  tile(ws, 4, 7, 8, "Jam kerja orang", Math.round(L.kerja / 60), "#,##0", "normal + OT + lost + another job");
+
+  // Per jenis
+  let row = 8;
+  ws.getCell(row - 1, 2).value = "Per jenis";
+  ws.getCell(row - 1, 2).font = font({ size: 11, bold: true, hex: C.maroon });
+  ["No", "Jenis", "Grup", "Jam", "Menit", "Kejadian", "Orang"].forEach((h, i) => head(ws.getCell(row, i + 2), h, { left: i === 1 }));
+  ws.getRow(row).height = 22;
+  const f1 = row + 1;
+  L.jenis.forEach((j, i) => {
+    const rr = f1 + i;
+    const bg = j.group === "Another Job" ? C.soft : undefined;
+    body(ws.getCell(rr, 2), i + 1, undefined, { bg });
+    body(ws.getCell(rr, 3), j.name, undefined, { left: true, bg });
+    body(ws.getCell(rr, 4), j.group, undefined, { bg, hex: j.group === "Lost Time" ? C.bad : C.slate });
+    body(ws.getCell(rr, 5), { formula: `F${rr}/60`, result: j.menit / 60 }, DEC1, { bold: true, bg });
+    body(ws.getCell(rr, 6), j.menit, INT, { bg });
+    body(ws.getCell(rr, 7), j.kali, INT, { bg });
+    body(ws.getCell(rr, 8), j.orang, INT, { bg });
+  });
+  const l1 = f1 + Math.max(L.jenis.length, 1) - 1;
+  const t1 = l1 + 1;
+  body(ws.getCell(t1, 3), "Total", undefined, { left: true });
+  body(ws.getCell(t1, 5), { formula: `SUM(E${f1}:E${l1})` }, DEC1);
+  body(ws.getCell(t1, 6), { formula: `SUM(F${f1}:F${l1})` }, INT);
+  body(ws.getCell(t1, 7), { formula: `SUM(G${f1}:G${l1})` }, INT);
+  totalRow(ws, t1, 2, 8);
+  if (L.jenis.length) dataBar(ws, `E${f1}:E${l1}`, C.gold);
+
+  // Per section (kanan)
+  ws.getCell(7, 10).value = "Per section (jam)";
+  ws.getCell(7, 10).font = font({ size: 11, bold: true, hex: C.maroon });
+  ["Section", "Lost Time", "Another Job", "Total"].forEach((h, i) => head(ws.getCell(8, 10 + i), h, { left: i === 0 }));
+  L.perSection.forEach((x, i) => {
+    const rr = 9 + i;
+    body(ws.getCell(rr, 10), x.name, undefined, { left: true });
+    body(ws.getCell(rr, 11), Math.round((x.lt / 60) * 10) / 10, DEC1);
+    body(ws.getCell(rr, 12), Math.round((x.aj / 60) * 10) / 10, DEC1);
+    body(ws.getCell(rr, 13), { formula: `K${rr}+L${rr}` }, DEC1, { bold: true });
+  });
+
+  // Per orang
+  row = Math.max(t1, 9 + L.perSection.length) + 3;
+  ws.getCell(row - 1, 2).value = "Per orang (jam)";
+  ws.getCell(row - 1, 2).font = font({ size: 11, bold: true, hex: C.maroon });
+  ["No", "Nama", "Lost Time", "Another Job", "Total"].forEach((h, i) => head(ws.getCell(row, i + 2), h, { left: i === 1 }));
+  const f2 = row + 1;
+  L.perOrang.forEach((o, i) => {
+    const rr = f2 + i;
+    body(ws.getCell(rr, 2), i + 1);
+    body(ws.getCell(rr, 3), o.nama, undefined, { left: true });
+    body(ws.getCell(rr, 4), Math.round((o.lt / 60) * 10) / 10, DEC1);
+    body(ws.getCell(rr, 5), Math.round((o.aj / 60) * 10) / 10, DEC1);
+    body(ws.getCell(rr, 6), { formula: `D${rr}+E${rr}` }, DEC1, { bold: true });
+  });
+  if (L.perOrang.length) {
+    const l2 = f2 + L.perOrang.length - 1;
+    const t2 = l2 + 1;
+    body(ws.getCell(t2, 3), `Total · ${L.perOrang.length} orang`, undefined, { left: true });
+    for (const c of ["D", "E", "F"]) body(ws.getCell(`${c}${t2}`), { formula: `SUM(${c}${f2}:${c}${l2})` }, DEC1);
+    totalRow(ws, t2, 2, 6);
+  }
+  pageSetup(ws, `Lost time · ${r.label}`, 0);
+}
+
 // ---------- Grafik Excel asli ----------
 
 type Ser = { name: string; ref: string; color: string; dash?: boolean };
@@ -868,6 +1052,8 @@ export async function monthlyToXlsx(r: MonthlyReport): Promise<Buffer> {
   const sum = summarySheet(wb, r, printed, refs);
   jobs.unshift({ sheet: sum.ws.name, sheetIndex: 1, charts: sum.charts });
   dailySheet(wb, r, refs);
+  orangSheet(wb, r);
+  lostSheet(wb, r);
   const buf = Buffer.from(await wb.xlsx.writeBuffer());
   return injectCharts(buf, jobs);
 }

@@ -338,6 +338,14 @@ function Detail({ s, r, live, canPlan }: { s: SectionReport; r: MonthlyReport; l
         </div>
         <details className="group">
           <summary className="flex cursor-pointer select-none items-center gap-2 text-sm font-semibold text-brand-600">
+            <span className="transition group-open:rotate-90">›</span> Jam kerja per orang ({s.perOrang.length} orang)
+          </summary>
+          <div className="mt-3">
+            <JamOrang s={s} />
+          </div>
+        </details>
+        <details className="group">
+          <summary className="flex cursor-pointer select-none items-center gap-2 text-sm font-semibold text-brand-600">
             <span className="transition group-open:rotate-90">›</span> Data harian ({s.daily.filter((d) => d.total).length} hari produksi)
           </summary>
           <div className="mt-3">
@@ -345,6 +353,122 @@ function Detail({ s, r, live, canPlan }: { s: SectionReport; r: MonthlyReport; l
           </div>
         </details>
       </div>
+    </section>
+  );
+}
+
+function JamOrang({ s }: { s: SectionReport }) {
+  if (!s.perOrang.length) return <p className="text-sm text-slate-400">Belum ada laporan.</p>;
+  const max = Math.max(...s.perOrang.map((o) => o.hari));
+  const plan = s.lines[1].plan;
+  const tot = s.perOrang.reduce((a, o) => a + o.jamNormal, 0);
+  return (
+    <div className="overflow-x-auto">
+      <p className="mb-2 text-xs text-slate-500">
+        Total jam normal {d1(tot)} jam ÷ {s.perOrang.length} orang = <b>{d1(tot / s.perOrang.length)} jam/orang</b>
+        {plan ? ` (plan ${d1(plan)} jam)` : ""}. Baris kuning = hanya sebagian hari di section ini, tetap dihitung 1 orang.
+        {s.def.unit === "machine" && " Result Time Normal section ini dihitung per mesin."}
+      </p>
+      <table className="w-full min-w-[520px] text-sm">
+        <thead>
+          <tr className="border-b border-slate-200 text-left text-xs text-slate-500">
+            <th className="py-1.5 pr-2">Nama</th>
+            <th className="px-2 text-right">Hari</th>
+            <th className="px-2 text-right">Jam normal</th>
+            <th className="px-2 text-right">Jam/hari</th>
+            <th className="px-2 text-right">Jam OT</th>
+            <th className="pl-2 text-right">Pcs</th>
+          </tr>
+        </thead>
+        <tbody>
+          {s.perOrang.map((o) => (
+            <tr key={o.nama} className={`border-b border-slate-100 ${o.hari < max / 2 ? "bg-amber-50" : ""}`}>
+              <td className="py-1.5 pr-2">
+                {o.nama}
+                {o.asal && !/^qa$/i.test(o.asal) && <span className="ml-1.5 rounded bg-sky-50 px-1.5 py-0.5 text-[11px] font-medium text-sky-700 ring-1 ring-sky-200">bantuan {o.asal}</span>}
+              </td>
+              <td className="px-2 text-right tabular-nums">{o.hari}</td>
+              <td className="px-2 text-right font-semibold tabular-nums">{d1(o.jamNormal)}</td>
+              <td className="px-2 text-right tabular-nums">{d1(o.hari ? o.jamNormal / o.hari : null)}</td>
+              <td className="px-2 text-right tabular-nums">{d1(o.jamOt)}</td>
+              <td className="pl-2 text-right tabular-nums">{n0(o.qty)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function BantuCard({ r }: { r: MonthlyReport }) {
+  const B = r.bantu ?? [];
+  if (!B.length) return null;
+  return (
+    <section className="card p-5">
+      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="font-bold">Perbantuan dari section lain</h2>
+        <span className="text-xs text-slate-500">{B.length} orang · {d1(B.reduce((a, o) => a + o.jamNormal, 0))} jam normal · {d1(B.reduce((a, o) => a + o.jamOt, 0))} jam OT</span>
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[560px] text-sm">
+          <thead>
+            <tr className="border-b border-slate-200 text-left text-xs text-slate-500">
+              <th className="py-1.5 pr-2">Nama</th>
+              <th className="px-2">Asal</th>
+              <th className="px-2">Membantu di</th>
+              <th className="px-2 text-right">Hari</th>
+              <th className="px-2 text-right">Jam normal</th>
+              <th className="px-2 text-right">Jam OT</th>
+              <th className="pl-2 text-right">Pcs</th>
+            </tr>
+          </thead>
+          <tbody>
+            {B.map((o) => (
+              <tr key={o.nama} className="border-b border-slate-100">
+                <td className="py-1.5 pr-2">{o.nama}</td>
+                <td className="px-2 font-medium">{o.asal}</td>
+                <td className="px-2 text-slate-600">{o.ke.join(", ")}</td>
+                <td className="px-2 text-right tabular-nums">{o.hari}</td>
+                <td className="px-2 text-right font-semibold tabular-nums">{d1(o.jamNormal)}</td>
+                <td className="px-2 text-right tabular-nums">{d1(o.jamOt)}</td>
+                <td className="pl-2 text-right tabular-nums">{n0(o.qty)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
+function LostCard({ r }: { r: MonthlyReport }) {
+  const L = r.lost;
+  if (!L || !L.jenis.length) return null;
+  const pct = (m: number) => (L.kerja ? pc(m / L.kerja) : "-");
+  const top = L.jenis.slice(0, 8);
+  const maxM = Math.max(...top.map((j) => j.menit));
+  return (
+    <section className="card p-5">
+      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="font-bold">Lost Time & Another Job</h2>
+        <span className="text-xs text-slate-500">rincian per jenis, section dan orang ada di Excel (sheet Lost Time)</span>
+      </div>
+      <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <div><div className="text-xs text-slate-500">Lost Time</div><div className="text-xl font-bold tabular-nums text-red-700">{d1(L.lt / 60)} jam</div><div className="text-xs text-slate-500">{pct(L.lt)} dari jam kerja orang</div></div>
+        <div><div className="text-xs text-slate-500">Another Job</div><div className="text-xl font-bold tabular-nums">{d1(L.aj / 60)} jam</div><div className="text-xs text-slate-500">{pct(L.aj)} dari jam kerja orang</div></div>
+        <div><div className="text-xs text-slate-500">Jam kerja orang</div><div className="text-xl font-bold tabular-nums">{n0(L.kerja / 60)} jam</div><div className="text-xs text-slate-500">normal + OT + lost + another job</div></div>
+      </div>
+      <ul className="space-y-1.5 text-sm">
+        {top.map((j) => (
+          <li key={j.name} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3">
+            <div className="min-w-0">
+              <div className="flex justify-between gap-2"><span className="truncate">{j.name} <span className="text-xs text-slate-400">· {j.group}</span></span><span className="tabular-nums text-slate-600">{d1(j.menit / 60)} jam</span></div>
+              <div className="mt-0.5 h-1.5 rounded bg-slate-100"><div className={`h-1.5 rounded ${j.group === "Lost Time" ? "bg-red-400" : "bg-slate-400"}`} style={{ width: `${(j.menit / maxM) * 100}%` }} /></div>
+            </div>
+            <span className="text-xs tabular-nums text-slate-500">{j.kali}× · {j.orang} org</span>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
@@ -394,6 +518,8 @@ export default function PresdirView({ report, canPlan, live }: { report: Monthly
         </div>
       </nav>
       <Detail s={s} r={report} live={live} canPlan={canPlan} />
+      <BantuCard r={report} />
+      <LostCard r={report} />
     </div>
   );
 }

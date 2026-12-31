@@ -2,7 +2,7 @@ import { writeFileSync } from "node:fs";
 import JSZip from "jszip";
 import { describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
-import { buildSection, defaultWorkDays, nextMonthOf, progressOf, SECTIONS, type MonthlyReport } from "@/lib/monthly";
+import { buildLost, buildSection, defaultWorkDays, nextMonthOf, progressOf, SECTIONS, type MonthlyReport } from "@/lib/monthly";
 import { monthlyToPdf } from "@/lib/monthlyPdf";
 import { monthlyToXlsx } from "@/lib/monthlyExcel";
 import { parseDays, type MonthPlan } from "@/lib/sheets/plan";
@@ -122,7 +122,21 @@ describe("Production Report bulanan", () => {
       sections: SECTIONS.map((def, i) =>
         buildSection(def, month, rows, i === 1 ? null : plan(def.key, month, 1_500_000, 9, 400), plan(def.key, "2026-10", 1_600_000, 9, 400), 480, known, { "Senbetsu Iron Cage": ["Karat", "Kotor"] }),
       ),
+      lost: buildLost(
+        rows,
+        [
+          ["2026-09-01", "M0", "Sortir Pole", 30, ""],
+          ["2026-09-02", "M1", "5S", 20, ""],
+          ["2026-09-02", "M0", "Helper", 60, ""],
+        ],
+        (n) => (n === "Helper" ? "Another Job" : "Lost Time"),
+      ),
     };
+    r.sections[0].perOrang[0].asal = "Barrel";
+    r.bantu = [{ ...r.sections[0].perOrang[0], asal: "Barrel", ke: ["Senbetsu Iron"] }];
+    expect(r.lost?.lt).toBe(50);
+    expect(r.lost?.aj).toBe(60);
+    expect(r.sections[0].perOrang.length).toBeGreaterThan(0);
     const pdf = monthlyToPdf(r);
     const xlsx = await monthlyToXlsx(r);
     expect(pdf.subarray(0, 4).toString()).toBe("%PDF");

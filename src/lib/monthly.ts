@@ -70,7 +70,12 @@ export type SectionReport = {
   progress?: Progress;
   /** Orang yang lapor + jam orang (menit orang Normal/OT dari Input), untuk laporan manpower PPIC. Tidak dipakai laporan QA. */
   orang?: { jumlah: number; jamNormal: number; jamOt: number };
+  /** Rincian per orang (menit orang dari Input): hari lapor, jam normal/OT, pcs. Urut jam normal terbesar. */
+  perOrang: OrangLine[];
 };
+
+/** asal = section orang itu di Master Data ("QA" untuk member QA; lainnya = perbantuan). */
+export type OrangLine = { nama: string; hari: number; jamNormal: number; jamOt: number; qty: number; asal?: string; tgl?: string[] };
 
 export type PartLine = { part: string; category: string; qty: number; qtyOt: number; share: number; ng: number; rate: number | null; topNg: string };
 
@@ -104,7 +109,82 @@ export type MonthlyReport = {
   /** Jumlah hari kerja bulan berikutnya menurut Kalender Kerja PPIC. */
   nextWorkDays: number;
   sections: SectionReport[];
+  /** Perbantuan: orang dari section lain (bukan QA) yang lapor di QA bulan ini, dengan section QA yang dibantu. */
+  bantu?: (OrangLine & { asal: string; ke: string[] })[];
+  /** Rekap Lost Time & Another Job sebulan (menit dari Input - Lost Time). */
+  lost?: LostReport;
 };
+
+export type LostReport = {
+  lt: number;
+  aj: number;
+  /** Menit kerja orang sebulan (normal + OT produksi + lost time + another job), pembagi persen. */
+  kerja: number;
+  jenis: { group: "Lost Time" | "Another Job"; name: string; menit: number; kali: number; orang: number }[];
+  perSection: { name: string; lt: number; aj: number }[];
+  perOrang: { nama: string; lt: number; aj: number }[];
+};
+
+/** Rekap lost time & another job. Per section dibagi menurut porsi menit kerja orang itu di tiap section pada hari itu. */
+export function buildLost(
+  prod: (string | number)[][],
+  lost: (string | number)[][],
+  groupOf: (name: string) => "Lost Time" | "Another Job",
+): LostReport {
+  const share = new Map<string, Map<string, number>>();
+  let kerja = 0;
+  for (const r of prod) {
+    const min = (Number(r[6]) || 0) + (Number(r[8]) || 0);
+    kerja += min;
+    const sec = SECTIONS.find((s) => s.categories.includes(String(r[2])))?.name ?? "Lainnya";
+    const k = `${r[0]}|${r[1]}`;
+    const m = share.get(k) ?? new Map<string, number>();
+    m.set(sec, (m.get(sec) ?? 0) + min);
+    share.set(k, m);
+  }
+  const jenis = new Map<string, LostReport["jenis"][number] & { org: Set<string> }>();
+  const sec = new Map<string, { lt: number; aj: number }>();
+  const org = new Map<string, { lt: number; aj: number }>();
+  let lt = 0,
+    aj = 0;
+  for (const r of lost) {
+    const menit = Number(r[3]) || 0;
+    if (!menit) continue;
+    const name = String(r[2]);
+    const group = groupOf(name);
+    const isLt = group === "Lost Time";
+    if (isLt) lt += menit;
+    else aj += menit;
+    kerja += menit;
+    const j = jenis.get(name) ?? { group, name, menit: 0, kali: 0, orang: 0, org: new Set<string>() };
+    j.menit += menit;
+    j.kali++;
+    j.org.add(String(r[1]));
+    jenis.set(name, j);
+    const o = org.get(String(r[1])) ?? { lt: 0, aj: 0 };
+    o[isLt ? "lt" : "aj"] += menit;
+    org.set(String(r[1]), o);
+    const m = share.get(`${r[0]}|${r[1]}`);
+    const tot = m ? [...m.values()].reduce((a, b) => a + b, 0) : 0;
+    const parts: [string, number][] = m && tot > 0 ? [...m.entries()].map(([k, v]) => [k, v / tot]) : [["Tanpa laporan produksi", 1]];
+    for (const [k, f] of parts) {
+      const e = sec.get(k) ?? { lt: 0, aj: 0 };
+      e[isLt ? "lt" : "aj"] += menit * f;
+      sec.set(k, e);
+    }
+  }
+  const order = SECTIONS.map((s) => s.name);
+  return {
+    lt,
+    aj,
+    kerja,
+    jenis: [...jenis.values()].map(({ org: o, ...j }) => ({ ...j, orang: o.size })).sort((a, b) => (a.group === b.group ? b.menit - a.menit : a.group === "Lost Time" ? -1 : 1)),
+    perSection: [...sec.entries()]
+      .map(([name, v]) => ({ name, ...v }))
+      .sort((a, b) => (order.indexOf(a.name) + 1 || 99) - (order.indexOf(b.name) + 1 || 99)),
+    perOrang: [...org.entries()].map(([nama, v]) => ({ nama, ...v })).sort((a, b) => b.lt + b.aj - (a.lt + a.aj)),
+  };
+}
 
 const BULAN = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
 const BLN = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
@@ -214,6 +294,19 @@ export function buildSection(
     }
   }
   if (def.unit === "member") acc.units = members;
+  const po = new Map<string, Omit<OrangLine, "tgl"> & { tgl: Set<string> }>();
+  for (const r of mine) {
+    const nama = String(r[1]);
+    const o = po.get(nama) ?? { nama, hari: 0, jamNormal: 0, jamOt: 0, qty: 0, tgl: new Set<string>() };
+    o.tgl.add(String(r[0]));
+    o.jamNormal += (Number(r[6]) || 0) / 60;
+    o.jamOt += (Number(r[8]) || 0) / 60;
+    o.qty += (Number(r[5]) || 0) + (Number(r[7]) || 0);
+    po.set(nama, o);
+  }
+  const perOrang: OrangLine[] = [...po.values()]
+    .map(({ tgl, ...o }) => ({ ...o, hari: tgl.size, tgl: [...tgl] }))
+    .sort((a, b) => b.jamNormal - a.jamNormal || a.nama.localeCompare(b.nama));
   const orang = {
     jumlah: members.size,
     jamNormal: mine.reduce((a, r) => a + (Number(r[6]) || 0), 0) / 60,
@@ -312,6 +405,7 @@ export function buildSection(
   return {
     def,
     orang,
+    perOrang,
     columns,
     daily,
     total: { plan: planProd ?? 0, cols: totCols, total: production, balance: production - (planProd ?? 0) },
@@ -384,6 +478,22 @@ export async function buildMonthly(month: string, today = todayJakarta()): Promi
   const asOf = today < `${month}-01` ? `${month}-00` : today > monthEnd(`${month}-01`) ? monthEnd(`${month}-01`) : today;
   const sections = SECTIONS.map((d) => buildSection(d, month, raw.prod, find(month, d.key), find(next, d.key), MENIT_PLAN_QA, known, ngNames, kal));
   for (const s of sections) s.progress = progressOf(s, asOf);
+  // Asal section tiap orang (Master Data); selain QA = perbantuan.
+  const asalOf = new Map(master.members.map((m) => [m.name, m.area?.trim() || "QA"]));
+  const bantu = new Map<string, OrangLine & { asal: string; ke: string[] }>();
+  for (const s of sections)
+    for (const o of s.perOrang) {
+      o.asal = asalOf.get(o.nama) ?? "QA";
+      if (/^qa$/i.test(o.asal)) continue;
+      const b = bantu.get(o.nama) ?? { nama: o.nama, asal: o.asal, hari: 0, jamNormal: 0, jamOt: 0, qty: 0, ke: [] };
+      b.tgl = [...new Set([...(b.tgl ?? []), ...(o.tgl ?? [])])];
+      b.hari = b.tgl.length;
+      b.jamNormal += o.jamNormal;
+      b.jamOt += o.jamOt;
+      b.qty += o.qty;
+      b.ke.push(s.def.name);
+      bantu.set(o.nama, b);
+    }
   return {
     month,
     asOf,
@@ -393,6 +503,8 @@ export async function buildMonthly(month: string, today = todayJakarta()): Promi
     normalMin: MENIT_PLAN_QA,
     nextWorkDays: kal.next.length,
     sections,
+    bantu: [...bantu.values()].sort((a, b) => a.asal.localeCompare(b.asal) || b.jamNormal + b.jamOt - (a.jamNormal + a.jamOt)),
+    lost: buildLost(raw.prod, raw.lost ?? [], (n) => (master.lostTimeTypes.find((t) => t.name === n)?.group === "ANOTHER_JOB" ? "Another Job" : "Lost Time")),
   };
 }
 
