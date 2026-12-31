@@ -1,6 +1,7 @@
 import { writeFileSync } from "node:fs";
 import JSZip from "jszip";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+vi.mock("server-only", () => ({}));
 import { buildSection, defaultWorkDays, nextMonthOf, progressOf, SECTIONS, type MonthlyReport } from "@/lib/monthly";
 import { monthlyToPdf } from "@/lib/monthlyPdf";
 import { monthlyToXlsx } from "@/lib/monthlyExcel";
@@ -117,6 +118,7 @@ describe("Production Report bulanan", () => {
       label: "September 2026",
       nextLabel: "Oktober 2026",
       normalMin: 480,
+      nextWorkDays: 22,
       sections: SECTIONS.map((def, i) =>
         buildSection(def, month, rows, i === 1 ? null : plan(def.key, month, 1_500_000, 9, 400), plan(def.key, "2026-10", 1_600_000, 9, 400), 480, known, { "Senbetsu Iron Cage": ["Karat", "Kotor"] }),
       ),
