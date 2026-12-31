@@ -1,4 +1,5 @@
 import "server-only";
+import { kerjaBulan } from "../kalenderKerja";
 import { todayJakarta } from "../dates";
 import { daysOfMonth } from "../press/logic";
 import { daftarMasalah } from "../press/pdca";
@@ -42,6 +43,7 @@ export async function laporanMolding(
   }
   return {
     ...susunLaporan({
+      kerja: await kerjaBulan(bulan),
       bulan,
       sd,
       days,

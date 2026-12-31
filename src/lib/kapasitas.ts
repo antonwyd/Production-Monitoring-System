@@ -36,12 +36,13 @@ export function selKapasitas(
   bulan: string,
   mc: { id: number; aktif: boolean; type: string | null; kapHari: number | null; kapTanggal?: (d: string) => { kap: number | null; type: string | null } }[],
   adaHasil: (mesinId: number, d: string) => boolean,
+  kerja: (d: string) => boolean = hariKerjaNormal,
 ): PlanCell[] {
   const out: PlanCell[] = [];
   for (const m of mc) {
     if (!m.aktif) continue;
     for (const d of hariBulan(bulan)) {
-      if (!hariKerjaNormal(d) && !adaHasil(m.id, d)) continue;
+      if (!kerja(d) && !adaHasil(m.id, d)) continue;
       const k = m.kapTanggal ? m.kapTanggal(d) : { kap: m.kapHari, type: m.type };
       if (!k.kap || k.kap <= 0) continue;
       out.push({ mesin_id: m.id, tanggal: d, qty: Math.round(k.kap), type: k.type });
@@ -54,4 +55,16 @@ export function selKapasitas(
 export function indukHarian(total: number, days: string[], kerja: (d: string) => boolean): number[] {
   const n = days.filter(kerja).length;
   return days.map((d) => (n && kerja(d) ? total / n : 0));
+}
+
+/** Pengecualian kalender kerja PPIC: Libur (hari Sen–Jum yang libur) / Masuk (Sabtu/Minggu yang masuk). */
+export type KalKerja = { tanggal: string; status: "Libur" | "Masuk"; keterangan?: string | null };
+
+/** Fungsi hari kerja dari kalender PPIC; tanggal tanpa pengecualian = Senin–Jumat. */
+export function buatKerja(kal: KalKerja[]): (d: string) => boolean {
+  const o = new Map(kal.map((k) => [k.tanggal, k.status]));
+  return (d) => {
+    const s = o.get(d);
+    return s ? s === "Masuk" : hariKerjaNormal(d);
+  };
 }

@@ -110,6 +110,12 @@ function ppicNav(role: Session["role"]): NavGroup[] {
           icon: "data",
         },
         {
+          key: "ppic-kalender",
+          href: "/ppic/kalender",
+          label: "Kalender Kerja",
+          icon: "today",
+        },
+        {
           key: "ppic-kapasitas",
           href: "/ppic/kapasitas",
           label: "Kapasitas Harian",

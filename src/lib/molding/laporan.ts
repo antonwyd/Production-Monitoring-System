@@ -144,16 +144,18 @@ export function susunLaporan(x: {
   stok: Pick<StokType, "type" | "awal" | "kirim" | "akhir">[];
   masalah: MasalahLengkap[];
   modul?: Modul;
+  kerja?: (d: string) => boolean;
 }): LaporanMolding {
   const { bulan, sd, days, induk, rows, types, stok } = x;
+  const kerja = x.kerja ?? hariKerjaNormal;
   const actual = rows.reduce((a, r) => a + r.actualSd, 0);
   const kapSd = rows.reduce((a, r) => a + r.planSd, 0);
   const kapBulan = rows.reduce((a, r) => a + r.planBulan, 0);
-  const iH = indukHarian(induk, days, hariKerjaNormal);
+  const iH = indukHarian(induk, days, kerja);
   const indukSd = induk
     ? days.reduce((a, t, i) => a + (t <= sd ? iH[i] : 0), 0)
     : null;
-  const hks = days.filter((d) => d > sd && hariKerjaNormal(d)).length;
+  const hks = days.filter((d) => d > sd && kerja(d)).length;
   const adaData = rows.some((r) =>
     r.hari.some((h) => h.actual != null && h.tanggal <= sd),
   );

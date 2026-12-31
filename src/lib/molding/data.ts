@@ -1,4 +1,5 @@
 import "server-only";
+import { kerjaBulan } from "../kalenderKerja";
 import { pcsJamMolding, selKapasitas } from "../kapasitas";
 import { bacaInduk } from "../planIndukData";
 import { totalInduk } from "../planInduk";
@@ -162,7 +163,7 @@ export const JAM_MOLDING = 24;
  * Target harian Molding = kapasitas 100% type yang aktif di MC itu (master Type x MC).
  * Kalau kombinasi belum ada: cycle time x cavity aktif dari master type, x 24 jam.
  */
-export function targetMolding(bulan: string, mesin: Mesin[], riwayat: TypeMc[], kap: KapMolding[], master: TypeMaster[], hasil: { mesin_id: number; tanggal: string; type?: string | null }[]): PlanCell[] {
+export function targetMolding(bulan: string, mesin: Mesin[], riwayat: TypeMc[], kap: KapMolding[], master: TypeMaster[], hasil: { mesin_id: number; tanggal: string; type?: string | null }[], kerja?: (d: string) => boolean): PlanCell[] {
   const K = new Map(kap.map((k) => [`${kunciType(k.type)}|${k.mesin_id}`, k]));
   const M = new Map(master.map((t) => [kunciType(t.kode), t]));
   const ada = new Set(hasil.map((h) => `${h.mesin_id}|${h.tanggal}`));
@@ -185,6 +186,7 @@ export function targetMolding(bulan: string, mesin: Mesin[], riwayat: TypeMc[], 
       },
     })),
     (id, d) => ada.has(`${id}|${d}`),
+    kerja,
   );
 }
 
@@ -200,7 +202,8 @@ export async function dashboard(bulan: string, asOf: string) {
     masterType(),
     bacaInduk(bulan).then((s) => totalInduk(s, "molding")),
   ]);
-  const plan = targetMolding(bulan, mesin, riwayat, kap, master, hasil);
+  const kerja = await kerjaBulan(bulan);
+  const plan = targetMolding(bulan, mesin, riwayat, kap, master, hasil, kerja);
   const jam = Number(proses.jam_normal) || 8;
   const rows = ringkasMolding(bulan, asOf, jam, mesin, riwayat, plan, plan, hasil);
   const types = rekapType(bulan, asOf, mesin, riwayat, plan, hasil);
@@ -222,8 +225,8 @@ export async function dataInput(tanggal: string) {
   const oiban = await sel<OibanMolding>(`molding_oiban?tanggal=eq.${tanggal}&select=${OIBAN_COLS}&order=type,lot,oiban`);
   const lotTerakhir = await sel<{ type: string; lot: string; oiban: number }>(`molding_oiban?tanggal=lt.${tanggal}&select=type,lot,oiban&order=tanggal.desc,oiban.desc&limit=500`);
   const exec = uploads.at(-1);
-  const [kap, master] = await Promise.all([kapasitasMolding(), masterType()]);
-  const plan = targetMolding(bulan, mesin.filter((m) => m.aktif), riwayat, kap, master, hasil).filter((c) => c.tanggal === tanggal);
+  const [kap, master, kerja] = await Promise.all([kapasitasMolding(), masterType(), kerjaBulan(bulan)]);
+  const plan = targetMolding(bulan, mesin.filter((m) => m.aktif), riwayat, kap, master, hasil, kerja).filter((c) => c.tanggal === tanggal);
   const aktif = mesin.filter((m) => m.aktif);
   return {
     mesin: aktif,

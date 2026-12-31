@@ -2,7 +2,8 @@ import "server-only";
 // Monthly Production Plan vs Actual tiap section, dihitung dengan sumber dan aturan yang SAMA dengan dashboard section itu
 // (supaya angka di PPIC = angka di dashboard Press/Molding/Barrel/QA).
 import { todayJakarta } from "../dates";
-import { hariKerjaNormal, indukHarian } from "../kapasitas";
+import { indukHarian } from "../kapasitas";
+import { kerjaBulan } from "../kalenderKerja";
 import { bacaInduk } from "../planIndukData";
 import { SECTION_INDUK, totalInduk, type SectionInduk } from "../planInduk";
 import { daysOfMonth } from "../press/logic";
@@ -113,9 +114,10 @@ export async function planVsActual(
   const batas =
     today < days[0] ? null : today > days.at(-1)! ? days.at(-1)! : today;
   const sel = await bacaInduk(bulan).catch(() => []);
+  const kerja = await kerjaBulan(bulan);
   const nama = (k: SectionInduk) => SECTION_INDUK.find((s) => s.k === k)!.nama;
   const sisaKerja = (sd: string | null) =>
-    days.filter((d) => (sd ? d > sd : true) && hariKerjaNormal(d)).length;
+    days.filter((d) => (sd ? d > sd : true) && kerja(d)).length;
 
   const prodMesin = async (sec: "press" | "molding"): Promise<PvaSection> => {
     const induk = totalInduk(sel, sec);
@@ -142,7 +144,7 @@ export async function planVsActual(
       d.rows.some((r) => r.hari[i]?.actual != null),
     );
     if (sd && sd < batas) d = await dash(bulan, sd);
-    const iH = indukHarian(induk, days, hariKerjaNormal);
+    const iH = indukHarian(induk, days, kerja);
     const planSd = sd
       ? days.reduce((a, t, i) => a + (t <= sd ? iH[i] : 0), 0)
       : null;
@@ -163,7 +165,7 @@ export async function planVsActual(
           jamOt: d.rows.some((r) =>
             r.hari.some(
               (h) =>
-                h.ot != null || (!hariKerjaNormal(h.tanggal) && h.jam != null),
+                h.ot != null || (!kerja(h.tanggal) && h.jam != null),
             ),
           )
             ? d.rows.reduce(
@@ -173,7 +175,7 @@ export async function planVsActual(
                     (b, h) =>
                       b +
                       (h.tanggal <= (sd ?? "") ? Number(h.ot ?? 0) : 0) +
-                      (h.tanggal <= (sd ?? "") && !hariKerjaNormal(h.tanggal)
+                      (h.tanggal <= (sd ?? "") && !kerja(h.tanggal)
                         ? Number(h.jam ?? 0)
                         : 0),
                     0,

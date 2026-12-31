@@ -80,11 +80,12 @@ export function daysOfMonth(bulan: string): string[] {
 export const dow = (d: string) => new Date(`${d}T00:00:00Z`).getUTCDay();
 
 /** Kalender bulan: Sabtu/Minggu libur kecuali diubah di tabel kalender. */
-export function kalender(bulan: string, override: Kal[]) {
+export function kalender(bulan: string, override: Kal[], kerjaDefault?: (d: string) => boolean) {
   const o = new Map(override.map((k) => [k.tanggal, k]));
   return daysOfMonth(bulan).map((tanggal) => {
     const x = o.get(tanggal);
-    const def = dow(tanggal) === 0 || dow(tanggal) === 6 ? "Libur" : "Kerja";
+    // Default = kalender kerja PPIC (kalau ada), selain itu Senin–Jumat. Kalender Barrel hanya menimpa.
+    const def = (kerjaDefault ? kerjaDefault(tanggal) : dow(tanggal) !== 0 && dow(tanggal) !== 6) ? "Kerja" : "Libur";
     return { tanggal, kerja: (x?.status ?? def) === "Kerja", override: !!x && x.status !== def, ket: x?.keterangan ?? null };
   });
 }

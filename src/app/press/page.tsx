@@ -9,7 +9,8 @@ import { addDays, todayJakarta } from "@/lib/dates";
 import { supaReady } from "@/lib/db/supa";
 import { dashboard, stokPress } from "@/lib/press/data";
 import { daysOfMonth } from "@/lib/press/logic";
-import { hariKerjaNormal, indukHarian } from "@/lib/kapasitas";
+import { indukHarian } from "@/lib/kapasitas";
+import { kerjaBulan } from "@/lib/kalenderKerja";
 
 export const metadata = { title: "Press: Dashboard · PPCIMS" };
 export const dynamic = "force-dynamic";
@@ -50,7 +51,7 @@ export default async function PressPage({ searchParams }: { searchParams: Promis
   const planSd = rows.reduce((a, r) => a + r.planSd, 0);
   const actSd = rows.reduce((a, r) => a + r.actualSd, 0);
   const kapBulan = rows.reduce((a, r) => a + r.planBulan, 0);
-  const iH = indukHarian(induk, days, hariKerjaNormal);
+  const iH = indukHarian(induk, days, await kerjaBulan(bulan));
   const indukSd = days.reduce((a, d, i) => a + (d <= sd ? iH[i] : 0), 0);
   const ach = planSd ? actSd / planSd : null;
   const achInduk = induk ? actSd / induk : null;

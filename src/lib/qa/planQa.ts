@@ -4,10 +4,11 @@ import "server-only";
 //     (Production Report / Excel Presdir membaca dari situ, jadi terisi otomatis).
 //  2. Eksekusi Plan: plan pcs per hari per section, hanya PPIC, wajib alasan -> tabel plan_qa_eksekusi (Supabase).
 //  3. Actual: laporan harian QA yang sudah berjalan (tidak diubah).
+import { kerjaBulan } from "../kalenderKerja";
 import { HttpError } from "../auth";
 import { addDays, todayJakarta } from "../dates";
 import { audit, sel, supaReady, ups, del } from "../db/supa";
-import { daysOf, defaultWorkDays, SECTIONS } from "../monthly";
+import { daysOf, SECTIONS } from "../monthly";
 import { alasanValid, batasPlanAwal, planAwalTerkunci, tanggalTerkunci } from "../planLapis";
 import { readPlans, savePlan, type MonthPlan } from "../sheets/plan";
 
@@ -28,12 +29,14 @@ export async function dataPlanQa(bulan: string) {
   const prev = prevMonth(bulan);
   const [plans, eks] = await Promise.all([readPlans([bulan, prev]), supaReady() ? sel<EksQa>(`plan_qa_eksekusi?${rangeOf(bulan)}&select=tanggal,section,plan_pcs,alasan`).catch(() => []) : Promise.resolve([])]);
   const today = todayJakarta();
+  const kerja = await kerjaBulan(bulan);
   return {
     sections: SECTIONS.map((s) => ({ key: s.key, name: s.name, unit: s.unit === "machine" ? "Mesin" : "Member", categories: s.categories.join(" + ") })),
     plans: plans.filter((p) => p.month === bulan),
     prev: plans.filter((p) => p.month === prev),
     eksekusi: eks.map((e) => ({ ...e, plan_pcs: Number(e.plan_pcs) })),
-    defaultDays: defaultWorkDays(bulan),
+    // Hari kerja default mengikuti kalender kerja PPIC (libur & Sabtu masuk).
+    defaultDays: daysOf(bulan).filter(kerja).map((d) => Number(d.slice(8))),
     today,
     terkunci: planAwalTerkunci(bulan, today),
     batas: batasPlanAwal(bulan),
