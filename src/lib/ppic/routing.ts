@@ -6,7 +6,7 @@ import {
   type SelInduk,
 } from "../planInduk";
 
-// Routing per part dibaca dari Plan Induk PPIC (tanpa tabel baru):
+// Routing per part dibaca dari Monthly Production Plan PPIC (tanpa tabel baru):
 // part dianggap lewat section X bila ada qty untuk part itu di kolom section X bulan itu.
 // Tidak ada asumsi bahwa semua part melewati semua proses.
 
@@ -25,7 +25,7 @@ const URUT = SECTION_INDUK.map((s) => s.k);
 export const namaSection = (k: SectionInduk) =>
   SECTION_INDUK.find((s) => s.k === k)?.nama ?? k;
 
-/** Satu baris per part (kunci tanpa D), urut sesuai urutan baris Plan Induk. */
+/** Satu baris per part (kunci tanpa D), urut sesuai urutan baris Monthly Production Plan. */
 export function routingDariInduk(sel: SelInduk[]): RoutePart[] {
   const m = new Map<string, RoutePart & { urut: number }>();
   for (const x of sel) {

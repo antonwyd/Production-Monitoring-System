@@ -1,4 +1,4 @@
-// Plan induk PPIC "PLAN PRODUCTION PT. TAKAI SEIKI INDONESIA" (FR/PPC/02).
+// Monthly Production Plan PPIC "PLAN PRODUCTION PT. TAKAI SEIKI INDONESIA" (FR/PPC/02).
 // Qty bulanan per section x part (D1/D2), dikelompokkan Metal/Iron, Plastic, Shield.
 // Logika murni (tanpa database) supaya bisa dites.
 
@@ -23,7 +23,7 @@ export const KELOMPOK = [
 ] as const;
 export type Kelompok = (typeof KELOMPOK)[number]["k"];
 
-/** Satu angka plan induk. part '' = baris total kelompok (METAL/Iron, Plastic, Shield) dari Excel. */
+/** Satu angka Monthly Production Plan. part '' = baris total kelompok (METAL/Iron, Plastic, Shield) dari Excel. */
 export type SelInduk = { section: SectionInduk; kelompok: Kelompok; part: string; d: string; qty: number; urut: number };
 
 /** Kunci pembanding type lintas file: "627 -J*KD" + "D1" == "627-J D1" == "627JD1". */
@@ -51,7 +51,7 @@ export const TOLERANSI = 5;
 export type HasilTempelInduk = { sel: SelInduk[]; kolom: SectionInduk[]; baris: number; pesan: string[] };
 
 /**
- * Baca tabel plan induk yang disalin dari Excel (kolom dipisah Tab).
+ * Baca tabel Monthly Production Plan yang disalin dari Excel (kolom dipisah Tab).
  * Wajib ikut baris judul (SECTION | Molding | Press | ...). Kolom sebelum section pertama = nama part dan D1/D2
  * (sel gabungan di Excel jadi kosong, jadi nama part diteruskan dari baris di atasnya).
  * Baris METAL/Iron, Plastic, Shield = total kelompok. Part dengan D1/D2 atau "*KD" = Metal, lainnya Plastic.
@@ -155,7 +155,7 @@ export function perPart(sel: SelInduk[], section: SectionInduk): Map<string, { l
 }
 
 export type Cocok = { kunci: string; label: string; induk: number; turunan: number; selisih: number };
-/** Bandingkan plan induk per part dengan turunan (Press per MC / Molding per type), dijumlah per type. */
+/** Bandingkan Monthly Production Plan per part dengan turunan (Press per MC / Molding per type), dijumlah per type. */
 export function bandingkanPart(induk: Map<string, { label: string; qty: number }>, turunan: { type: string; qty: number }[]): Cocok[] {
   const t = new Map<string, { label: string; qty: number }>();
   for (const x of turunan) {

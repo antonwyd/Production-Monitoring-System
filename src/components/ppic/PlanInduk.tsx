@@ -40,7 +40,7 @@ const Ikon = ({ d }: { d: string }) => (
   </svg>
 );
 
-/** Tabel plan induk PPIC (FR/PPC/02): baris = part (D1/D2), kolom = section. Bisa tempel langsung dari Excel. */
+/** Tabel Monthly Production Plan PPIC (FR/PPC/02): baris = part (D1/D2), kolom = section. Bisa tempel langsung dari Excel. */
 export default function PlanInduk({
   bulan,
   sel,
@@ -264,7 +264,7 @@ export default function PlanInduk({
       });
       const j = await res.json();
       if (!res.ok) throw new Error(j.error ?? "Gagal menyimpan.");
-      setPesan({ ok: true, t: "Plan induk tersimpan." });
+      setPesan({ ok: true, t: "Monthly Production Plan tersimpan." });
       setTimeout(() => location.reload(), 800);
     } catch (e) {
       setPesan({
@@ -374,7 +374,7 @@ export default function PlanInduk({
               <span>
                 Klik angka di tabel lalu ketik. Baris part bisa ditambah di
                 bawah tabel atau dihapus dengan tombol ✕. Total kelompok ikut
-                menyesuaikan. Tekan <b>Simpan plan induk</b> di bawah layar.
+                menyesuaikan. Tekan <b>Simpan Monthly Production Plan</b> di bawah layar.
               </span>
             </div>
           )}
@@ -420,10 +420,10 @@ export default function PlanInduk({
       {rows.length === 0 ? (
         <div className="rounded-2xl bg-white p-10 text-center shadow-sm ring-1 ring-slate-200/70">
           <div className="text-lg font-semibold text-slate-900">
-            Plan induk {bulan} belum diisi
+            Monthly Production Plan {bulan} belum diisi
           </div>
           <p className="mx-auto mt-1 max-w-md text-sm text-slate-500">
-            Plan induk adalah patokan plan bulanan semua section. Pilih cara
+            Monthly Production Plan adalah patokan plan bulanan semua section. Pilih cara
             mengisi:
           </p>
           {canEdit && (
@@ -686,7 +686,7 @@ export default function PlanInduk({
                 {rows.filter((r) => r.part).length} baris part
               </div>
               <div className="text-xs text-slate-400">
-                Simpan mengganti plan induk {bulan}
+                Simpan mengganti Monthly Production Plan {bulan}
               </div>
             </div>
             {pesan && !pesan.ok && (
@@ -704,7 +704,7 @@ export default function PlanInduk({
               onClick={simpan}
               className="rounded-xl bg-brand-600 px-5 py-2 font-semibold hover:bg-brand-700 disabled:opacity-40"
             >
-              {busy ? "Menyimpan..." : "Simpan plan induk"}
+              {busy ? "Menyimpan..." : "Simpan Monthly Production Plan"}
             </button>
           </div>
         </div>

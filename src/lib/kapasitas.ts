@@ -1,6 +1,6 @@
 /**
  * Target harian = kapasitas 100% (Press per MC, Molding per type x MC, Barrel M/c, Washing busket).
- * Target bulanan = Plan Induk PPIC (FR/PPC/02). Tidak ada lagi plan turunan per MC / per type.
+ * Target bulanan = Monthly Production Plan PPIC (FR/PPC/02). Tidak ada lagi plan turunan per MC / per type.
  */
 import type { PlanCell } from "./press/logic";
 
@@ -50,7 +50,7 @@ export function selKapasitas(
   return out;
 }
 
-/** Plan Induk dibagi rata ke hari kerja (untuk garis kumulatif bulanan). */
+/** Monthly Production Plan dibagi rata ke hari kerja (untuk garis kumulatif bulanan). */
 export function indukHarian(total: number, days: string[], kerja: (d: string) => boolean): number[] {
   const n = days.filter(kerja).length;
   return days.map((d) => (n && kerja(d) ? total / n : 0));

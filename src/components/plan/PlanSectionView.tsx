@@ -23,28 +23,28 @@ function Tabel({ head, children, foot }: { head: React.ReactNode; children: Reac
   );
 }
 
-/** Plan satu section dari Plan Induk PPIC (hanya lihat). */
+/** Plan satu section dari Monthly Production Plan PPIC (hanya lihat). */
 export default function PlanSectionView({ d, modul, bulan, canPpic }: { d: D; modul: "press" | "molding" | "barel" | "qa"; bulan: string; canPpic: boolean }) {
   const total = d.blok.reduce((a, b) => a + b.total, 0);
   if (!total)
     return (
       <div className="card p-8 text-center">
         <div className="text-base font-semibold text-slate-900">Plan bulan ini belum ada</div>
-        <p className="mt-1 text-sm text-slate-500">PPIC belum mengisi Plan Induk untuk bulan ini.</p>
+        <p className="mt-1 text-sm text-slate-500">PPIC belum mengisi Monthly Production Plan untuk bulan ini.</p>
         {canPpic && (
           <Link href={`/ppic/induk?bulan=${bulan}`} className="btn-primary mt-4 inline-flex">
-            Isi Plan Induk →
+            Isi Monthly Production Plan →
           </Link>
         )}
       </div>
     );
-  const sumber = `Plan Induk PPIC${d.info?.update_tgl ? ` · Up date ${tgl(d.info.update_tgl)}` : ""}${d.info?.pic ? ` · PIC ${d.info.pic}` : ""}`;
+  const sumber = `Monthly Production Plan PPIC${d.info?.update_tgl ? ` · Up date ${tgl(d.info.update_tgl)}` : ""}${d.info?.pic ? ` · PIC ${d.info.pic}` : ""}`;
   return (
     <div className="space-y-5">
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         {"barel" in d && d.barel ? (
           <>
-            <Kpi icon={ICO.box} title="Plan bulan ini" help="Plan Induk Barrel (pcs) dikonversi ke tsubo memakai standar pcs/tsubo tiap type." badge={{ t: `${n0(total)} pcs`, tone: "muted" }}>
+            <Kpi icon={ICO.box} title="Plan bulan ini" help="Monthly Production Plan Barrel (pcs) dikonversi ke tsubo memakai standar pcs/tsubo tiap type." badge={{ t: `${n0(total)} pcs`, tone: "muted" }}>
               <KpiAngka value={Math.round(d.barel.tsubo)} unit="tsubo" />
             </Kpi>
             <Kpi icon={ICO.stock} title="Plan per hari kerja" tone="blue" help={`Tsubo sebulan ÷ ${d.hk} hari kerja.`} badge={{ t: `${d.hk} hari kerja`, tone: "muted" }}>
@@ -56,7 +56,7 @@ export default function PlanSectionView({ d, modul, bulan, canPpic }: { d: D; mo
           </>
         ) : (
           <>
-            <Kpi icon={ICO.box} title="Plan bulan ini" help="Total Plan Induk PPIC untuk section ini.">
+            <Kpi icon={ICO.box} title="Plan bulan ini" help="Total Monthly Production Plan PPIC untuk section ini.">
               <KpiAngka value={total} unit="pcs" />
             </Kpi>
             <Kpi icon={ICO.stock} title="Plan per hari kerja" tone="blue" help={`Plan sebulan ÷ ${d.hk} hari kerja (Senin–Jumat).`} badge={{ t: `${d.hk} hari kerja`, tone: "muted" }}>

@@ -22,7 +22,7 @@ import {
 import { pcsJamMolding } from "../kapasitas";
 import { JAM_MOLDING } from "../molding/data";
 
-// Download PPIC: Plan Induk dan Master Kapasitas, Excel + PDF.
+// Download PPIC: Monthly Production Plan dan Master Kapasitas, Excel + PDF.
 
 type Baris = {
   kelompok: string;
@@ -33,7 +33,7 @@ type Baris = {
   qty: Record<string, number>;
 };
 
-/** Susun sel plan induk jadi baris tabel (total kelompok lalu part), kolom = section. */
+/** Susun sel Monthly Production Plan jadi baris tabel (total kelompok lalu part), kolom = section. */
 export function barisInduk(sel: SelInduk[]): {
   kolom: { k: string; nama: string }[];
   baris: Baris[];
@@ -128,7 +128,7 @@ export async function indukXlsx(
   kop(
     wb,
     r1,
-    "Plan Induk PPIC",
+    "Monthly Production Plan PPIC",
     `Plan Production · ${namaBulan(bulan)}`,
     [
       ["PIC", info?.pic ?? "-"],
@@ -152,8 +152,8 @@ export async function indukXlsx(
     INT,
     "pcs sebulan",
   );
-  heading(r1, 11, 2, 6, "Plan induk vs sistem tiap section");
-  ["Section", "Plan Induk", "Di sistem", "Selisih", "Keterangan"].forEach(
+  heading(r1, 11, 2, 6, "Monthly Production Plan vs sistem tiap section");
+  ["Section", "Monthly Production Plan", "Di sistem", "Selisih", "Keterangan"].forEach(
     (h, i) => head(r1.getCell(12, i + 2), h, i === 0 || i === 4),
   );
   let row = 13;
@@ -196,10 +196,10 @@ export async function indukXlsx(
       wrap: true,
     });
   }
-  pageSetup(r1, `Plan Induk ${namaBulan(bulan)}`);
+  pageSetup(r1, `Monthly Production Plan ${namaBulan(bulan)}`);
 
-  // Sheet 2: Plan induk lengkap (part x section).
-  const ws = wb.addWorksheet("Plan Induk", {
+  // Sheet 2: Monthly Production Plan lengkap (part x section).
+  const ws = wb.addWorksheet("Monthly Production Plan", {
     views: [{ showGridLines: false, state: "frozen", xSplit: 4, ySplit: 7 }],
   });
   const last = 4 + kolom.length;
@@ -214,7 +214,7 @@ export async function indukXlsx(
     wb,
     ws,
     "Plan Production PT. Takai Seiki Indonesia",
-    `Plan Induk · ${namaBulan(bulan)}`,
+    `Monthly Production Plan · ${namaBulan(bulan)}`,
     [
       ["PIC", info?.pic ?? "-"],
       ["Up date", info?.update_tgl ? formatDateId(info.update_tgl) : "-"],
@@ -246,7 +246,7 @@ export async function indukXlsx(
     if (b.total) totalRow(ws, row, 2, last);
     row++;
   }
-  pageSetup(ws, `Plan Induk ${namaBulan(bulan)}`);
+  pageSetup(ws, `Monthly Production Plan ${namaBulan(bulan)}`);
   return Buffer.from(await wb.xlsx.writeBuffer());
 }
 
@@ -447,7 +447,7 @@ const gaya = {
   margin: { left: 10, right: 10, top: 26, bottom: 12 },
 };
 
-/** Plan Induk 1 lembar A4 portrait (desain FR/PPC/02): kop putih + logo, ringkasan per section ber-ikon, tabel per part, catatan + pengesahan. Warna maroon lembut. */
+/** Monthly Production Plan 1 lembar A4 portrait (desain FR/PPC/02): kop putih + logo, ringkasan per section ber-ikon, tabel per part, catatan + pengesahan. Warna maroon lembut. */
 export function indukPdf(
   bulan: string,
   sel: SelInduk[],
@@ -481,9 +481,9 @@ export function indukPdf(
   doc.setDrawColor(...GARIS).setLineWidth(0.3).line(xGaris, 6, xGaris, 19);
   const xT = xGaris + 6;
   doc.setFont("helvetica", "bold").setFontSize(15).setTextColor(...TXT);
-  doc.text("PLAN PRODUCTION", xT, 12);
+  doc.text("MONTHLY PRODUCTION PLAN", xT, 12);
   doc.setFont("helvetica", "normal").setFontSize(7).setTextColor(...SUB);
-  doc.text("PT. Takai Seiki Indonesia  |  Plan Induk PPIC  ·  FR/PPC/02", xT, 17.2);
+  doc.text("PT. Takai Seiki Indonesia  |  PPIC  ·  FR/PPC/02", xT, 17.2);
   doc.setDrawColor(...ROSE_G).setLineWidth(0.4).line(M, 23, W - M, 23);
 
   // ---- Baris 2: judul ringkasan (kiri) + kotak meta (kanan) ----
@@ -632,7 +632,7 @@ export function indukPdf(
   doc.setFont("helvetica", "normal").setFontSize(6.8).setTextColor(...TXT);
   const cat = [
     ...(info?.catatan ? [info.catatan] : []),
-    "Plan Induk adalah patokan plan bulanan semua section. Angka dalam satuan pcs.",
+    "Monthly Production Plan adalah patokan plan bulanan semua section. Angka dalam satuan pcs.",
   ];
   doc.text(doc.splitTextToSize(cat.join("\n"), wCat - 6), M + 3, yB + 8.4);
   doc.setFont("helvetica", "italic").setFontSize(6.2).setTextColor(...SUB);

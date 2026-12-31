@@ -41,7 +41,7 @@ export default async function LaporanPressPage({
         slug="press"
         label="Press"
         nama={session.name}
-        sumber="input harian Press (pcs OK, material), kapasitas MC PPIC, Plan Induk PPIC, kirim ke Barrel"
+        sumber="input harian Press (pcs OK, material), kapasitas MC PPIC, Monthly Production Plan PPIC, kirim ke Barrel"
         header={
           <PressHeader
             active="laporan"

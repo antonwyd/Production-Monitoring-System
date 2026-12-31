@@ -41,7 +41,7 @@ export default async function LaporanMoldingPage({
         slug="molding"
         label="Molding"
         nama={session.name}
-        sumber="input harian Molding, Type per MC, kapasitas PPIC, Plan Induk PPIC"
+        sumber="input harian Molding, Type per MC, kapasitas PPIC, Monthly Production Plan PPIC"
         header={
           <MoldingHeader
             active="laporan"

@@ -49,7 +49,7 @@ export default async function RoutingPage({
             active="routing"
             bulan={bulan}
             title="Routing per Part"
-            sub="Proses yang direncanakan untuk tiap part bulan ini, dibaca dari Plan Induk. Part hanya dihitung di section yang punya qty."
+            sub="Proses yang direncanakan untuk tiap part bulan ini, dibaca dari Monthly Production Plan. Part hanya dihitung di section yang punya qty."
             actions={
               <Stepper
                 label={namaBulan(bulan)}
@@ -61,7 +61,7 @@ export default async function RoutingPage({
           <div className="mb-4">
             <ReportToolbar
               disabled={
-                rows.length ? undefined : "Plan Induk bulan ini belum diisi"
+                rows.length ? undefined : "Monthly Production Plan bulan ini belum diisi"
               }
               files={[
                 {
@@ -81,13 +81,13 @@ export default async function RoutingPage({
         ) : !rows.length ? (
           <div className="rounded-xl bg-white p-10 text-center ring-1 ring-slate-200">
             <div className="font-semibold text-slate-800">
-              Plan Induk {namaBulan(bulan)} belum ada baris part.
+              Monthly Production Plan {namaBulan(bulan)} belum ada baris part.
             </div>
             <a
               href={`/ppic/induk?bulan=${bulan}`}
               className="mt-2 inline-block text-sm font-medium text-brand-700 hover:underline"
             >
-              Isi Plan Induk →
+              Isi Monthly Production Plan →
             </a>
           </div>
         ) : (
@@ -97,8 +97,8 @@ export default async function RoutingPage({
                 Pola routing ({pola.length})
               </h2>
               <p className="mb-3 text-xs text-slate-500">
-                {rows.length} part di Plan Induk {namaBulan(bulan)}. Urutan
-                section mengikuti kolom Plan Induk.
+                {rows.length} part di Monthly Production Plan {namaBulan(bulan)}. Urutan
+                section mengikuti kolom Monthly Production Plan.
               </p>
               <ul className="grid gap-2 md:grid-cols-2">
                 {pola.map((p) => (
@@ -189,7 +189,7 @@ export default async function RoutingPage({
                 </table>
               </div>
               <p className="border-t border-slate-100 px-4 py-2 text-xs italic text-slate-500">
-                “–” = tidak ada qty di Plan Induk bulan ini untuk section itu.
+                “–” = tidak ada qty di Monthly Production Plan bulan ini untuk section itu.
                 Bisa karena part memang tidak lewat proses itu, atau karena
                 bulan ini memakai stok, jadi ini routing plan bulan ini, bukan
                 master routing permanen. D1 dan D2 dijumlah. Arahkan kursor ke

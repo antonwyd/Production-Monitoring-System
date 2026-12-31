@@ -6,7 +6,7 @@ const TABS: { k: TabKey; href: string; label: string; who: "all" | "input" | "pl
   { k: "dash", href: "/barel", label: "Dashboard", who: "all" },
   { k: "input", href: "/barel/input", label: "Input Harian", who: "input" },
   { k: "pdca", href: "/barel/pdca", label: "PDCA", who: "all" },
-  { k: "plan", href: "/barel/plan", label: "Plan", who: "all" },
+  { k: "plan", href: "/barel/plan", label: "Monthly Production Plan", who: "all" },
 ];
 
 export function BarelHeader({ active, canInput, canPlan, title, sub, actions, children }: { active: TabKey; canInput: boolean; canPlan: boolean; title: string; sub?: React.ReactNode; actions?: React.ReactNode; children?: React.ReactNode }) {

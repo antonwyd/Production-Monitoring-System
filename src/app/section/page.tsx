@@ -133,7 +133,7 @@ async function infoPpic(today: string): Promise<Info> {
   const depan = geser(ini, 1);
   const cek = async (b: string) => {
     const [p, s] = await Promise.all([bacaInduk(b).catch(() => []), settingBulan(b)]);
-    return [p.length ? null : "Plan Induk", s.length ? null : "Barrel"].filter((x): x is string => !!x);
+    return [p.length ? null : "Monthly Production Plan", s.length ? null : "Barrel"].filter((x): x is string => !!x);
   };
   const [kIni, kDepan] = await Promise.all([cek(ini), cek(depan)]);
   const alerts: Alert[] = [];

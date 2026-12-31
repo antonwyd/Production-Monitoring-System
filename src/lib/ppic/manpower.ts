@@ -5,7 +5,7 @@ import type { PvaSection, RinciPva } from "./aktual";
 
 export const JAM_HARI = 8;
 
-/** Baris laporan. sumber = section Plan Induk + kelompok; rinci = kunci rincian aktual (aktual.ts). */
+/** Baris laporan. sumber = section Monthly Production Plan + kelompok; rinci = kunci rincian aktual (aktual.ts). */
 export const BARIS = [
   {
     k: "molding",
@@ -231,7 +231,7 @@ export function susunManpower(x: {
     const inp = I.get(b.k);
     const rc = b.rinci ? R.get(b.rinci) : undefined;
     const pcsInduk = planIndukBaris(x.sel, b.sec, b.kel);
-    // Barrel per line: plan line (setting Barrel, dibagi otomatis dari Plan Induk).
+    // Barrel per line: plan line (setting Barrel, dibagi otomatis dari Monthly Production Plan).
     const planPcs = rc?.planBulan != null ? rc.planBulan : pcsInduk;
     const actPcs = b.rinci ? N(rc?.actual, "data") : N(inp?.act_pcs, "input");
     const pOp = N(inp?.plan_operator, "input");

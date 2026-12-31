@@ -15,9 +15,9 @@ export type InfoInduk = { bulan: string; pic: string | null; update_tgl: string 
 export const bacaInduk = (bulan: string) => sel<SelInduk>(`plan_induk?bulan=eq.${bulan}&select=section,kelompok,part,d,qty,urut&order=urut,section`);
 export const infoInduk = async (bulan: string) => (await sel<InfoInduk>(`plan_induk_info?bulan=eq.${bulan}&select=bulan,pic,update_tgl,catatan,diubah_oleh,diubah_pada`))[0] ?? null;
 
-/** Simpan plan induk satu bulan (ganti seluruh isi bulan itu). */
+/** Simpan Monthly Production Plan satu bulan (ganti seluruh isi bulan itu). */
 export async function simpanInduk(bulan: string, sel_: SelInduk[], info: { pic: string | null; update_tgl: string | null; catatan: string | null }, oleh: string) {
-  if (!sel_.length) throw new Error("Plan induk masih kosong.");
+  if (!sel_.length) throw new Error("Monthly Production Plan masih kosong.");
   const lama = await bacaInduk(bulan);
   await del(`plan_induk?bulan=eq.${bulan}`);
   const rows = sel_.map((x) => ({ bulan, section: x.section, kelompok: x.kelompok, part: x.part, d: x.d, qty: Math.round(x.qty), urut: x.urut }));
@@ -33,7 +33,7 @@ type SetBarel = { line: "kakei" | "jiki"; plan_pcs: number; plan_mc_hari: number
 const MC_DEFAULT = { kakei: 150, jiki: 82 } as const;
 
 /**
- * Plan Barrel & QA diambil otomatis dari Plan Induk (keputusan Anton 29 Des: "cukup plan induk saja").
+ * Plan Barrel & QA diambil otomatis dari Monthly Production Plan (keputusan Anton 29 Des: "cukup Monthly Production Plan saja").
  * Barrel: total Induk dibagi ke Kakeishiki/Jiki memakai perbandingan bulan lalu (kalau belum ada: kapasitas 150:82);
  *         M/c per hari & setelan lain dibawa dari bulan ini/bulan lalu.
  * QA: tab Sheet "Plan Bulanan" (dibaca laporan QA) diisi production per section dari Induk; hari kerja/member tetap.
@@ -66,12 +66,12 @@ export async function syncDariInduk(bulan: string, s: SelInduk[], oleh: string) 
           jam_normal: b?.jam_normal ?? null,
           menit_hari: b?.menit_hari ?? 480,
           loss_terencana: b?.loss_terencana ?? (l === "kakei" ? 30 : 70),
-          diubah_oleh: `${oleh} (Plan Induk)`,
+          diubah_oleh: `${oleh} (Monthly Production Plan)`,
           diubah_pada: now,
         };
       });
       await ups("barel_bulan", baris, "bulan,line");
-      await audit(oleh, "barel_bulan", bulan, "plan dari Plan Induk", ini, baris);
+      await audit(oleh, "barel_bulan", bulan, "plan dari Monthly Production Plan", ini, baris);
     }
   }
   // ---- QA
@@ -90,13 +90,13 @@ export async function syncDariInduk(bulan: string, s: SelInduk[], oleh: string) 
       hoursNormal: b?.hoursNormal ?? 0,
       units: b?.units ?? 0,
       productivity: b?.productivity ?? 0,
-      note: ada?.note ?? "Dari Plan Induk",
-      by: `${oleh} (Plan Induk)`,
+      note: ada?.note ?? "Dari Monthly Production Plan",
+      by: `${oleh} (Monthly Production Plan)`,
     });
   }
 }
 
-/** Status turunan satu section dibanding plan induk. */
+/** Status turunan satu section dibanding Monthly Production Plan. */
 export type Turunan = {
   section: SectionInduk;
   nama: string;
@@ -121,7 +121,7 @@ const QA_MAP: { section: SectionInduk; kelompok: Kelompok; key: string }[] = [
   { section: "senbetsu", kelompok: "plastic", key: "senbetsu-plastik" },
 ];
 
-/** Plan induk + perbandingan dengan plan turunan tiap section (Plan Awal). */
+/** Monthly Production Plan + perbandingan dengan plan turunan tiap section (Plan Awal). */
 export async function dataInduk(bulan: string) {
   const [s, info, press, molding, barel, qa] = await Promise.all([
     bacaInduk(bulan),
@@ -134,14 +134,14 @@ export async function dataInduk(bulan: string) {
   const nama = (k: SectionInduk) => SECTION_INDUK.find((x) => x.k === k)!.nama;
   const out: Turunan[] = [];
 
-  // Press & Molding: tidak ada plan turunan. Target harian = kapasitas 100%; kapasitas sebulan dibanding Plan Induk.
+  // Press & Molding: tidak ada plan turunan. Target harian = kapasitas 100%; kapasitas sebulan dibanding Monthly Production Plan.
   for (const [sec, d, label] of [
     ["press", press, "Kapasitas MC sebulan"],
     ["molding", molding, "Kapasitas type x MC sebulan"],
   ] as const) {
     let kap = d ? d.rows.reduce((a, r) => a + r.planBulan, 0) : 0;
     let lbl: string = label;
-    // Molding belum ada type per MC: pakai kapasitas tiap type di Plan Induk (anggap 1 MC per type) x hari kerja.
+    // Molding belum ada type per MC: pakai kapasitas tiap type di Monthly Production Plan (anggap 1 MC per type) x hari kerja.
     if (sec === "molding" && !kap) {
       const master = await masterType().catch(() => []);
       const M = new Map(master.map((t) => [kunciType(t.kode), t]));

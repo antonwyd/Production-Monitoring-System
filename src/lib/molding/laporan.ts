@@ -26,7 +26,7 @@ import {
 import type { RekapType, StokType } from "./logic";
 
 // Production Report MOLDING: satu sumber angka untuk halaman pratinjau, Excel, PDF, dan CSV.
-// Angka diambil dari dashboard Molding (target harian = kapasitas 100%) + Plan Induk PPIC.
+// Angka diambil dari dashboard Molding (target harian = kapasitas 100%) + Monthly Production Plan PPIC.
 // Quality (NG) tidak dimasukkan: Molding tidak mencatat NG (keputusan 22 Des).
 
 export type Modul = {
@@ -356,20 +356,20 @@ export function analisisMolding(L: LaporanMolding): string[] {
   const out: string[] = [];
   if (!R.induk)
     out.push(
-      `Plan Induk ${L.modul.label} bulan ini belum diisi PPIC, jadi pencapaian bulanan belum bisa dihitung.`,
+      `Monthly Production Plan ${L.modul.label} bulan ini belum diisi PPIC, jadi pencapaian bulanan belum bisa dihitung.`,
     );
   else if (R.achSd == null)
     out.push(
-      `Plan Induk ${rp(R.induk)} pcs, belum ada input hasil ${L.modul.label} s/d ${formatDateId(L.sd)}.`,
+      `Monthly Production Plan ${rp(R.induk)} pcs, belum ada input hasil ${L.modul.label} s/d ${formatDateId(L.sd)}.`,
     );
   else
     out.push(
-      `Result ${rp(R.actual)} pcs = ${pc(R.achSd)} dari Plan Induk s/d ${formatDateId(L.sd)} (${rp(R.indukSd)} pcs)` +
+      `Result ${rp(R.actual)} pcs = ${pc(R.achSd)} dari Monthly Production Plan s/d ${formatDateId(L.sd)} (${rp(R.indukSd)} pcs)` +
         (R.gapSd! > 0
           ? `, kurang ${rp(R.gapSd)} pcs.`
           : `, lebih ${rp(-R.gapSd!)} pcs.`) +
         (R.perluPerHari
-          ? ` Perlu ${rp(R.perluPerHari)} pcs per hari kerja (${R.hariKerjaSisa} hari) untuk mencapai Plan Induk ${rp(R.induk)} pcs.`
+          ? ` Perlu ${rp(R.perluPerHari)} pcs per hari kerja (${R.hariKerjaSisa} hari) untuk mencapai Monthly Production Plan ${rp(R.induk)} pcs.`
           : ""),
     );
   if (R.kapSd)
@@ -433,14 +433,14 @@ export async function moldingXlsx(
     "Result s/d",
     R.actual,
     INT,
-    `Plan Induk s/d ${rp(R.indukSd)}`,
+    `Monthly Production Plan s/d ${rp(R.indukSd)}`,
   );
   tile(
     ws,
     8,
     5,
     7,
-    "Ach. vs Plan Induk s/d",
+    "Ach. vs Monthly Production Plan s/d",
     R.achSd,
     PCT,
     `Gap ${rp(R.gapSd)} pcs`,
@@ -467,8 +467,8 @@ export async function moldingXlsx(
   );
   // Tabel angka dengan rumus supaya bisa ditelusuri.
   const K: [string, ExcelJS.CellValue, string?][] = [
-    ["Plan Induk (bulan)", R.induk || null, INT],
-    ["Plan Induk s/d", R.indukSd == null ? null : Math.round(R.indukSd), INT],
+    ["Monthly Production Plan (bulan)", R.induk || null, INT],
+    ["Monthly Production Plan s/d", R.indukSd == null ? null : Math.round(R.indukSd), INT],
     ["Result s/d", R.actual, INT],
     [
       "Ach. s/d",
@@ -486,7 +486,7 @@ export async function moldingXlsx(
       PCT,
     ],
     [
-      "Sisa ke Plan Induk",
+      "Sisa ke Monthly Production Plan",
       R.sisa == null ? null : { formula: "MAX(0,D13-D15)", result: R.sisa },
       INT,
     ],
@@ -931,8 +931,8 @@ export function moldingPdf(L: LaporanMolding, oleh: string): Buffer {
   judul("1. Summary");
   tabel(
     [
-      "Plan Induk",
-      "Plan Induk s/d",
+      "Monthly Production Plan",
+      "Monthly Production Plan s/d",
       "Result s/d",
       "Ach. s/d",
       "Gap s/d",

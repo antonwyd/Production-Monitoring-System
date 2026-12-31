@@ -44,7 +44,7 @@ export default async function MoldingPage({ searchParams }: { searchParams: Prom
   }
   const { rows, types, induk } = d;
   const bulanDepan = geserBulan(bulan, 1);
-  // Target harian = kapasitas 100% (type aktif x MC); target bulanan = Plan Induk PPIC.
+  // Target harian = kapasitas 100% (type aktif x MC); target bulanan = Monthly Production Plan PPIC.
   const planSd = rows.reduce((a, r) => a + r.planSd, 0);
   const actSd = rows.reduce((a, r) => a + r.actualSd, 0);
   const kapBulan = rows.reduce((a, r) => a + r.planBulan, 0);
@@ -80,7 +80,7 @@ export default async function MoldingPage({ searchParams }: { searchParams: Prom
           sub={
             <>
               Data s/d {nTgl(sd)}
-              {!sdPilih && sd < batas ? " (input terakhir)" : ""} · diperbarui {jamSekarang()} WIB · Plan Induk {induk ? `${nK(induk)} pcs` : <b className="text-amber-700">belum diisi PPIC</b>}
+              {!sdPilih && sd < batas ? " (input terakhir)" : ""} · diperbarui {jamSekarang()} WIB · Monthly Production Plan {induk ? `${nK(induk)} pcs` : <b className="text-amber-700">belum diisi PPIC</b>}
             </>
           }
           actions={
@@ -99,7 +99,7 @@ export default async function MoldingPage({ searchParams }: { searchParams: Prom
           <Panel>
             <div className="py-12 text-center">
               <div className="text-lg font-semibold text-slate-800">Belum ada plan dan hasil untuk {namaBulan(bulan)}</div>
-              <p className="mt-1 text-sm text-slate-500">PPIC mengisi Plan Induk, leader mengisi type tiap MC dan hasil harian. Setelah itu dashboard ini terisi otomatis.</p>
+              <p className="mt-1 text-sm text-slate-500">PPIC mengisi Monthly Production Plan, leader mengisi type tiap MC dan hasil harian. Setelah itu dashboard ini terisi otomatis.</p>
               {canInput && (
                 <a href="/molding/master" className="mt-4 inline-block text-sm font-medium text-brand-600 hover:underline">
                   Isi type per MC →
@@ -110,15 +110,15 @@ export default async function MoldingPage({ searchParams }: { searchParams: Prom
         ) : (
           <div className="grid min-w-0 gap-6 [&>*]:min-w-0">
             <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-              <Kpi icon={ICO.box} title="Result vs Plan Induk" help="Total pcs semua MC Molding s/d tanggal data dibanding Plan Induk PPIC bulan ini. Target harian per MC = kapasitas 100% type yang jalan." badge={{ t: `${pct(achInduk)} bulan`, tone: toneAch(induk ? actSd / Math.max(indukSd, 1) : null) }}>
+              <Kpi icon={ICO.box} title="Result vs Monthly Production Plan" help="Total pcs semua MC Molding s/d tanggal data dibanding Monthly Production Plan PPIC bulan ini. Target harian per MC = kapasitas 100% type yang jalan." badge={{ t: `${pct(achInduk)} bulan`, tone: toneAch(induk ? actSd / Math.max(indukSd, 1) : null) }}>
                 <KpiAngka value={actSd} unit="pcs" />
                 <Bar v={achInduk} />
                 <div className="mt-auto flex justify-between border-t border-slate-100 pt-2.5 text-[13px] text-slate-500">
-                  <span title="Plan Induk dibagi rata ke hari kerja s/d tanggal data">
+                  <span title="Monthly Production Plan dibagi rata ke hari kerja s/d tanggal data">
                     Plan s/d <b className="font-semibold tabular-nums text-slate-700">{induk ? n0(indukSd) : "–"}</b>
                   </span>
                   <span>
-                    Plan Induk <b className="font-semibold tabular-nums text-slate-700">{induk ? nK(induk) : "belum ada"}</b>
+                    Monthly Production Plan <b className="font-semibold tabular-nums text-slate-700">{induk ? nK(induk) : "belum ada"}</b>
                   </span>
                 </div>
                 <div className="flex justify-between text-[12px] text-slate-400">
@@ -191,11 +191,11 @@ export default async function MoldingPage({ searchParams }: { searchParams: Prom
               </Panel>
               <Panel
                 title="Kumulatif bulan ini"
-                sub={induk ? `Result ${n0(actSd)} vs Plan Induk ${n0(indukSd)} s/d ${nTgl(sd)}` : "Plan Induk belum diisi PPIC"}
+                sub={induk ? `Result ${n0(actSd)} vs Monthly Production Plan ${n0(indukSd)} s/d ${nTgl(sd)}` : "Monthly Production Plan belum diisi PPIC"}
                 right={
                   <div className="flex flex-wrap gap-3 text-xs text-slate-500">
                     <Leg c={actSd >= indukSd ? "#10b981" : "#e11d48"} t="Result" line />
-                    <Leg c="#334155" t="Plan Induk" line dash />
+                    <Leg c="#334155" t="Monthly Production Plan" line dash />
                   </div>
                 }
               >

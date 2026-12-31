@@ -198,7 +198,7 @@ export function sheetManpower(
   }
   const n = ws.getCell(r + 1, 2);
   n.value =
-    "Pcs / jam = produksi ÷ total jam orang (normal + lembur). Plan produksi = Plan Induk (Barrel per line = plan line Barrel). Total pcs antar section tidak dijumlahkan karena part yang sama melewati beberapa proses. Kolom MC, operator dan jam boleh diubah di sini; rumus ikut menyesuaikan.";
+    "Pcs / jam = produksi ÷ total jam orang (normal + lembur). Plan produksi = Monthly Production Plan (Barrel per line = plan line Barrel). Total pcs antar section tidak dijumlahkan karena part yang sama melewati beberapa proses. Kolom MC, operator dan jam boleh diubah di sini; rumus ikut menyesuaikan.";
   n.font = { size: 8, italic: true, color: { argb: `FF${C.muted}` } };
   n.alignment = { wrapText: true, vertical: "top" };
   ws.mergeCells(r + 1, 2, r + 1, last);

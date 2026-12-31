@@ -44,7 +44,7 @@ async function kartuBarel(bulan: string): Promise<Kartu> {
       href: `/ppic/induk?bulan=${bulan}`,
       status: "belum",
       rincian: [],
-      catatan: "Belum ada Plan Induk bulan ini.",
+      catatan: "Belum ada Monthly Production Plan bulan ini.",
     };
   const s = (line: string) => d.setting.find((x) => x.line === line);
   const k = s("kakei");
@@ -56,7 +56,7 @@ async function kartuBarel(bulan: string): Promise<Kartu> {
     href: `/ppic/induk?bulan=${bulan}`,
     status: "ok",
     utama: `${n0((k?.plan_pcs ?? 0) + (j?.plan_pcs ?? 0))} pcs`,
-    versi: "Dari Plan Induk",
+    versi: "Dari Monthly Production Plan",
     rincian: [
       {
         l: "Kakeishiki",
@@ -86,7 +86,7 @@ async function kartuQa(bulan: string): Promise<Kartu> {
       href,
       status: "belum",
       rincian: [],
-      catatan: "Belum ada Plan Induk bulan ini.",
+      catatan: "Belum ada Monthly Production Plan bulan ini.",
     };
   const total = p
     .filter((x) => x.month === bulan)
@@ -192,7 +192,7 @@ export default async function PpicPage({
     const versi =
       t.mode === "kapasitas"
         ? "Target harian = kapasitas"
-        : (m?.versi ?? (t.turunan ? "Dari Plan Induk" : undefined));
+        : (m?.versi ?? (t.turunan ? "Dari Monthly Production Plan" : undefined));
     return { ...t, tampil: !dev, versi, diubah: m?.diubah, status };
   });
   const aktif = baris.filter((b) => b.status !== "modul" && b.status !== "dev");
@@ -225,12 +225,12 @@ export default async function PpicPage({
                   secondary
                   links={[
                     {
-                      label: "Plan Induk (Excel)",
+                      label: "Monthly Production Plan (Excel)",
                       hint: "Ringkasan per section + plan per part",
                       href: `/api/ppic/unduh/plan-induk.xlsx?bulan=${bulan}`,
                     },
                     {
-                      label: "Plan Induk (PDF)",
+                      label: "Monthly Production Plan (PDF)",
                       hint: "Siap cetak / kirim",
                       href: `/api/ppic/unduh/plan-induk.pdf?bulan=${bulan}`,
                     },
@@ -252,7 +252,7 @@ export default async function PpicPage({
           active="ringkasan"
           bulan={bulan}
           title="Ringkasan Plan"
-          sub={`Plan PPIC ${namaBulan(bulan)} untuk semua section, dibanding Plan Induk.`}
+          sub={`Plan PPIC ${namaBulan(bulan)} untuk semua section, dibanding Monthly Production Plan.`}
         ></PpicHeader>
 
         {!ready ? (
@@ -284,9 +284,9 @@ export default async function PpicPage({
               </Kpi>
               <Kpi
                 icon={ICO.stock}
-                title="Cocok Plan Induk"
+                title="Cocok Monthly Production Plan"
                 tone="blue"
-                help="Total plan tiap section dibanding Plan Induk (FR/PPC/02)."
+                help="Total plan tiap section dibanding Monthly Production Plan (FR/PPC/02)."
                 badge={{
                   t: !adaInduk
                     ? "Induk kosong"
@@ -308,15 +308,15 @@ export default async function PpicPage({
                 />
                 <div className="truncate text-xs text-slate-500">
                   {!adaInduk
-                    ? "Plan Induk bulan ini belum diisi"
+                    ? "Monthly Production Plan bulan ini belum diisi"
                     : selisih.length
                       ? `Selisih: ${selisih.map((b) => b.nama).join(", ")}`
-                      : "Semua sama dengan Plan Induk"}
+                      : "Semua sama dengan Monthly Production Plan"}
                 </div>
               </Kpi>
               <Kpi
                 icon={ICO.clock}
-                title="Plan Induk"
+                title="Monthly Production Plan"
                 tone="violet"
                 help="Plan Production PT TKI (FR/PPC/02), patokan semua section."
                 badge={{
@@ -339,9 +339,9 @@ export default async function PpicPage({
                   className="mt-auto text-sm font-semibold text-brand-700 hover:underline"
                 >
                   {adaInduk
-                    ? "Buka Plan Induk"
+                    ? "Buka Monthly Production Plan"
                     : canEdit
-                      ? "Isi Plan Induk"
+                      ? "Isi Monthly Production Plan"
                       : "Lihat"}{" "}
                   →
                 </Link>
@@ -350,7 +350,7 @@ export default async function PpicPage({
                 icon={ICO.alert}
                 title={`Plan ${namaBulan(depan)}`}
                 tone="rose"
-                help="Plan bulan depan, otomatis terisi setelah Plan Induk bulan depan disimpan."
+                help="Plan bulan depan, otomatis terisi setelah Monthly Production Plan bulan depan disimpan."
                 badge={{
                   t: `${depanSiap}/${depanList.length}`,
                   tone: depanSiap === depanList.length ? "ok" : "warn",
@@ -368,7 +368,7 @@ export default async function PpicPage({
                   ))}
                 </div>
                 <div className="text-xs text-slate-500">
-                  Terisi dari Plan Induk {namaBulan(depan)}
+                  Terisi dari Monthly Production Plan {namaBulan(depan)}
                 </div>
                 <Link
                   href={`/ppic?bulan=${depan}`}
@@ -383,7 +383,7 @@ export default async function PpicPage({
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
                 <div>
                   <h2 className="text-base font-semibold text-slate-900">
-                    Plan Induk vs Actual
+                    Monthly Production Plan vs Actual
                   </h2>
                   <p className="text-xs text-slate-500">
                     Actual dari input tiap section s/d tanggal data terakhir.{" "}
@@ -433,7 +433,7 @@ export default async function PpicPage({
                   <thead>
                     <tr className="bg-slate-50 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                       <th className="px-5 py-2.5">Section</th>
-                      <th className="px-3 py-2.5 text-right">Plan Induk</th>
+                      <th className="px-3 py-2.5 text-right">Monthly Production Plan</th>
                       <th className="px-3 py-2.5 text-right">
                         Plan / kapasitas
                       </th>
@@ -478,7 +478,7 @@ export default async function PpicPage({
   );
 }
 
-/** Plan Induk tiap section dalam batang; Press/Molding ditambah garis kapasitas sebulan. */
+/** Monthly Production Plan tiap section dalam batang; Press/Molding ditambah garis kapasitas sebulan. */
 function GrafikSection({ baris, bulan }: { baris: Baris[]; bulan: string }) {
   const max = Math.max(
     1,
@@ -491,7 +491,7 @@ function GrafikSection({ baris, bulan }: { baris: Baris[]; bulan: string }) {
       <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
         <div>
           <h2 className="text-base font-semibold text-slate-900">
-            Plan Induk per section
+            Monthly Production Plan per section
           </h2>
           <p className="text-xs text-slate-500">
             {namaBulan(bulan)} · pcs sebulan
@@ -500,7 +500,7 @@ function GrafikSection({ baris, bulan }: { baris: Baris[]; bulan: string }) {
         <div className="flex items-center gap-4 text-xs text-slate-500">
           <span className="inline-flex items-center gap-1.5">
             <span className="h-2.5 w-2.5 rounded-sm bg-brand-600" />
-            Plan Induk
+            Monthly Production Plan
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="h-3 w-0.5 bg-slate-900" />
@@ -510,7 +510,7 @@ function GrafikSection({ baris, bulan }: { baris: Baris[]; bulan: string }) {
       </div>
       {!baris.length ? (
         <div className="py-10 text-center text-sm text-slate-500">
-          Plan Induk bulan ini belum diisi.
+          Monthly Production Plan bulan ini belum diisi.
         </div>
       ) : (
         <div className="grid gap-3">
@@ -615,7 +615,7 @@ function AksiCepat({
           ? [
               item(
                 `/ppic/induk?bulan=${bulan}`,
-                adaInduk ? "Ubah Plan Induk" : "Isi Plan Induk",
+                adaInduk ? "Ubah Monthly Production Plan" : "Isi Monthly Production Plan",
                 adaInduk
                   ? "Edit angka langsung di tabel"
                   : "Salin bulan lalu, isi manual, atau tempel Excel",
@@ -632,7 +632,7 @@ function AksiCepat({
           : [
               item(
                 `/ppic/induk?bulan=${bulan}`,
-                "Plan Induk",
+                "Monthly Production Plan",
                 "Plan semua section",
                 "▦",
               ),
@@ -757,7 +757,7 @@ function BarisSection({ b, canEdit }: { b: Baris; canEdit: boolean }) {
           <div className="mt-1 text-xs font-medium tabular-nums text-amber-700">{`kurang ${n0(b.induk - (b.turunan ?? 0))} pcs`}</div>
         )}
         {b.status === "kapCukup" && b.induk > 0 && (
-          <div className="mt-1 text-xs tabular-nums text-slate-500">{`${Math.round(((b.turunan ?? 0) / b.induk) * 100)}% dari Plan Induk`}</div>
+          <div className="mt-1 text-xs tabular-nums text-slate-500">{`${Math.round(((b.turunan ?? 0) / b.induk) * 100)}% dari Monthly Production Plan`}</div>
         )}
         {b.status === "selisih" && (
           <div className="mt-1 text-xs font-medium tabular-nums text-amber-700">{`${selisih > 0 ? "+" : ""}${n0(selisih)} pcs`}</div>

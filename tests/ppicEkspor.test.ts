@@ -91,7 +91,7 @@ describe("ekspor PPIC", () => {
     await wb.xlsx.load(x as unknown as ArrayBuffer);
     expect(wb.worksheets.map((w) => w.name)).toEqual([
       "Ringkasan",
-      "Plan Induk",
+      "Monthly Production Plan",
     ]);
     expect(indukPdf("2026-12", sel, info, tur).subarray(0, 4).toString()).toBe(
       "%PDF",

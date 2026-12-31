@@ -8,10 +8,10 @@ import { supaReady } from "@/lib/db/supa";
 import { planSection } from "@/lib/planSection";
 import { bolehEditPlan } from "@/lib/ppic";
 
-export const metadata = { title: "Molding: Plan" };
+export const metadata = { title: "Molding: Monthly Production Plan" };
 export const dynamic = "force-dynamic";
 
-/** Plan section ini saja, dari Plan Induk PPIC (hanya lihat). */
+/** Plan section ini saja, dari Monthly Production Plan PPIC (hanya lihat). */
 export default async function Page({ searchParams }: { searchParams: Promise<{ bulan?: string }> }) {
   const session = await requirePageRole(["leader", "manager", "admin", "ppic"]);
   const q = (await searchParams).bulan;
@@ -21,7 +21,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ b
   return (
     <AppShell session={session} active="molding-plan">
       <div className="w-full px-4 pb-6 pt-6 lg:px-6">
-        <MoldingHeader actions={step} active="plan" canInput={session.role === "leader" || session.role === "admin"} title="Plan Molding" sub="Plan bulanan Molding per type dari Plan Induk PPIC." />
+        <MoldingHeader actions={step} active="plan" canInput={session.role === "leader" || session.role === "admin"} title="Monthly Production Plan · Molding" sub="Plan bulanan Molding per type dari Monthly Production Plan PPIC." />
         {d ? <PlanSectionView d={d} modul="molding" bulan={bulan} canPpic={bolehEditPlan(session.role)} /> : <div className="card p-6">Database produksi belum disambungkan.</div>}
       </div>
     </AppShell>

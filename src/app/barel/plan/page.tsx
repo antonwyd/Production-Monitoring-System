@@ -8,10 +8,10 @@ import { supaReady } from "@/lib/db/supa";
 import { planSection } from "@/lib/planSection";
 import { bolehEditPlan } from "@/lib/ppic";
 
-export const metadata = { title: "Barrel: Plan" };
+export const metadata = { title: "Barrel: Monthly Production Plan" };
 export const dynamic = "force-dynamic";
 
-/** Plan section ini saja, dari Plan Induk PPIC (hanya lihat). */
+/** Plan section ini saja, dari Monthly Production Plan PPIC (hanya lihat). */
 export default async function Page({ searchParams }: { searchParams: Promise<{ bulan?: string }> }) {
   const session = await requirePageRole(["leader", "manager", "admin", "ppic"]);
   const q = (await searchParams).bulan;
@@ -21,7 +21,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ b
   return (
     <AppShell session={session} active="barel-plan">
       <div className="w-full px-4 pb-6 pt-6 lg:px-6">
-        <BarelHeader actions={step} active="plan" canInput={session.role === "leader" || session.role === "admin"} canPlan title="Plan Barrel" sub="Plan bulanan dari Plan Induk PPIC, dikonversi ke tsubo." />
+        <BarelHeader actions={step} active="plan" canInput={session.role === "leader" || session.role === "admin"} canPlan title="Monthly Production Plan · Barrel" sub="Plan bulanan dari Monthly Production Plan PPIC, dikonversi ke tsubo." />
         {d ? <PlanSectionView d={d} modul="barel" bulan={bulan} canPpic={bolehEditPlan(session.role)} /> : <div className="card p-6">Database produksi belum disambungkan.</div>}
       </div>
     </AppShell>

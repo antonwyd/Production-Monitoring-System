@@ -37,7 +37,7 @@ export const PVA_STATUS: Record<StatusPva, { t: string; c: string }> = {
   },
 };
 
-/** Plan Induk vs Actual per section. Angka dari planVsActual() = angka di dashboard tiap section. */
+/** Monthly Production Plan vs Actual per section. Angka dari planVsActual() = angka di dashboard tiap section. */
 export default function PvaTabel({
   rows,
   link = true,
@@ -51,7 +51,7 @@ export default function PvaTabel({
   if (!tampil.length)
     return (
       <div className="px-5 py-10 text-center text-sm text-slate-500">
-        Plan Induk bulan ini belum diisi.
+        Monthly Production Plan bulan ini belum diisi.
       </div>
     );
   return (
@@ -61,7 +61,7 @@ export default function PvaTabel({
           <tr className="bg-slate-50 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">
             <th className="px-5 py-2.5 print:px-1.5 print:py-1">Section</th>
             <th className="px-3 py-2.5 print:px-1.5 print:py-1 text-right">
-              Plan Induk
+              Monthly Production Plan
             </th>
             <th className="px-3 py-2.5 print:px-1.5 print:py-1 text-right">
               Data s/d
