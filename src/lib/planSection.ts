@@ -1,5 +1,5 @@
 import "server-only";
-// Halaman "Plan" di tiap section: hanya plan section itu, diambil dari Plan Induk PPIC.
+// Halaman "Plan" di tiap section: hanya plan section itu, diambil dari Monthly Production Plan PPIC.
 import { bacaInduk, infoInduk } from "./planIndukData";
 import { KELOMPOK, kunciPart, totalInduk, type Kelompok, type SectionInduk, type SelInduk } from "./planInduk";
 import { hariBulan, hariKerjaNormal, pcsJamMolding } from "./kapasitas";

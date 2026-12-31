@@ -20,7 +20,7 @@ import type { PvaSection, StatusPva } from "./aktual";
 import { analisisManpower, type LaporanManpower } from "./manpower";
 import { halamanManpower, sheetManpower } from "./manpowerEkspor";
 
-// Laporan PPIC "Plan Induk vs Actual" per section: Excel, PDF, CSV. Sumber = planVsActual() (sama dengan halaman).
+// Laporan PPIC "Monthly Production Plan vs Actual" per section: Excel, PDF, CSV. Sumber = planVsActual() (sama dengan halaman).
 
 export const STATUS_PVA: Record<StatusPva, string> = {
   tercapai: "Tercapai",
@@ -47,12 +47,12 @@ export function analisis(rows: PvaSection[]): string[] {
       out.push(
         `${r.nama}: actual ${Math.round(r.actual ?? 0).toLocaleString("id-ID")} pcs = ${Math.round((r.achSd ?? 0) * 100)}% dari plan s/d ${tgl(r.sd)}, kurang ${Math.round(r.gapSd ?? 0).toLocaleString("id-ID")} pcs.` +
           (r.perluPerHari
-            ? ` Perlu ${Math.round(r.perluPerHari).toLocaleString("id-ID")} pcs per hari kerja (${r.hariKerjaSisa} hari) untuk mencapai Plan Induk.`
+            ? ` Perlu ${Math.round(r.perluPerHari).toLocaleString("id-ID")} pcs per hari kerja (${r.hariKerjaSisa} hari) untuk mencapai Monthly Production Plan.`
             : ""),
       );
     if (r.status === "belumData" && r.induk)
       out.push(
-        `${r.nama}: ada Plan Induk ${Math.round(r.induk).toLocaleString("id-ID")} pcs, belum ada input actual bulan ini.`,
+        `${r.nama}: ada Monthly Production Plan ${Math.round(r.induk).toLocaleString("id-ID")} pcs, belum ada input actual bulan ini.`,
       );
     if (r.catatan) out.push(`${r.nama}: ${r.catatan.replace(/\.+$/, "")}.`);
   }
@@ -79,14 +79,14 @@ export async function laporanXlsx(
   });
   const H = [
     "Section",
-    "Plan Induk (bulan)",
+    "Monthly Production Plan (bulan)",
     "Data s/d",
     "Plan s/d",
     "Actual s/d",
     "Ach. s/d",
     "Gap s/d",
     "Ach. bulan",
-    "Sisa ke Plan Induk",
+    "Sisa ke Monthly Production Plan",
     "Hari kerja sisa",
     "Perlu / hari",
     "Status",
@@ -113,7 +113,7 @@ export async function laporanXlsx(
     wb,
     ws,
     "Production Report PPIC",
-    `Plan Induk vs Actual · ${namaBulan(bulan)}`,
+    `Monthly Production Plan vs Actual · ${namaBulan(bulan)}`,
     [
       ["No.", nomorLaporan(bulan)],
       ["Dibuat", dibuat()],
@@ -191,7 +191,7 @@ export async function laporanXlsx(
   pctRules(ws, `G8:G${r - 1}`);
   const n = ws.getCell(r + 1, 2);
   n.value =
-    "Catatan: total antar section tidak dijumlahkan karena part yang sama melewati beberapa proses (akan terhitung dua kali). Plan s/d = Plan Induk dibagi ke hari kerja dengan aturan tiap section.";
+    "Catatan: total antar section tidak dijumlahkan karena part yang sama melewati beberapa proses (akan terhitung dua kali). Plan s/d = Monthly Production Plan dibagi ke hari kerja dengan aturan tiap section.";
   n.font = { size: 8, italic: true, color: { argb: `FF${C.muted}` } };
   ws.mergeCells(r + 1, 2, r + 1, last);
   heading(ws, r + 3, 2, last, "Analisis");
@@ -308,7 +308,7 @@ export function laporanPdf(
     .setFontSize(10)
     .setTextColor(...MAROON)
     .text(
-      `Plan Induk vs Actual · ${namaBulan(bulan)}`,
+      `Monthly Production Plan vs Actual · ${namaBulan(bulan)}`,
       10 + 10 * LOGO_RATIO + 5,
       17,
     );
@@ -343,7 +343,7 @@ export function laporanPdf(
     head: [
       [
         "Section",
-        "Plan Induk",
+        "Monthly Production Plan",
         "Data s/d",
         "Plan s/d",
         "Actual s/d",
@@ -401,7 +401,7 @@ export function laporanPdf(
     .setFontSize(7)
     .setTextColor(...MUTED);
   doc.text(
-    "Total antar section tidak dijumlahkan (part yang sama melewati beberapa proses). Plan s/d = Plan Induk dibagi ke hari kerja dengan aturan tiap section.",
+    "Total antar section tidak dijumlahkan (part yang sama melewati beberapa proses). Plan s/d = Monthly Production Plan dibagi ke hari kerja dengan aturan tiap section.",
     10,
     y,
   );
@@ -418,7 +418,7 @@ export function laporanPdf(
       .setFontSize(7)
       .setTextColor(...MUTED)
       .text(
-        "Pcs / jam = produksi ÷ total jam orang (normal + lembur). Plan produksi = Plan Induk (Barrel per line = plan line Barrel).",
+        "Pcs / jam = produksi ÷ total jam orang (normal + lembur). Plan produksi = Monthly Production Plan (Barrel per line = plan line Barrel).",
         6,
         y,
       );

@@ -172,7 +172,7 @@ export default function Sidebar({
             it ?? {
               key: `${section}-plan`,
               href: `/${section}/plan`,
-              label: "Plan",
+              label: "Monthly Production Plan",
               icon: "today",
             },
         ),

@@ -1,5 +1,5 @@
 import "server-only";
-// Plan Induk vs Actual tiap section, dihitung dengan sumber dan aturan yang SAMA dengan dashboard section itu
+// Monthly Production Plan vs Actual tiap section, dihitung dengan sumber dan aturan yang SAMA dengan dashboard section itu
 // (supaya angka di PPIC = angka di dashboard Press/Molding/Barrel/QA).
 import { todayJakarta } from "../dates";
 import { hariKerjaNormal, indukHarian } from "../kapasitas";
@@ -22,7 +22,7 @@ export type StatusPva =
 export type PvaSection = {
   section: SectionInduk;
   nama: string;
-  /** Plan Induk sebulan. */
+  /** Monthly Production Plan sebulan. */
   induk: number;
   /** Plan s/d tanggal data terakhir (aturan hari kerja section itu). */
   planSd: number | null;
@@ -47,7 +47,7 @@ export type PvaSection = {
 export type RinciPva = {
   kunci: string;
   nama: string;
-  /** Plan bulan dari setting section (Barrel per line); null = pakai Plan Induk. */
+  /** Plan bulan dari setting section (Barrel per line); null = pakai Monthly Production Plan. */
   planBulan: number | null;
   actual: number | null;
   /** MC yang menghasilkan (ada actual) / total MC terdaftar. */
@@ -225,7 +225,7 @@ export async function planVsActual(
     const planBulan = L.reduce((a, l) => a + l.r.planBulan, 0);
     const catatan =
       planBulan && Math.abs(planBulan - induk) > 5
-        ? `Plan Barrel ${Math.round(planBulan).toLocaleString("id-ID")} beda dari Plan Induk`
+        ? `Plan Barrel ${Math.round(planBulan).toLocaleString("id-ID")} beda dari Monthly Production Plan`
         : undefined;
     const rinci: RinciPva[] = (["kakei", "jiki"] as const).map((k) => ({
       kunci: `barel_${k}`,
@@ -351,7 +351,7 @@ export async function planVsActual(
     ...[b].flat(),
     ...[q].flat(),
   ] as PvaSection[];
-  for (const k of ["wash", "fg", "delivery"] as SectionInduk[]) {
+  for (const k of ["wash", "delivery"] as SectionInduk[]) {
     const induk = totalInduk(sel, k);
     rows.push({
       section: k,

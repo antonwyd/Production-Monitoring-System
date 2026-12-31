@@ -11,7 +11,7 @@ import { bacaInduk, dataInduk, type Turunan } from "@/lib/planIndukData";
 import { TOLERANSI } from "@/lib/planInduk";
 import { bolehEditPlan } from "@/lib/ppic";
 
-export const metadata = { title: "PPIC: Plan Induk" };
+export const metadata = { title: "PPIC: Monthly Production Plan" };
 export const dynamic = "force-dynamic";
 
 const n0 = (n: number) => Math.round(n).toLocaleString("id-ID");
@@ -60,7 +60,7 @@ export default async function PlanIndukPage({
           }
           active="induk"
           bulan={bulan}
-          title="Plan Induk"
+          title="Monthly Production Plan"
           sub="Plan Production PT TKI (FR/PPC/02), patokan plan semua section."
         >
           {d?.info ? (
@@ -81,7 +81,7 @@ export default async function PlanIndukPage({
               <section className="mb-5">
                 <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2 px-1">
                   <h2 className="text-sm font-semibold text-slate-900">
-                    Cek turunan vs plan induk
+                    Cek turunan vs Monthly Production Plan
                   </h2>
                   <span className="text-xs text-slate-500">
                     {cocok} dari {cek.length} section cocok · Press & Molding:
@@ -144,14 +144,14 @@ function KartuCek({ t }: { t: Turunan }) {
     ? kosong
       ? "Kapasitas belum diisi"
       : t.induk === 0
-        ? "Plan induk 0"
+        ? "Monthly Production Plan 0"
         : ok
           ? "Kapasitas cukup"
           : `Kurang ${n0(-selisih)}`
     : tanpa
       ? "Belum ada modul"
       : t.induk === 0
-        ? "Plan induk 0"
+        ? "Monthly Production Plan 0"
         : ok
           ? "Cocok"
           : kosong
@@ -172,7 +172,7 @@ function KartuCek({ t }: { t: Turunan }) {
       </div>
       <dl className="mt-2 grid gap-0.5 text-xs">
         <div className="flex justify-between gap-2">
-          <dt className="text-slate-500">Plan induk</dt>
+          <dt className="text-slate-500">Monthly Production Plan</dt>
           <dd className="font-semibold tabular-nums text-slate-900">
             {n0(t.induk)}
           </dd>

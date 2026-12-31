@@ -69,7 +69,7 @@ export default async function PressPage({ searchParams }: { searchParams: Promis
     plan: rows.reduce((a, r) => a + r.hari[i].plan, 0),
     act: d <= sd && rows.some((r) => r.hari[i].actual != null) ? rows.reduce((a, r) => a + (r.hari[i].actual ?? 0), 0) : null,
   }));
-  // Kumulatif bulanan dibanding Plan Induk PPIC (dibagi rata ke hari kerja).
+  // Kumulatif bulanan dibanding Monthly Production Plan PPIC (dibagi rata ke hari kerja).
   const harianInduk: Harian[] = harian.map((h, i) => ({ ...h, plan: iH[i] }));
   const hariIsi = harian.filter((x) => x.act != null);
   const hariCapai = hariIsi.filter((x) => x.act! >= x.plan).length;
@@ -82,7 +82,7 @@ export default async function PressPage({ searchParams }: { searchParams: Promis
           active="dash"
           canInput={canInput}
           title={`Produksi ${namaBulan(bulan)}`}
-          sub={<>Data s/d {nTgl(sd)}{!sdPilih && sd < batas ? " (input terakhir)" : ""} · diperbarui {jamSekarang()} WIB · Plan Induk {induk ? `${nK(induk)} pcs` : <b className="text-amber-700">belum diisi PPIC</b>}</>}
+          sub={<>Data s/d {nTgl(sd)}{!sdPilih && sd < batas ? " (input terakhir)" : ""} · diperbarui {jamSekarang()} WIB · Monthly Production Plan {induk ? `${nK(induk)} pcs` : <b className="text-amber-700">belum diisi PPIC</b>}</>}
           actions={
             <>
               <Stepper label={namaBulan(bulan)} prev={`/press?bulan=${geserBulan(bulan, -1)}`} next={bulanDepan <= today.slice(0, 7) ? `/press?bulan=${bulanDepan}` : null} />
@@ -107,15 +107,15 @@ export default async function PressPage({ searchParams }: { searchParams: Promis
           <div className="grid min-w-0 gap-6 [&>*]:min-w-0">
             {/* ---- KPI ---- */}
             <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-              <Kpi icon={ICO.box} title="Result vs Plan Induk" help="Total pcs semua MC s/d tanggal data dibanding Plan Induk PPIC bulan ini. Target harian per MC = kapasitas 100%." badge={{ t: pct(achInduk), tone: toneAch(induk ? actSd / Math.max(indukSd, 1) : null) }}>
+              <Kpi icon={ICO.box} title="Result vs Monthly Production Plan" help="Total pcs semua MC s/d tanggal data dibanding Monthly Production Plan PPIC bulan ini. Target harian per MC = kapasitas 100%." badge={{ t: pct(achInduk), tone: toneAch(induk ? actSd / Math.max(indukSd, 1) : null) }}>
                 <KpiAngka value={actSd} unit="pcs" />
                 <Bar v={achInduk} />
                 <div className="mt-auto flex justify-between border-t border-slate-100 pt-2.5 text-[13px] text-slate-500">
-                  <span title="Plan Induk dibagi rata ke hari kerja s/d tanggal data">
+                  <span title="Monthly Production Plan dibagi rata ke hari kerja s/d tanggal data">
                     Plan s/d <b className="font-semibold tabular-nums text-slate-700">{induk ? n0(indukSd) : "–"}</b>
                   </span>
                   <span>
-                    Plan Induk <b className="font-semibold tabular-nums text-slate-700">{induk ? nK(induk) : "belum ada"}</b>
+                    Monthly Production Plan <b className="font-semibold tabular-nums text-slate-700">{induk ? nK(induk) : "belum ada"}</b>
                   </span>
                 </div>
                 <div className="flex justify-between text-[12px] text-slate-400">
@@ -189,11 +189,11 @@ export default async function PressPage({ searchParams }: { searchParams: Promis
               </Panel>
               <Panel
                 title="Kumulatif bulan ini"
-                sub={induk ? `Result ${n0(actSd)} vs Plan Induk ${n0(indukSd)} s/d ${nTgl(sd)}` : "Plan Induk belum diisi PPIC"}
+                sub={induk ? `Result ${n0(actSd)} vs Monthly Production Plan ${n0(indukSd)} s/d ${nTgl(sd)}` : "Monthly Production Plan belum diisi PPIC"}
                 right={
                   <div className="flex flex-wrap gap-3 text-xs text-slate-500">
                     <Leg c={actSd >= indukSd ? "#10b981" : "#e11d48"} t="Result" line />
-                    <Leg c="#334155" t="Plan Induk" line dash />
+                    <Leg c="#334155" t="Monthly Production Plan" line dash />
                   </div>
                 }
               >

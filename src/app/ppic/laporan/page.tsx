@@ -66,7 +66,7 @@ export default async function LaporanPpic({
           />
           <div className="mb-4">
             <ReportToolbar
-              disabled={ada ? undefined : "Plan Induk bulan ini belum diisi"}
+              disabled={ada ? undefined : "Monthly Production Plan bulan ini belum diisi"}
               files={[
                 {
                   label: "PDF",
@@ -109,7 +109,7 @@ export default async function LaporanPpic({
                   Production Report PPIC
                 </h1>
                 <p className="text-sm font-semibold text-brand-700">
-                  Plan Induk vs Actual · {namaBulan(bulan)}
+                  Monthly Production Plan vs Actual · {namaBulan(bulan)}
                 </p>
               </div>
             </div>
@@ -144,7 +144,7 @@ export default async function LaporanPpic({
                 </div>
                 <p className="mt-2 text-xs italic text-slate-500">
                   Total antar section tidak dijumlahkan karena part yang sama
-                  melewati beberapa proses. Plan s/d = Plan Induk dibagi ke hari
+                  melewati beberapa proses. Plan s/d = Monthly Production Plan dibagi ke hari
                   kerja dengan aturan tiap section. Ach. = Actual ÷ Plan s/d.
                 </p>
               </section>
@@ -161,7 +161,7 @@ export default async function LaporanPpic({
                     isian={susunIsian({ pva: d.rows, input: inputM, boleh })}
                   />
                   <p className="mt-2 text-xs italic text-slate-500">
-                    Plan produksi = Plan Induk (Barrel per line = plan line
+                    Plan produksi = Monthly Production Plan (Barrel per line = plan line
                     Barrel). Pcs / jam = produksi ÷ total jam orang (normal +
                     lembur). Jam QA (Bowl PF, Drum PF, Seiretsu, Senbetsu) =
                     menit orang dari laporan QA yang disetujui. Total pcs antar

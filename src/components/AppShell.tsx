@@ -81,7 +81,7 @@ function barelNav(role: Session["role"]): NavGroup[] {
         {
           key: "barel-plan",
           href: "/barel/plan",
-          label: "Plan",
+          label: "Monthly Production Plan",
           icon: "today",
         },
         {
@@ -106,7 +106,7 @@ function ppicNav(role: Session["role"]): NavGroup[] {
         {
           key: "ppic-induk",
           href: "/ppic/induk",
-          label: "Plan Induk",
+          label: "Monthly Production Plan",
           icon: "data",
         },
         {
@@ -176,7 +176,7 @@ function pressNav(role: Session["role"]): NavGroup[] {
         {
           key: "press-plan",
           href: "/press/plan",
-          label: "Plan",
+          label: "Monthly Production Plan",
           icon: "today",
         },
         {
@@ -234,7 +234,7 @@ function moldingNav(role: Session["role"]): NavGroup[] {
         {
           key: "molding-plan",
           href: "/molding/plan",
-          label: "Plan",
+          label: "Monthly Production Plan",
           icon: "today",
         },
         {
@@ -317,7 +317,7 @@ function navFor(role: Session["role"]): NavGroup[] {
           icon: "today",
         },
         ...(supaReady() && role !== "operator"
-          ? [{ key: "qa-plan", href: "/qa/plan", label: "Plan", icon: "today" }]
+          ? [{ key: "qa-plan", href: "/qa/plan", label: "Monthly Production Plan", icon: "today" }]
           : []),
         ...(role === "leader" || role === "manager" || role === "admin"
           ? [{ key: "qa-laporan", href: "/qa/laporan", label: "Laporan", icon: "report" }]

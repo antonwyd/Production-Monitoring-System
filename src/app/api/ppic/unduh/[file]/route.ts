@@ -60,7 +60,7 @@ export async function GET(
         {
           headers: {
             "Content-Type": "text/csv; charset=utf-8",
-            "Content-Disposition": `attachment; filename="Routing_Plan_Induk_${bulanQ}.csv"`,
+            "Content-Disposition": `attachment; filename="Routing_Monthly_Production_Plan_${bulanQ}.csv"`,
           },
         },
       );
@@ -106,11 +106,11 @@ export async function GET(
       const bulan = bulanQ;
       const d = await dataInduk(bulan);
       if (!d.sel.length)
-        throw new HttpError(404, `Plan induk ${bulan} belum diisi.`);
+        throw new HttpError(404, `Monthly Production Plan ${bulan} belum diisi.`);
       buf = pdf
         ? indukPdf(bulan, d.sel, d.info, d.turunan)
         : await indukXlsx(bulan, d.sel, d.info, d.turunan);
-      name = `Plan-Induk-${bulan}.${pdf ? "pdf" : "xlsx"}`;
+      name = `Monthly_Production_Plan_${bulan}.${pdf ? "pdf" : "xlsx"}`;
     } else {
       const k = await dataKapasitas();
       const mc = (l: "kakei" | "jiki") =>

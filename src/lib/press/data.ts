@@ -50,7 +50,7 @@ export function targetKapasitas(bulan: string, mesin: Mesin[], hasil: { mesin_id
   );
 }
 
-/** Plan Induk PPIC section Press untuk bulan itu (0 = belum diisi). */
+/** Monthly Production Plan PPIC section Press untuk bulan itu (0 = belum diisi). */
 export async function indukPress(bulan: string) {
   return totalInduk(await bacaInduk(bulan), "press");
 }

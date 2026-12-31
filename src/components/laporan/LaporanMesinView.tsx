@@ -159,7 +159,7 @@ export default function LaporanMesinView({
                 ? "Data tidak terbaca"
                 : adaIsi
                   ? undefined
-                  : `Belum ada Plan Induk dan hasil ${label} bulan ini`
+                  : `Belum ada Monthly Production Plan dan hasil ${label} bulan ini`
             }
             files={[
               {
@@ -254,10 +254,10 @@ export default function LaporanMesinView({
                 <Kartu
                   k="Result s/d"
                   v={`${n0(R.actual)} pcs`}
-                  sub={`Plan Induk s/d ${n0(R.indukSd)} pcs`}
+                  sub={`Monthly Production Plan s/d ${n0(R.indukSd)} pcs`}
                 />
                 <Kartu
-                  k="Ach. vs Plan Induk s/d"
+                  k="Ach. vs Monthly Production Plan s/d"
                   v={pc(R.achSd)}
                   cls={tone(R.achSd)}
                   sub={
@@ -283,9 +283,9 @@ export default function LaporanMesinView({
               <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-1 text-sm sm:grid-cols-4 print:grid-cols-4 print:text-[10px]">
                 {(
                   [
-                    ["Plan Induk bulan", n0(R.induk || null)],
+                    ["Monthly Production Plan bulan", n0(R.induk || null)],
                     ["Ach. bulan", pc(R.achBulan)],
-                    ["Sisa ke Plan Induk", n0(R.sisa)],
+                    ["Sisa ke Monthly Production Plan", n0(R.sisa)],
                     [
                       "Perlu / hari kerja",
                       R.perluPerHari

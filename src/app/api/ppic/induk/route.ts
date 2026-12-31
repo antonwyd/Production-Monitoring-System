@@ -2,10 +2,10 @@ import { z } from "zod";
 import { handle } from "@/lib/api";
 import { HttpError, requireApiRole } from "@/lib/auth";
 import { simpanInduk } from "@/lib/planIndukData";
-import { KELOMPOK, SECTION_INDUK } from "@/lib/planInduk";
+import { KELOMPOK, SECTION_SEMUA } from "@/lib/planInduk";
 import { PLAN_EDIT } from "@/lib/ppic";
 
-const SEC = SECTION_INDUK.map((s) => s.k) as [string, ...string[]];
+const SEC = SECTION_SEMUA.map((s) => s.k) as [string, ...string[]];
 const KEL = KELOMPOK.map((k) => k.k) as [string, ...string[]];
 const Body = z.object({
   bulan: z.string().regex(/^\d{4}-\d{2}$/),
@@ -31,12 +31,12 @@ const Body = z.object({
     .max(3000),
 });
 
-/** Plan induk PPIC (FR/PPC/02): ganti seluruh isi satu bulan. Hanya PPIC/admin. */
+/** Monthly Production Plan PPIC (FR/PPC/02): ganti seluruh isi satu bulan. Hanya PPIC/admin. */
 export async function POST(req: Request) {
   return handle(async () => {
     const s = await requireApiRole(PLAN_EDIT);
     const p = Body.safeParse(await req.json());
-    if (!p.success) throw new HttpError(400, "Data plan induk tidak valid.");
+    if (!p.success) throw new HttpError(400, "Data Monthly Production Plan tidak valid.");
     const { bulan, sel, pic, update_tgl, catatan } = p.data;
     try {
       const n = await simpanInduk(
@@ -49,7 +49,7 @@ export async function POST(req: Request) {
     } catch (e) {
       throw new HttpError(
         422,
-        e instanceof Error ? e.message : "Gagal menyimpan plan induk.",
+        e instanceof Error ? e.message : "Gagal menyimpan Monthly Production Plan.",
       );
     }
   });

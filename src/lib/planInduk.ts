@@ -1,8 +1,9 @@
-// Plan induk PPIC "PLAN PRODUCTION PT. TAKAI SEIKI INDONESIA" (FR/PPC/02).
+// Monthly Production Plan PPIC "PLAN PRODUCTION PT. TAKAI SEIKI INDONESIA" (FR/PPC/02).
 // Qty bulanan per section x part (D1/D2), dikelompokkan Metal/Iron, Plastic, Shield.
 // Logika murni (tanpa database) supaya bisa dites.
 
-export const SECTION_INDUK = [
+/** Semua kolom section di Excel PPIC (termasuk FG). FG tetap dibaca & disimpan supaya kolom tidak bergeser dan data lama utuh. */
+export const SECTION_SEMUA = [
   { k: "molding", nama: "Molding", re: /^molding/i },
   { k: "press", nama: "Press", re: /^press/i },
   { k: "barel", nama: "Barrel", re: /^bar+el/i },
@@ -14,7 +15,9 @@ export const SECTION_INDUK = [
   { k: "fg", nama: "FG", re: /^f\.?g\.?$/i },
   { k: "delivery", nama: "Delivery", re: /^deliver/i },
 ] as const;
-export type SectionInduk = (typeof SECTION_INDUK)[number]["k"];
+export type SectionInduk = (typeof SECTION_SEMUA)[number]["k"];
+/** Section yang ditampilkan. FG disembunyikan (Anton 31 Des 2026: FG dihasilkan Wash, plan FG tidak dipakai). */
+export const SECTION_INDUK: readonly (typeof SECTION_SEMUA)[number][] = SECTION_SEMUA.filter((s) => s.k !== "fg");
 
 export const KELOMPOK = [
   { k: "metal", nama: "Metal / Iron", re: /^metal|^iron/i },
@@ -23,7 +26,7 @@ export const KELOMPOK = [
 ] as const;
 export type Kelompok = (typeof KELOMPOK)[number]["k"];
 
-/** Satu angka plan induk. part '' = baris total kelompok (METAL/Iron, Plastic, Shield) dari Excel. */
+/** Satu angka Monthly Production Plan. part '' = baris total kelompok (METAL/Iron, Plastic, Shield) dari Excel. */
 export type SelInduk = { section: SectionInduk; kelompok: Kelompok; part: string; d: string; qty: number; urut: number };
 
 /** Kunci pembanding type lintas file: "627 -J*KD" + "D1" == "627-J D1" == "627JD1". */
@@ -51,7 +54,7 @@ export const TOLERANSI = 5;
 export type HasilTempelInduk = { sel: SelInduk[]; kolom: SectionInduk[]; baris: number; pesan: string[] };
 
 /**
- * Baca tabel plan induk yang disalin dari Excel (kolom dipisah Tab).
+ * Baca tabel Monthly Production Plan yang disalin dari Excel (kolom dipisah Tab).
  * Wajib ikut baris judul (SECTION | Molding | Press | ...). Kolom sebelum section pertama = nama part dan D1/D2
  * (sel gabungan di Excel jadi kosong, jadi nama part diteruskan dari baris di atasnya).
  * Baris METAL/Iron, Plastic, Shield = total kelompok. Part dengan D1/D2 atau "*KD" = Metal, lainnya Plastic.
@@ -69,7 +72,7 @@ export function bacaTempelInduk(teks: string): HasilTempelInduk {
     const r = tabel[i];
     const map = new Map<number, SectionInduk>();
     r.forEach((c, j) => {
-      const s = SECTION_INDUK.find((x) => x.re.test(c.trim()));
+      const s = SECTION_SEMUA.find((x) => x.re.test(c.trim()));
       if (s && ![...map.values()].includes(s.k)) map.set(j, s.k);
     });
     if (map.size >= 3) {
@@ -119,7 +122,7 @@ export function bacaTempelInduk(teks: string): HasilTempelInduk {
     }
   }
   const baris = raw.length;
-  const kolom = SECTION_INDUK.map((s) => s.k).filter((k) => [...kolomSec.values()].includes(k));
+  const kolom = SECTION_SEMUA.map((s) => s.k).filter((k) => [...kolomSec.values()].includes(k));
   const sel = [...out.values()];
   // Cek: total kelompok dari Excel vs jumlah baris part.
   for (const s of kolom)
@@ -127,7 +130,7 @@ export function bacaTempelInduk(teks: string): HasilTempelInduk {
       const tot = sel.find((x) => x.section === s && x.kelompok === k.k && !x.part);
       if (!tot) continue;
       const jml = sel.filter((x) => x.section === s && x.kelompok === k.k && x.part).reduce((a, x) => a + x.qty, 0);
-      if (Math.abs(jml - tot.qty) > TOLERANSI) pesan.push(`${SECTION_INDUK.find((x) => x.k === s)!.nama} ${k.nama}: total Excel ${tot.qty.toLocaleString("id-ID")}, jumlah baris ${jml.toLocaleString("id-ID")}.`);
+      if (Math.abs(jml - tot.qty) > TOLERANSI) pesan.push(`${SECTION_SEMUA.find((x) => x.k === s)!.nama} ${k.nama}: total Excel ${tot.qty.toLocaleString("id-ID")}, jumlah baris ${jml.toLocaleString("id-ID")}.`);
     }
   return { sel, kolom, baris, pesan };
 }
@@ -155,7 +158,7 @@ export function perPart(sel: SelInduk[], section: SectionInduk): Map<string, { l
 }
 
 export type Cocok = { kunci: string; label: string; induk: number; turunan: number; selisih: number };
-/** Bandingkan plan induk per part dengan turunan (Press per MC / Molding per type), dijumlah per type. */
+/** Bandingkan Monthly Production Plan per part dengan turunan (Press per MC / Molding per type), dijumlah per type. */
 export function bandingkanPart(induk: Map<string, { label: string; qty: number }>, turunan: { type: string; qty: number }[]): Cocok[] {
   const t = new Map<string, { label: string; qty: number }>();
   for (const x of turunan) {

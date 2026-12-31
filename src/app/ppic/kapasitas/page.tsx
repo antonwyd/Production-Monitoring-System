@@ -48,7 +48,7 @@ export default async function KapasitasPage({
         <PpicHeader
           active="kapasitas"
           title="Kapasitas Harian"
-          sub="Target harian tiap section = kapasitas 100%. Total bulanan dibanding Plan Induk."
+          sub="Target harian tiap section = kapasitas 100%. Total bulanan dibanding Monthly Production Plan."
           actions={
             d && (
               <DownloadMenu

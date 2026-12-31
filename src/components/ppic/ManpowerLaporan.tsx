@@ -216,7 +216,7 @@ export default function ManpowerLaporan({
             {!L.rows.length && (
               <tr>
                 <td colSpan={23} className="py-8 text-center text-slate-400">
-                  Belum ada Plan Induk atau data bulan ini.
+                  Belum ada Monthly Production Plan atau data bulan ini.
                 </td>
               </tr>
             )}
