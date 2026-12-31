@@ -2,10 +2,10 @@ import { z } from "zod";
 import { handle } from "@/lib/api";
 import { HttpError, requireApiRole } from "@/lib/auth";
 import { simpanInduk } from "@/lib/planIndukData";
-import { KELOMPOK, SECTION_INDUK } from "@/lib/planInduk";
+import { KELOMPOK, SECTION_SEMUA } from "@/lib/planInduk";
 import { PLAN_EDIT } from "@/lib/ppic";
 
-const SEC = SECTION_INDUK.map((s) => s.k) as [string, ...string[]];
+const SEC = SECTION_SEMUA.map((s) => s.k) as [string, ...string[]];
 const KEL = KELOMPOK.map((k) => k.k) as [string, ...string[]];
 const Body = z.object({
   bulan: z.string().regex(/^\d{4}-\d{2}$/),

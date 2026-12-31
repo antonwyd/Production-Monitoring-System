@@ -2,7 +2,8 @@
 // Qty bulanan per section x part (D1/D2), dikelompokkan Metal/Iron, Plastic, Shield.
 // Logika murni (tanpa database) supaya bisa dites.
 
-export const SECTION_INDUK = [
+/** Semua kolom section di Excel PPIC (termasuk FG). FG tetap dibaca & disimpan supaya kolom tidak bergeser dan data lama utuh. */
+export const SECTION_SEMUA = [
   { k: "molding", nama: "Molding", re: /^molding/i },
   { k: "press", nama: "Press", re: /^press/i },
   { k: "barel", nama: "Barrel", re: /^bar+el/i },
@@ -14,7 +15,9 @@ export const SECTION_INDUK = [
   { k: "fg", nama: "FG", re: /^f\.?g\.?$/i },
   { k: "delivery", nama: "Delivery", re: /^deliver/i },
 ] as const;
-export type SectionInduk = (typeof SECTION_INDUK)[number]["k"];
+export type SectionInduk = (typeof SECTION_SEMUA)[number]["k"];
+/** Section yang ditampilkan. FG disembunyikan (Anton 31 Des 2026: FG dihasilkan Wash, plan FG tidak dipakai). */
+export const SECTION_INDUK: readonly (typeof SECTION_SEMUA)[number][] = SECTION_SEMUA.filter((s) => s.k !== "fg");
 
 export const KELOMPOK = [
   { k: "metal", nama: "Metal / Iron", re: /^metal|^iron/i },
@@ -69,7 +72,7 @@ export function bacaTempelInduk(teks: string): HasilTempelInduk {
     const r = tabel[i];
     const map = new Map<number, SectionInduk>();
     r.forEach((c, j) => {
-      const s = SECTION_INDUK.find((x) => x.re.test(c.trim()));
+      const s = SECTION_SEMUA.find((x) => x.re.test(c.trim()));
       if (s && ![...map.values()].includes(s.k)) map.set(j, s.k);
     });
     if (map.size >= 3) {
@@ -119,7 +122,7 @@ export function bacaTempelInduk(teks: string): HasilTempelInduk {
     }
   }
   const baris = raw.length;
-  const kolom = SECTION_INDUK.map((s) => s.k).filter((k) => [...kolomSec.values()].includes(k));
+  const kolom = SECTION_SEMUA.map((s) => s.k).filter((k) => [...kolomSec.values()].includes(k));
   const sel = [...out.values()];
   // Cek: total kelompok dari Excel vs jumlah baris part.
   for (const s of kolom)
@@ -127,7 +130,7 @@ export function bacaTempelInduk(teks: string): HasilTempelInduk {
       const tot = sel.find((x) => x.section === s && x.kelompok === k.k && !x.part);
       if (!tot) continue;
       const jml = sel.filter((x) => x.section === s && x.kelompok === k.k && x.part).reduce((a, x) => a + x.qty, 0);
-      if (Math.abs(jml - tot.qty) > TOLERANSI) pesan.push(`${SECTION_INDUK.find((x) => x.k === s)!.nama} ${k.nama}: total Excel ${tot.qty.toLocaleString("id-ID")}, jumlah baris ${jml.toLocaleString("id-ID")}.`);
+      if (Math.abs(jml - tot.qty) > TOLERANSI) pesan.push(`${SECTION_SEMUA.find((x) => x.k === s)!.nama} ${k.nama}: total Excel ${tot.qty.toLocaleString("id-ID")}, jumlah baris ${jml.toLocaleString("id-ID")}.`);
     }
   return { sel, kolom, baris, pesan };
 }

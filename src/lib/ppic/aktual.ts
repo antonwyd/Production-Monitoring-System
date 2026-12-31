@@ -351,7 +351,7 @@ export async function planVsActual(
     ...[b].flat(),
     ...[q].flat(),
   ] as PvaSection[];
-  for (const k of ["wash", "fg", "delivery"] as SectionInduk[]) {
+  for (const k of ["wash", "delivery"] as SectionInduk[]) {
     const induk = totalInduk(sel, k);
     rows.push({
       section: k,

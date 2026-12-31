@@ -194,7 +194,7 @@ export async function dataInduk(bulan: string) {
       part: [],
     });
   }
-  for (const sec of ["wash", "fg", "delivery"] as SectionInduk[]) out.push({ section: sec, nama: nama(sec), induk: totalInduk(s, sec), turunan: null, label: "Belum ada modul", href: null, rincian: [], part: [] });
+  for (const sec of ["wash", "delivery"] as SectionInduk[]) out.push({ section: sec, nama: nama(sec), induk: totalInduk(s, sec), turunan: null, label: "Belum ada modul", href: null, rincian: [], part: [] });
   const urut = SECTION_INDUK.map((x) => x.k);
   out.sort((a, b) => urut.indexOf(a.section) - urut.indexOf(b.section));
   return { sel: s, info, turunan: out };

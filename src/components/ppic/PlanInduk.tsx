@@ -4,6 +4,7 @@ import {
   bacaTempelInduk,
   KELOMPOK,
   SECTION_INDUK,
+  SECTION_SEMUA,
   TOLERANSI,
   type Kelompok,
   type SectionInduk,
@@ -152,7 +153,7 @@ export default function PlanInduk({
     setData((d) => d.filter((x) => rk(x) !== rk(r)));
     setNilai((m) => {
       const out = { ...m };
-      for (const s of SECTION_INDUK) {
+      for (const s of SECTION_SEMUA) {
         const key = `${s.k}#${rk(r)}`;
         const tk = `${s.k}#${r.kelompok}||`;
         if (out[tk] != null && out[tk] !== "" && out[key])
@@ -239,7 +240,7 @@ export default function PlanInduk({
         ...rows.filter((r) => r.part),
       ];
       for (const r of semua)
-        for (const s of kolom) {
+        for (const s of SECTION_SEMUA) {
           const key = `${s.k}#${rk(r)}`;
           if (nilai[key] == null || nilai[key] === "") continue;
           out.push({

@@ -118,7 +118,7 @@ const LAPORAN: Partial<Record<SectionInduk, { t: string; href: string }>> = {
 const GRUP: { judul: string; k: SectionInduk[] }[] = [
   { judul: "Produksi", k: ["molding", "press", "barel"] },
   { judul: "QA", k: ["drum_pf", "bowl_pf", "seiretsu", "senbetsu"] },
-  { judul: "Setelah QA", k: ["wash", "fg", "delivery"] },
+  { judul: "Setelah QA", k: ["wash", "delivery"] },
 ];
 
 type Baris = Turunan & {
