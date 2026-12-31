@@ -662,7 +662,7 @@ export default function PlanInduk({
           )}
           {(catatan || (canEdit && ubah)) && (
             <div className="border-t border-slate-100 px-5 py-3 text-sm text-slate-600">
-              <span className="font-semibold text-slate-700">Notes: </span>
+              <span className="font-semibold text-slate-700">Catatan{canEdit && ubah ? " (ikut tercetak di kotak Catatan PDF)" : ""}: </span>
               {canEdit && ubah ? (
                 <input
                   value={catatan}
