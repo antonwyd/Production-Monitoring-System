@@ -1,5 +1,6 @@
 import AppShell from "@/components/AppShell";
-import { hariKerjaNormal, indukHarian } from "@/lib/kapasitas";
+import { indukHarian } from "@/lib/kapasitas";
+import { kerjaBulan } from "@/lib/kalenderKerja";
 import { MoldingHeader } from "@/components/molding/ui";
 import { Bar, GrafikHarian, GrafikKumulatif, ICO, Kpi, KpiAngka, Leg, toneAch, type Harian } from "@/components/press/PressDash";
 import PerformaMesin from "@/components/press/PerformaMesin";
@@ -49,7 +50,7 @@ export default async function MoldingPage({ searchParams }: { searchParams: Prom
   const actSd = rows.reduce((a, r) => a + r.actualSd, 0);
   const kapBulan = rows.reduce((a, r) => a + r.planBulan, 0);
   const ach = planSd ? actSd / planSd : null;
-  const iH = indukHarian(induk, days, hariKerjaNormal);
+  const iH = indukHarian(induk, days, await kerjaBulan(bulan));
   const indukSd = days.reduce((a, t, i) => a + (t <= sd ? iH[i] : 0), 0);
   const achInduk = induk ? actSd / induk : null;
   const jam = rows.reduce((a, r) => a + r.jamNormal + r.jamOt, 0);

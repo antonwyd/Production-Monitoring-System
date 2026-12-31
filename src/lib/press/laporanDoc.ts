@@ -1,4 +1,5 @@
 import "server-only";
+import { kerjaBulan } from "../kalenderKerja";
 import { todayJakarta } from "../dates";
 import {
   MODUL_PRESS,
@@ -89,6 +90,7 @@ export async function laporanPressDoc(
     .sort((a, b) => b.actual - a.actual);
   return {
     ...susunLaporan({
+      kerja: await kerjaBulan(bulan),
       bulan,
       sd,
       days,

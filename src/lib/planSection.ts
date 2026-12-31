@@ -1,5 +1,6 @@
 import "server-only";
 // Halaman "Plan" di tiap section: hanya plan section itu, diambil dari Monthly Production Plan PPIC.
+import { kerjaBulan } from "./kalenderKerja";
 import { bacaInduk, infoInduk } from "./planIndukData";
 import { KELOMPOK, kunciPart, totalInduk, type Kelompok, type SectionInduk, type SelInduk } from "./planInduk";
 import { hariBulan, hariKerjaNormal, pcsJamMolding } from "./kapasitas";
@@ -24,7 +25,7 @@ function blok(s: SelInduk[], sec: SectionInduk, hk: number, extra?: (x: SelInduk
 
 export async function planSection(modul: "press" | "molding" | "barel" | "qa", bulan: string) {
   const [s, info] = await Promise.all([bacaInduk(bulan), infoInduk(bulan)]);
-  const hkNormal = hariBulan(bulan).filter(hariKerjaNormal).length;
+  const hkNormal = hariBulan(bulan).filter(await kerjaBulan(bulan)).length;
 
   if (modul === "barel") {
     const [d, types] = await Promise.all([planBarel(bulan).catch(() => null), typeBarel()]);

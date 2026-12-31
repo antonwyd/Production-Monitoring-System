@@ -1,4 +1,5 @@
 import "server-only";
+import { kerjaBulan } from "../kalenderKerja";
 import { audit, del, ins, sel, upd, ups } from "../db/supa";
 import { daysOfMonth, ringkas, type Hasil, type Mesin, type PlanCell } from "./logic";
 import type { ParsedPlan } from "./planXlsx";
@@ -41,12 +42,13 @@ export async function hasilBulan(bulan: string): Promise<Hasil[]> {
 }
 
 /** Target harian Press = kapasitas 100% tiap MC (std pcs/jam x jam kerja per hari), hari kerja Senin-Jumat + hari yang ada hasil. */
-export function targetKapasitas(bulan: string, mesin: Mesin[], hasil: { mesin_id: number; tanggal: string; type?: string | null }[], jamNormal = 8): PlanCell[] {
+export function targetKapasitas(bulan: string, mesin: Mesin[], hasil: { mesin_id: number; tanggal: string; type?: string | null }[], jamNormal = 8, kerja?: (d: string) => boolean): PlanCell[] {
   const ada = new Set(hasil.map((h) => `${h.mesin_id}|${h.tanggal}`));
   return selKapasitas(
     bulan,
     mesin.map((m) => ({ id: m.id, aktif: m.aktif, type: m.type_utama, kapHari: m.std_pcs_jam ? Number(m.std_pcs_jam) * Number(m.jam_plan_hari ?? jamNormal) : null })),
     (id, d) => ada.has(`${id}|${d}`),
+    kerja,
   );
 }
 
@@ -56,9 +58,9 @@ export async function indukPress(bulan: string) {
 }
 
 export async function dashboard(bulan: string, asOf: string) {
-  const [proses, mesin, uploads, hasil, induk] = await Promise.all([prosesPress(), daftarMesin(), daftarUpload(bulan), hasilBulan(bulan), indukPress(bulan)]);
+  const [proses, mesin, uploads, hasil, induk, kerja] = await Promise.all([prosesPress(), daftarMesin(), daftarUpload(bulan), hasilBulan(bulan), indukPress(bulan), kerjaBulan(bulan)]);
   const jam = Number(proses.jam_normal) || 8;
-  const target = targetKapasitas(bulan, mesin, hasil, jam);
+  const target = targetKapasitas(bulan, mesin, hasil, jam, kerja);
   const rows = ringkas(bulan, asOf, jam, mesin, target, target, hasil);
   return { proses, uploads, rows, hasil, induk };
 }
@@ -217,8 +219,8 @@ export async function dataInput(tanggal: string) {
     sel<Hasil>(`hasil_harian?proses=eq.${P}&tanggal=eq.${tanggal}&select=mesin_id,tanggal,type,pcs_ok,material_kg,jam_jalan,jam_ot,operator,mc_status,penyebab,kategori_4m,catatan,diinput_oleh,diinput_pada,diubah_oleh,diubah_pada`),
   ]);
   const exec = uploads.at(-1);
-  const [proses, st] = await Promise.all([prosesPress(), stokPress(bulan, tanggal)]);
-  const plan = targetKapasitas(bulan, mesin, hasil, Number(proses.jam_normal) || 8).filter((c) => c.tanggal === tanggal);
+  const [proses, st, kerja] = await Promise.all([prosesPress(), stokPress(bulan, tanggal), kerjaBulan(bulan)]);
+  const plan = targetKapasitas(bulan, mesin, hasil, Number(proses.jam_normal) || 8, kerja).filter((c) => c.tanggal === tanggal);
   /** Stok tiap MC sebelum hari ini + kirim ke Barrel hari ini. */
   const stok = st.rows.map((r) => ({ mesin_id: r.mesin.id, sebelum: stokSebelum(r, tanggal), kirim: r.hari.find((h) => h.tanggal === tanggal)?.kirim ?? 0 }));
   return { mesin: mesin.filter((m) => m.aktif), plan, hasil, revisi: exec?.revisi ?? null, stok };
@@ -253,8 +255,8 @@ async function semua<T>(path: string): Promise<T[]> {
 }
 
 async function planExec(bulan: string): Promise<{ plan: PlanCell[]; revisi: number | null }> {
-  const [mesin, hasil, proses] = await Promise.all([daftarMesin(), hasilBulan(bulan), prosesPress()]);
-  return { plan: targetKapasitas(bulan, mesin, hasil, Number(proses.jam_normal) || 8), revisi: null };
+  const [mesin, hasil, proses, kerja] = await Promise.all([daftarMesin(), hasilBulan(bulan), prosesPress(), kerjaBulan(bulan)]);
+  return { plan: targetKapasitas(bulan, mesin, hasil, Number(proses.jam_normal) || 8, kerja), revisi: null };
 }
 
 /** Tabel stok per MC (First Stock, Plan, Result, Out to Barrel, Last Stock, Running Time). */

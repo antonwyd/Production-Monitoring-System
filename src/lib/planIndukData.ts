@@ -1,4 +1,5 @@
 import "server-only";
+import { kerjaBulan } from "./kalenderKerja";
 import { audit, del, ins, sel, ups } from "./db/supa";
 import { bandingkanPart, KELOMPOK, perPart, SECTION_INDUK, totalInduk, type Cocok, type Kelompok, type SectionInduk, type SelInduk } from "./planInduk";
 import { dashboard as dashPress } from "./press/data";
@@ -145,7 +146,7 @@ export async function dataInduk(bulan: string) {
     if (sec === "molding" && !kap) {
       const master = await masterType().catch(() => []);
       const M = new Map(master.map((t) => [kunciType(t.kode), t]));
-      const hk = hariBulan(bulan).filter(hariKerjaNormal).length;
+      const hk = hariBulan(bulan).filter(await kerjaBulan(bulan)).length;
       for (const [, x] of perPart(s, "molding")) {
         if (!x.qty) continue;
         const t = M.get(kunciType(x.label));

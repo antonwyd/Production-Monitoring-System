@@ -1,4 +1,5 @@
 import "server-only";
+import { kerjaBulan } from "../kalenderKerja";
 import { HttpError } from "../auth";
 import { audit, del, sel, upd, ups } from "../db/supa";
 import { daysOfMonth, hariLine, type MasalahRingkas, kalender, LINES, masalahHari, menitPerMc, normalSetting, qtyOf, rekapHarianType, rekapType, ringkasLine, tidakStatus, type TidakStatus, type Harian, type HasilRow, type Kal, type Line, type PlanType, type Setting, type TypeRow } from "./logic";
@@ -27,7 +28,7 @@ export const masalahBulan = (bulan: string) => {
 
 export async function dashboard(bulan: string, asOf: string) {
   const [types, setting, plan, kal, hasil, harian, masalah] = await Promise.all([daftarType(), settingBulan(bulan), planType(bulan), kalOverride(bulan), hasilBulan(bulan), harianBulan(bulan), masalahBulan(bulan)]);
-  const k = kalender(bulan, kal);
+  const k = kalender(bulan, kal, await kerjaBulan(bulan));
   const lines = Object.fromEntries(
     LINES.map((line) => {
       const s = setting.find((x) => x.line === line);
@@ -50,7 +51,7 @@ export async function dataInput(tanggal: string) {
     sel<HasilRow>(`barel_hasil?tanggal=gte.${dari}&tanggal=lt.${tanggal}&select=tanggal,line,type_id,mc_reg,mc_ot,qty_per_mc&order=tanggal.desc&limit=5000`),
     planType(bulan),
   ]);
-  const k = kalender(bulan, kal);
+  const k = kalender(bulan, kal, await kerjaBulan(bulan));
   // Type yang "sering diproduksi" per line (urut paling sering): dari 10 hari input terakhir line itu,
   // type yang muncul >= 2 hari (bila riwayat < 3 hari: semua yang pernah muncul). Tanpa riwayat: type yang ada plan bulan ini.
   const dipakai = Object.fromEntries(
@@ -175,7 +176,7 @@ export async function dataPlan(bulan: string) {
     sel<Eksekusi>(`barel_harian?${rangeOf(bulan)}&exec_mc=not.is.null&select=tanggal,line,exec_mc,alasan_plan`),
   ]);
   const today = todayJakarta();
-  return { types, setting, plan, kal: kalender(bulan, kal), eksekusi: eks, today, terkunci: planAwalTerkunci(bulan, today), batas: batasPlanAwal(bulan) };
+  return { types, setting, plan, kal: kalender(bulan, kal, await kerjaBulan(bulan)), eksekusi: eks, today, terkunci: planAwalTerkunci(bulan, today), batas: batasPlanAwal(bulan) };
 }
 
 export type Eksekusi = { tanggal: string; line: Line; exec_mc: number; alasan_plan: string | null };

@@ -1,4 +1,5 @@
 import "server-only";
+import { kerjaBulan } from "../kalenderKerja";
 import { audit, sel, ups } from "../db/supa";
 import { hariKerjaNormal } from "../kapasitas";
 import { bacaInduk } from "../planIndukData";
@@ -31,7 +32,7 @@ export async function laporanManpower(
     bacaManpower(bulan),
     produktivitasLalu(bulan).catch(() => new Map<string, number>()),
   ]);
-  const hariKerja = daysOfMonth(bulan).filter(hariKerjaNormal).length;
+  const hariKerja = daysOfMonth(bulan).filter(await kerjaBulan(bulan)).length;
   return susunManpower({ sel: sel_, pva, input, hariKerja, boleh, prodLalu });
 }
 
@@ -52,7 +53,7 @@ export async function produktivitasLalu(bulan: string) {
     sel: sel_,
     pva: rows,
     input,
-    hariKerja: daysOfMonth(lalu).filter(hariKerjaNormal).length,
+    hariKerja: daysOfMonth(lalu).filter(await kerjaBulan(lalu)).length,
   });
   const v = new Map(
     L.rows
