@@ -9,7 +9,7 @@ import { kunciType } from "./molding/logic";
 import { hariBulan, hariKerjaNormal, pcsJamMolding } from "./kapasitas";
 import { readPlans, savePlan } from "./sheets/plan";
 import { addDays } from "./dates";
-import { defaultWorkDays } from "./monthly";
+import { daysOf } from "./monthly";
 
 export type InfoInduk = { bulan: string; pic: string | null; update_tgl: string | null; catatan: string | null; diubah_oleh: string; diubah_pada: string };
 
@@ -77,6 +77,8 @@ export async function syncDariInduk(bulan: string, s: SelInduk[], oleh: string) 
   }
   // ---- QA
   const plans = await readPlans([bulan, prev]);
+  const kerjaQa = await kerjaBulan(bulan);
+  const hariKal = daysOf(bulan).filter(kerjaQa).map((d) => Number(d.slice(8)));
   for (const m of QA_MAP) {
     const qty = totalInduk(s, m.section, m.kelompok);
     const ada = plans.find((x) => x.month === bulan && x.section === m.key);
@@ -87,7 +89,7 @@ export async function syncDariInduk(bulan: string, s: SelInduk[], oleh: string) 
       month: bulan,
       section: m.key,
       production: qty,
-      workDays: ada?.workDays.length ? ada.workDays : defaultWorkDays(bulan),
+      workDays: hariKal, // Kalender Kerja PPIC
       hoursNormal: b?.hoursNormal ?? 0,
       units: b?.units ?? 0,
       productivity: b?.productivity ?? 0,

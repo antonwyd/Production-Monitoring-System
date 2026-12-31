@@ -1,5 +1,6 @@
 // Production Report bulanan per section (pengganti PPT akhir bulan untuk Presdir).
 // Result dari Input - Production (laporan yang sudah disetujui), Plan dari tab "Plan Bulanan" yang diisi leader.
+import { kerjaBulan } from "./kalenderKerja";
 import { callBackend, type RawRows } from "./backend";
 import { addDays, monthEnd, todayJakarta } from "./dates";
 import { loadMaster } from "./service";
@@ -98,8 +99,10 @@ export type MonthlyReport = {
   nextMonth: string;
   label: string;
   nextLabel: string;
-  /** Jam kerja normal per hari dalam menit (Master Data, 480). */
+  /** Jam normal plan per hari dalam menit (QA: 7,6 jam = 456). Aturan 480 menit form input tidak ikut. */
   normalMin: number;
+  /** Jumlah hari kerja bulan berikutnya menurut Kalender Kerja PPIC. */
+  nextWorkDays: number;
   sections: SectionReport[];
 };
 
@@ -133,7 +136,10 @@ export function defaultWorkDays(m: string): number[] {
     .map((d) => Number(d.slice(8)));
 }
 
-/** Jam normal bawaan per orang/mesin: hari kerja x jam kerja normal (Master Data, 480 menit = 8 jam). */
+/** Jam normal plan QA per hari (Anton 31 Des 2026): 7,6 jam, bukan 8. */
+export const MENIT_PLAN_QA = 456;
+
+/** Jam normal bawaan per orang/mesin: hari kerja x jam normal plan per hari. */
 export const defaultHours = (days: number, normalMin: number) => Math.round(((days * normalMin) / 60) * 10) / 10;
 
 const ratio = (a: number | null, b: number | null) => (a != null && b != null && b !== 0 ? a / b : null);
@@ -150,6 +156,8 @@ export function buildSection(
   normalMin: number,
   knownCats: string[],
   ngNames: Record<string, string[]> = {},
+  /** Hari kerja dari Kalender Kerja PPIC (bulan ini, bulan depan); menimpa tanggal yang tersimpan di plan. */
+  kal?: { cur: number[]; next: number[] },
 ): SectionReport {
   const cats = def.categories;
   const mine = rows.filter((r) => cats.includes(String(r[2])));
@@ -172,7 +180,7 @@ export function buildSection(
   const colIdx = new Map(keys.map((k, i) => [k, i]));
 
   const days = daysOf(month);
-  const workDays = new Set(plan?.workDays.length ? plan.workDays : defaultWorkDays(month));
+  const workDays = new Set(kal ? kal.cur : plan?.workDays.length ? plan.workDays : defaultWorkDays(month));
   const nWork = days.filter((d) => workDays.has(Number(d.slice(8)))).length;
   const dailyPlan = plan && nWork ? plan.production / nWork : 0;
 
@@ -278,7 +286,7 @@ export function buildSection(
   };
   const planOf = (p: MonthPlan | null, m: string) => {
     if (!p) return { production: null, hoursNormal: null, hoursReq: null, hoursOt: null, units: null, productivity: null };
-    const nDays = p.workDays.length || defaultWorkDays(m).length;
+    const nDays = kal ? (m === month ? kal.cur : kal.next).length : p.workDays.length || defaultWorkDays(m).length;
     const hoursNormal = p.hoursNormal || defaultHours(nDays, normalMin);
     const hoursReq = p.productivity > 0 && p.units > 0 ? p.production / (p.productivity * p.units) : null;
     return {
@@ -357,17 +365,24 @@ export function progressOf(s: Pick<SectionReport, "daily" | "hasPlan" | "total">
 
 export async function buildMonthly(month: string, today = todayJakarta()): Promise<MonthlyReport> {
   const next = nextMonthOf(month);
-  const [raw, master, plans] = await Promise.all([
+  const [raw, master, plans, kerjaIni, kerjaDepan] = await Promise.all([
     callBackend<RawRows>("rows", { from: `${month}-01`, to: monthEnd(`${month}-01`) }),
     loadMaster(),
     readPlans([month, next]),
+    kerjaBulan(month),
+    kerjaBulan(next),
   ]);
+  // Hari kerja semua report QA mengikuti Kalender Kerja PPIC.
+  const kal = {
+    cur: daysOf(month).filter(kerjaIni).map((d) => Number(d.slice(8))),
+    next: daysOf(next).filter(kerjaDepan).map((d) => Number(d.slice(8))),
+  };
   const known = master.categories.map((c) => c.name);
   const ngNames: Record<string, string[]> = {};
   for (const c of master.categories) ngNames[c.name] = master.ngGroups.find((g) => g.id === c.ngGroupId)?.codes ?? [];
   const find = (m: string, key: string) => plans.find((p) => p.month === m && p.section === key) ?? null;
   const asOf = today < `${month}-01` ? `${month}-00` : today > monthEnd(`${month}-01`) ? monthEnd(`${month}-01`) : today;
-  const sections = SECTIONS.map((d) => buildSection(d, month, raw.prod, find(month, d.key), find(next, d.key), master.settings.normalMin, known, ngNames));
+  const sections = SECTIONS.map((d) => buildSection(d, month, raw.prod, find(month, d.key), find(next, d.key), MENIT_PLAN_QA, known, ngNames, kal));
   for (const s of sections) s.progress = progressOf(s, asOf);
   return {
     month,
@@ -375,7 +390,8 @@ export async function buildMonthly(month: string, today = todayJakarta()): Promi
     nextMonth: next,
     label: monthLabel(month),
     nextLabel: monthLabel(next),
-    normalMin: master.settings.normalMin,
+    normalMin: MENIT_PLAN_QA,
+    nextWorkDays: kal.next.length,
     sections,
   };
 }

@@ -416,7 +416,7 @@ function sectionSheet(wb: ExcelJS.Workbook, r: MonthlyReport, s: SectionReport, 
   const un = s.def.unit === "machine" ? "mesin" : "orang";
   const satuan = ["pcs", `jam / ${un}`, `jam / ${un}`, `jam / ${un}`, un, `pcs / jam / ${un}`];
   const hpd = r.normalMin / 60;
-  const nextDays = defaultWorkDayCount(r.nextMonth);
+  const nextDays = r.nextWorkDays;
   const cur = s.plan,
     nx = s.nextPlan;
   s.lines.forEach((l, i) => {
@@ -549,11 +549,6 @@ function sumCols(s: SectionReport, which: "N" | "OT") {
   if (s.def.split === "part") return which === "N" ? s.total.total : 0;
   return s.columns.reduce((a, c, i) => a + ((/^OT\b/.test(c) ? "OT" : "N") === which ? s.total.cols[i] : 0), 0);
 }
-function defaultWorkDayCount(m: string) {
-  let n = 0;
-  for (let d = new Date(`${m}-01T00:00:00Z`); d.getUTCMonth() === Number(m.slice(5, 7)) - 1; d.setUTCDate(d.getUTCDate() + 1)) if (d.getUTCDay() % 6) n++;
-  return n;
-}
 
 // ---------- Ringkasan ----------
 
@@ -601,7 +596,7 @@ function summarySheet(wb: ExcelJS.Workbook, r: MonthlyReport, printed: string, r
   const otH = r.sections.reduce((a, s) => a + (s.lines[3].result ?? 0) * (s.lines[4].result ?? 0), 0);
   const workDays = r.sections[0].daily.filter((d) => d.work).length;
   const withPlan = r.sections.filter((s) => s.hasPlan);
-  tile(ws, 6, 2, 2, "Hari kerja", workDays, "0", finished ? "Senin–Jumat, bulan penuh" : "Senin–Jumat, bulan berjalan");
+  tile(ws, 6, 2, 2, "Hari kerja", workDays, "0", finished ? "Kalender Kerja PPIC, bulan penuh" : "Kalender Kerja PPIC, bulan berjalan");
   tile(ws, 6, 3, 4, "Section capai plan", { formula: `IF(COUNT(${rng("C")})=0,"–",COUNTIF(${rng("E")},">=1")&" / "&COUNT(${rng("C")}))`, result: withPlan.length ? `${withPlan.filter((s) => (s.lines[0].pct ?? 0) >= 1).length} / ${withPlan.length}` : "–" }, "@", "dari section yang plannya sudah diisi");
   tile(ws, 6, 5, 6, "Rata-rata pencapaian", { formula: `IFERROR(AVERAGE(${rng("E")}),"")`, result: "" }, "0.0%", "rata-rata section yang punya plan");
   pctFontRules(ws, "E7");
